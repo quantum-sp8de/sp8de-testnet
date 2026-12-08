@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Home</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Home</h1>
+
+    
+
+
+
+    
+
+
+    <h3> </h3>
+
+
+
+
+
+
+
+
+
+
+    
+
+
+
+
+    <section>
+        <article><h1>Global</h1><hr>
+<h2>Class: Sp8deClientSDK</h2><h3>Sp8deClientSDK.generatePrivateKey()</h3><p>Returns a new private key</p>
+<p><strong>Returns</strong>: <code>number</code>, A public key of 66 characters long</p>
+<h3>Sp8deClientSDK.generateWallet()</h3><p>Returns a new wallet</p>
+<p><strong>Returns</strong>: <code>object</code>, Object contains wallet</p>
+<h3>Sp8deClientSDK.encryptWallet(wallet, password)</h3><p>Returns a new wallet</p>
+<p><strong>Parameters</strong></p>
+<p><strong>wallet</strong>: <code>object</code>, object with wallet</p>
+<p><strong>password</strong>: <code>string</code>, Returns a new wallet</p>
+<p><strong>Returns</strong>: <code>promise</code>, promise with json</p>
+<h3>Sp8deClientSDK.decryptWallet(wallet, password)</h3><p>Returns a new wallet</p>
+<p><strong>Parameters</strong></p>
+<p><strong>wallet</strong>: <code>string</code>, Encrypted JSON with wallet</p>
+<p><strong>password</strong>: <code>string</code>, Returns a new wallet</p>
+<p><strong>Returns</strong>: <code>promise</code>, promise with json</p>
+<h3>Sp8deClientSDK.getPubKey(privateKey)</h3><p>Returns the public key obtains from the private key</p>
+<p><strong>Parameters</strong></p>
+<p><strong>privateKey</strong>: <code>string</code>, private key</p>
+<p><strong>Returns</strong>: <code>string</code>, A public key of 42 characters long</p>
+<h3>Sp8deClientSDK.generateArraySeed(signs)</h3><p>Returns an seed-array (use keccak-384 algorithm)</p>
+<p><strong>Parameters</strong></p>
+<p><strong>signs</strong>: <code>Array.&amp;lt;string&amp;gt;</code>, array of signs</p>
+<p><strong>Returns</strong>: <code>Array.&amp;lt;number&amp;gt;</code>, An array containing random numbers</p>
+<h3>Sp8deClientSDK.getHash(string)</h3><p>Returns an hash from string</p>
+<p><strong>Parameters</strong></p>
+<p><strong>string</strong>: <code>string</code>, Returns an hash from string</p>
+<p><strong>Returns</strong>: <code>ArrayBuffer</code>, An ArrayBuffer contains hash</p>
+<h3>Sp8deClientSDK.generateArrayFromHash(hash)</h3><p>Returns an array of Uint32 numbers from hash</p>
+<p><strong>Parameters</strong></p>
+<p><strong>hash</strong>: <code>ArrayBuffer</code>, Returns an array of Uint32 numbers from hash</p>
+<p><strong>Returns</strong>: <code>Array.&amp;lt;number&amp;gt;</code>, array of of Uint32 numbers</p>
+<h3>Sp8deClientSDK.getRandomFromArray(parameters)</h3><p>Returns an array of random numbers from seed-array (use mt19937 algorithm)</p>
+<p><strong>Parameters</strong></p>
+<p><strong>parameters</strong>: <code>Object</code>, {array: [], min: number, max: number, count: number}</p>
+<p><strong>Returns</strong>: <code>Array.&amp;lt;number&amp;gt;</code>, An array of length given by a &quot;count&quot; containing random numbers</p>
+<h3>Sp8deClientSDK.generateSeed()</h3><p>Returns a random number to use as a seed</p>
+<p><strong>Returns</strong>: <code>number</code>, Random seed number. Length 9-10</p>
+<h3>Sp8deClientSDK.signMessage(parameters)</h3><p>Signs a message from privateKey, seed, nonce. Returns message signed with private key.</p>
+<p><strong>Parameters</strong></p>
+<p><strong>parameters</strong>: <code>Object</code>, {privateKey: string, seed: number, nonce: number}</p>
+<p><strong>Returns</strong>: <code>string</code>, Message signed with private key</p>
+<h3>Sp8deClientSDK.validateSign(parameters)</h3><p>Validates the message. Use sign, nonce, public key and seed. Returns true if the validation was successful.</p>
+<p><strong>Parameters</strong></p>
+<p><strong>parameters</strong>: <code>Object</code>, {sign: string, pubKey: string, seed: number, nonce: number}</p>
+<p><strong>Returns</strong>: <code>boolean</code>, True if successful, false if unsuccessful</p>
+<h3>Sp8deClientSDK.addWalletToStorage(value, storageWallets)</h3><p>Add to localstorage to key Wallets in key &quot;User&quot; or root. If user without field &quot;Wallets&quot; add it.</p>
+<p><strong>Parameters</strong></p>
+<p><strong>value</strong>: <code>string</code>, Private key</p>
+<p><strong>storageWallets</strong>: <code>object | array</code>, optional. Object wallet contained in storage</p>
+<h3>Sp8deClientSDK.removeLastWalletFromStorage(storageWallets)</h3><p>Removing last private key from array in localstorage</p>
+<p><strong>Parameters</strong></p>
+<p><strong>storageWallets</strong>: <code>object | array</code>, optional. Object wallet contained in storage</p>
+<h3>Sp8deClientSDK.clearWalletStorage(storageWallets)</h3><p>Clear array of private keys (delete key from localstorage</p>
+<p><strong>Parameters</strong></p>
+<p><strong>storageWallets</strong>: <code>object | array</code>, Object wallet contained in storage)</p>
+<h3>Sp8deClientSDK.getActiveWalletFromStorage(Wallets)</h3><p>Returns active private key in localstorage</p>
+<p><strong>Parameters</strong></p>
+<p><strong>Wallets</strong>: <code>array</code>, optional. Array wallets contained in storage</p>
+<p><strong>Returns</strong>: <code>string</code>, Active private key or null if no array</p>
+<h3>Sp8deClientSDK.getWalletsListFromStorage(storageWallets)</h3><p>Returns array of string contains all private keys from localstorage</p>
+<p><strong>Parameters</strong></p>
+<p><strong>storageWallets</strong>: <code>object | array</code>, optional. Object wallet contained in storage</p>
+<p><strong>Returns</strong>: <code>Array.&amp;lt;string&amp;gt;</code>, Array of private keys or null if no array</p>
+<h3>Sp8deClientSDK.isWalletsInStorage(storageWallets)</h3><p>Check if there are keys in vault</p>
+<p><strong>Parameters</strong></p>
+<p><strong>storageWallets</strong>: <code>object</code>, optional. User in storage, if it there is</p>
+<p><strong>Returns</strong>: <code>boolean</code>, True if there is, false is not</p>
+<hr></article>
+    </section>
+
+
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Classes</h3><ul><li><a href="Sp8deClientSDK.html">Sp8deClientSDK</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 3.5.5</a> on Tue Sep 11 2018 16:50:20 GMT+0300 (MSK)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

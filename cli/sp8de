@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SP8DE Unified CLI POSIX Root Shim (v2.2.0 — Zero-Key-Visibility)
+set -euo pipefail
+set +x
+umask 077
+
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "${SOURCE}" ]]; do
+  LINK_DIR="$(cd -P "$(dirname "${SOURCE}")" && pwd)"
+  SOURCE="$(readlink "${SOURCE}")"
+  [[ "${SOURCE}" != /* ]] && SOURCE="${LINK_DIR}/${SOURCE}"
+done
+REPO_ROOT="$(cd -P "$(dirname "${SOURCE}")" && pwd)"
+
+if [[ -n "${SP8DE_PYTHON:-}" && -x "${SP8DE_PYTHON}" ]]; then
+  PY_BIN="${SP8DE_PYTHON}"
+elif command -v python3 >/dev/null 2>&1; then
+  PY_BIN="$(command -v python3)"
+elif command -v python >/dev/null 2>&1; then
+  PY_BIN="$(command -v python)"
+else
+  printf '%s\n' '{"ok":false,"error":"Python 3.10+ interpreter not found on PATH"}' >&2
+  exit 127
+fi
+
+if [[ -n "${PYTHONPATH:-}" ]]; then
+  export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH}"
+else
+  export PYTHONPATH="${REPO_ROOT}"
+fi
+
+exec "${PY_BIN}" -m sp8de_cli "$@"

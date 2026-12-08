@@ -1,0 +1,1865 @@
+// SPDX-License-Identifier: Apache-2.0
+// SP8DE Paradice v2 `quant.random` (`qrandom_paradice`) â€” Native C++17 Cryptographic &
+// Contract Integration Host Test Suite (`qrandom_paradice_host_tests`).
+//
+// Security Rule HR-01: Zero hardcoded private keys; all test keypairs are derived ephemerally in RAM.
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include <paradice/ristretto255_dleq.hpp>
+#include <qrandom_paradice/qrandom_paradice.hpp>
+
+namespace {
+
+namespace r255 = paradice::ristretto;
+using qrandom_paradice::qrandom_paradice_contract;
+
+template <typename Fn>
+bool expect_throws(Fn&& fn) {
+    try {
+        fn();
+        return false;
+    } catch (const std::exception&) {
+        return true;
+    }
+}
+
+struct EphemeralStickKey {
+    std::string          label;
+    eosio::public_key    pub_r1;
+    std::vector<uint8_t> raw_xy_64b;
+
+    static EphemeralStickKey generate(const std::string& lbl) {
+        std::array<uint8_t, 64> raw64{};
+        const eosio::public_key pk = eosio::test_crypto::derive_pubkey_from_label(
+            1U, lbl.data(), lbl.size(), &raw64
+        );
+        return EphemeralStickKey{lbl, pk, std::vector<uint8_t>(raw64.begin(), raw64.end())};
+    }
+
+    eosio::signature sign_digest(const eosio::checksum256& dig, bool low_s = true) const {
+        return eosio::test_crypto::sign_digest_from_label(
+            1U, label.data(), lbl_len(), dig, low_s
+        );
+    }
+
+    size_t lbl_len() const noexcept { return label.size(); }
+};
+
+std::vector<uint8_t> make_qc51_frame(uint8_t seed_tag) {
+    std::vector<uint8_t> frame(32U, 0U);
+    for (size_t i = 0U; i < 32U; ++i) {
+        frame[i] = static_cast<uint8_t>((seed_tag * 17U + i * 13U + 0x21U) & 0xFFU);
+    }
+    return frame;
+}
+
+eosio::checksum256 hash_sorted_pair(const eosio::checksum256& a, const eosio::checksum256& b) {
+    const auto aa = a.extract_as_byte_array();
+    const auto bb = b.extract_as_byte_array();
+    uint8_t buf[64U] = {0U};
+    if (aa <= bb) {
+        std::memcpy(buf + 0U,  aa.data(), 32U);
+        std::memcpy(buf + 32U, bb.data(), 32U);
+    } else {
+        std::memcpy(buf + 0U,  bb.data(), 32U);
+        std::memcpy(buf + 32U, aa.data(), 32U);
+    }
+    return eosio::sha256(reinterpret_cast<const char*>(buf), 64U);
+}
+
+eosio::checksum256 make_ticket_commit_v2(uint64_t chip_id, uint64_t seq_num, const eosio::checksum256& c0) {
+    static constexpr char TAG[] = "SP8DE_TICKET_V2";
+    uint8_t buf[15U + 8U + 8U + 32U] = {0U};
+    std::memcpy(buf, TAG, 15U);
+    qrandom_paradice::write_u64_le_hdr(buf + 15U, chip_id);
+    qrandom_paradice::write_u64_le_hdr(buf + 23U, seq_num);
+    const auto c0_b = c0.extract_as_byte_array();
+    std::memcpy(buf + 31U, c0_b.data(), 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+eosio::checksum256 make_ticket_hw_v3(
+    const eosio::checksum256& chain_id,
+    eosio::name               contract_self,
+    eosio::name               generator,
+    uint64_t                  chip_id,
+    uint64_t                  seq_num,
+    const eosio::checksum256& frame_digest,
+    const eosio::checksum256& commit_hash
+) {
+    return paradice::ristretto::compute_ticket_hw_sig_digest_v3(
+        chain_id, contract_self, generator, chip_id, seq_num, frame_digest, commit_hash
+    );
+}
+
+std::vector<uint8_t> encode_shamir_share_68b(uint32_t guardian_x, const r255::bytes32& y_scalar) {
+    std::vector<uint8_t> sh(68U, 0U);
+    qrandom_paradice::write_u32_le_hdr(sh.data(), guardian_x);
+    std::memcpy(sh.data() + 4U, y_scalar.data(), 32U);
+    return sh;
+}
+
+// ============================================================================
+// 1. Real K1 + R1 ECDSA Public-Key Recovery & 1-Bit Tamper Rejection
+// ============================================================================
+void test_real_ecdsa_recovery_and_tamper_rejection() {
+    eosio::check(!eosio::test_env::allow_synthetic_sig_recovery(), "allow_synthetic_sig_recovery must be false");
+
+    for (uint8_t curve : {uint8_t(0U), uint8_t(1U)}) {
+        const std::string lbl = (curve == 0U) ? "ephemeral_k1_signer_v1" : "ephemeral_r1_qcicada_v1";
+        std::array<uint8_t, 64> raw_xy{};
+        const eosio::public_key pk = eosio::test_crypto::derive_pubkey_from_label(
+            curve, lbl.data(), lbl.size(), &raw_xy
+        );
+        if (curve == 1U) {
+            eosio::check(qrandom_paradice::p256_check::is_valid_raw64_point(raw_xy.data()), "raw_xy must be on P-256");
+            eosio::check(qrandom_paradice::is_valid_compressed_pub_r1(pk), "compressed pk must pass Euler check");
+        }
+
+        const eosio::checksum256 digest = eosio::sha256("SP8DE_CRIT04_REAL_ECDSA_VECTOR", 30U);
+        const eosio::signature sig = eosio::test_crypto::sign_digest_from_label(
+            curve, lbl.data(), lbl.size(), digest, true
+        );
+
+        const eosio::public_key recovered = eosio::recover_key(digest, sig);
+        eosio::check(recovered == pk, "recovered pubkey mismatch");
+        eosio::assert_recover_key(digest, sig, pk);
+        if (curve == 1U) {
+            qrandom_paradice::verify_p256_hw_signature(digest, sig, pk);
+        }
+
+        for (size_t idx : {size_t(0U), size_t(15U), size_t(31U)}) {
+            auto bad_d = digest.extract_as_byte_array();
+            bad_d[idx] ^= 0x01U;
+            eosio::check(expect_throws([&]() {
+                eosio::assert_recover_key(eosio::checksum256(bad_d), sig, pk);
+            }), "1-bit digest flip must fail assert_recover_key");
+        }
+
+        for (size_t idx : {size_t(1U), size_t(16U), size_t(32U)}) {
+            eosio::signature bad_r = sig;
+            bad_r.data[idx] ^= 0x01U;
+            eosio::check(expect_throws([&]() {
+                eosio::assert_recover_key(digest, bad_r, pk);
+            }), "1-bit r flip must fail assert_recover_key");
+        }
+
+        for (size_t idx : {size_t(33U), size_t(48U), size_t(64U)}) {
+            eosio::signature bad_s = sig;
+            bad_s.data[idx] ^= 0x01U;
+            eosio::check(expect_throws([&]() {
+                eosio::assert_recover_key(digest, bad_s, pk);
+            }), "1-bit s flip must fail assert_recover_key");
+        }
+
+        {
+            eosio::signature bad_hdr_parity = sig;
+            bad_hdr_parity.data[0] = (sig.data[0] == 31U) ? 32U : 31U;
+            eosio::check(expect_throws([&]() {
+                eosio::assert_recover_key(digest, bad_hdr_parity, pk);
+            }), "flipped header parity must fail");
+
+            eosio::signature bad_hdr_range = sig;
+            bad_hdr_range.data[0] = 30U;
+            eosio::check(expect_throws([&]() {
+                eosio::assert_recover_key(digest, bad_hdr_range, pk);
+            }), "out-of-range header must fail");
+        }
+
+        {
+            eosio::signature synth{};
+            synth.curve    = curve;
+            synth.data[0]  = (pk.data[0] == 0x03U) ? 31U : 32U;
+            std::memcpy(synth.data.data() + 1U, pk.data.data() + 1U, 32U);
+            synth.data[33] = 0x01U;
+            synth.data[64] = 0xA5U;
+            eosio::check(expect_throws([&]() {
+                eosio::assert_recover_key(digest, synth, pk);
+            }), "synthetic signature must fail when allow_synthetic == false");
+        }
+    }
+
+    std::vector<uint8_t> zero_sc(32U, 0U);
+    eosio::check(qrandom_paradice::is_canonical_ristretto_scalar_le(zero_sc), "zero scalar must be canonical");
+    std::vector<uint8_t> exact_l(qrandom_paradice::L_RISTRETTO_LE.begin(), qrandom_paradice::L_RISTRETTO_LE.end());
+    eosio::check(!qrandom_paradice::is_canonical_ristretto_scalar_le(exact_l), "L scalar must not be canonical");
+}
+
+// ============================================================================
+// 2, 3 & 4. Two-Tier `hwbatches` Registry + `drawbeacon` + `recovticket` VSS
+// ============================================================================
+void test_two_tier_hwbatches_and_multi_generator_beacon() {
+    eosio::check(!eosio::test_env::allow_synthetic_sig_recovery(), "allow_synthetic_sig_recovery must be false");
+
+    const eosio::name self    = "quant.random"_n;
+    const eosio::name admin   = "spade.admin"_n;
+    const eosio::name verif   = "spade.verif"_n;
+    const eosio::name treas   = "spade.treas"_n;
+    const eosio::name tok     = "quant.token"_n;
+    const eosio::name spx_tok = "eosio.token"_n;
+    const eosio::name papp    = "paradice.app"_n;
+    const eosio::name gen1    = "gen.alpha111"_n;
+    const eosio::name gen2    = "gen.beta1111"_n;
+    const eosio::name gen3    = "gen.gamma111"_n;
+    const eosio::name rogue   = "gen.rogue111"_n;
+    const std::array<eosio::name, 5> vals = {
+        "val.guard111"_n, "val.guard112"_n, "val.guard113"_n, "val.guard114"_n, "val.guard115"_n
+    };
+    const eosio::checksum256 test_chain_id = eosio::sha256("sp8de-savanna-qrand-5a3", 23U);
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_spx(self, spx_tok);
+    qrandom_paradice_contract notify_qrng(self, tok);
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    con.setchainid(test_chain_id);
+    for (const auto& v : vals) {
+        con.regvalidator(v, 100U);
+    }
+
+    const auto stick_a1  = EphemeralStickKey::generate("qcicada_otp_batch_a_stick_1");
+    const auto stick_a2  = EphemeralStickKey::generate("qcicada_otp_batch_a_stick_2");
+    const auto stick_b3  = EphemeralStickKey::generate("qcicada_cav2_batch_b_stick_3");
+    const auto forged_sw = EphemeralStickKey::generate("attacker_forged_software_p256");
+    const auto ca_v2     = EphemeralStickKey::generate("sp8de_hsm_protocol_ca_v2");
+    const auto leaked_ca = EphemeralStickKey::generate("dedkov_leaked_new_pass_legacy_ca");
+
+    const uint64_t batch_a_id = 101ULL;
+    const uint32_t ser_a1 = 10001U, ser_a2 = 10002U;
+    const auto leaf_a1 = qrandom_paradice::compute_hwbatch_leaf_v1(batch_a_id, ser_a1, 1U, 0U, stick_a1.raw_xy_64b);
+    const auto leaf_a2 = qrandom_paradice::compute_hwbatch_leaf_v1(batch_a_id, ser_a2, 1U, 0U, stick_a2.raw_xy_64b);
+    const auto batch_a_root = hash_sorted_pair(leaf_a1, leaf_a2);
+
+    con.pubhwbatch(batch_a_id, 1U, batch_a_root, eosio::public_key{}, 2U, true, "Batch-A Locked OTP QCicada");
+
+    {
+        qrandom_paradice_contract bad_notify(self, "fake.token"_n);
+        eosio::check(expect_throws([&]() {
+            bad_notify.on_spx_transfer(
+                gen1, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+            );
+        }), "fake token contract transfer must be rejected");
+    }
+    const auto n_no_escrow = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("no_escrow", 9U));
+    const auto d_no_escrow = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, gen1, ser_a1, n_no_escrow);
+    eosio::test_env::set_auth(gen1, true);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            gen1, batch_a_id, 1ULL, stick_a1.pub_r1, stick_a1.raw_xy_64b,
+            ser_a1, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            n_no_escrow, {leaf_a2}, eosio::signature{}, stick_a1.sign_digest(d_no_escrow)
+        );
+    }), "reggenhw without on_notify SPX escrow must revert");
+
+    for (const auto& acct : {rogue, gen1, gen2, gen3}) {
+        notify_spx.on_spx_transfer(
+            acct, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+        );
+    }
+
+    eosio::test_env::set_auth(rogue, true);
+    const auto rogue_nonce = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("rogue_n1", 8U));
+    const auto rogue_bind  = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, rogue, 99999U, rogue_nonce);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            rogue, batch_a_id, 99ULL, forged_sw.pub_r1, forged_sw.raw_xy_64b,
+            99999U, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            rogue_nonce, {leaf_a2}, eosio::signature{}, forged_sw.sign_digest(rogue_bind)
+        );
+    }), "forged software key must be rejected");
+
+    const auto spoof_bind = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, rogue, ser_a1, rogue_nonce);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            rogue, batch_a_id, 99ULL, stick_a1.pub_r1, stick_a1.raw_xy_64b,
+            ser_a1, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            rogue_nonce, {leaf_a2}, eosio::signature{}, forged_sw.sign_digest(spoof_bind)
+        );
+    }), "spoofed stick key possession must be rejected");
+
+    eosio::test_env::set_auth(gen1, true);
+    const auto n_a1 = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("bind_a1", 7U));
+    const auto d_a1_wrong_chain = qrandom_paradice::compute_qrng_bind_digest_v3(eosio::checksum256{}, self, gen1, ser_a1, n_a1);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            gen1, batch_a_id, 1ULL, stick_a1.pub_r1, stick_a1.raw_xy_64b,
+            ser_a1, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            n_a1, {leaf_a2}, eosio::signature{}, stick_a1.sign_digest(d_a1_wrong_chain)
+        );
+    }), "wrong chain_id in V3 bind signature must be rejected");
+
+    const auto d_a1 = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, gen1, ser_a1, n_a1);
+    con.reggenhw(
+        gen1, batch_a_id, 1ULL, stick_a1.pub_r1, stick_a1.raw_xy_64b,
+        ser_a1, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+        n_a1, {leaf_a2}, eosio::signature{}, stick_a1.sign_digest(d_a1)
+    );
+
+    {
+        notify_spx.on_spx_transfer(
+            rogue, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+        );
+        eosio::test_env::set_auth(rogue, true);
+        const auto replay_n1 = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("replay_a1", 9U));
+        const auto replay_d1 = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, rogue, ser_a1, replay_n1);
+        eosio::check(expect_throws([&]() {
+            con.reggenhw(
+                rogue, batch_a_id, 99ULL, stick_a1.pub_r1, stick_a1.raw_xy_64b,
+                ser_a1, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+                replay_n1, {leaf_a2}, eosio::signature{}, stick_a1.sign_digest(replay_d1)
+            );
+        }), "per-serial bind nonce replay on ser_a1 must fail");
+    }
+
+    eosio::test_env::set_auth(gen2, true);
+    const auto n_a2 = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("bind_a2", 7U));
+    const auto d_a2 = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, gen2, ser_a2, n_a2);
+    con.reggenhw(
+        gen2, batch_a_id, 2ULL, stick_a2.pub_r1, stick_a2.raw_xy_64b,
+        ser_a2, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+        n_a2, {leaf_a1}, eosio::signature{}, stick_a2.sign_digest(d_a2)
+    );
+
+    const uint64_t batch_b_id = 202ULL;
+    const uint32_t ser_b3     = 20003U;
+    eosio::test_env::set_auth(admin, true);
+    con.pubhwbatch(batch_b_id, 2U, eosio::checksum256{}, ca_v2.pub_r1, 10U, true, "Batch-B HSM CA_V2 Sticks");
+
+    const auto cert_b3 = qrandom_paradice::pack_hbbi_cert_72b(1U, 2U, ser_b3, stick_b3.raw_xy_64b);
+    const auto cert_b3_dig = r255::compute_hbbi_hw_cert_digest_v2(test_chain_id, self, gen3, cert_b3);
+
+    eosio::test_env::set_auth(gen3, true);
+    const auto n_b3 = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("bind_b3", 7U));
+    const auto d_b3 = qrandom_paradice::compute_qrng_bind_digest_v3(test_chain_id, self, gen3, ser_b3, n_b3);
+
+    // Batch-B mempool front-running check: rogue trying to replay gen3's cert or bind sig -> REJECTED!
+    eosio::test_env::set_auth(rogue, true);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            rogue, batch_b_id, 3ULL, stick_b3.pub_r1, stick_b3.raw_xy_64b,
+            ser_b3, 1U, 2U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            n_b3, {}, ca_v2.sign_digest(cert_b3_dig), stick_b3.sign_digest(d_b3)
+        );
+    }), "mempool front-running Batch-B <HBBI enrollment without owner PoP must fail");
+
+    eosio::test_env::set_auth(gen3, true);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            gen3, batch_b_id, 3ULL, stick_b3.pub_r1, stick_b3.raw_xy_64b,
+            ser_b3, 1U, 2U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            n_b3, {}, leaked_ca.sign_digest(cert_b3_dig), stick_b3.sign_digest(d_b3)
+        );
+    }), "leaked CA cert must be rejected");
+
+    eosio::check(expect_throws([&]() {
+        con.reggenhw(
+            gen3, batch_b_id, 3ULL, stick_b3.pub_r1, stick_b3.raw_xy_64b,
+            ser_b3, 0U, 1U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            n_b3, {}, ca_v2.sign_digest(cert_b3_dig), stick_b3.sign_digest(d_b3)
+        );
+    }), "hw_major == 0 must be rejected");
+
+    con.reggenhw(
+        gen3, batch_b_id, 3ULL, stick_b3.pub_r1, stick_b3.raw_xy_64b,
+        ser_b3, 1U, 2U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+        n_b3, {}, ca_v2.sign_digest(cert_b3_dig), stick_b3.sign_digest(d_b3)
+    );
+
+    auto commit_and_ack = [&](eosio::name gen_acct, uint64_t chip_id, uint64_t seq,
+                              const EphemeralStickKey& stick,
+                              uint64_t s0_u64, uint64_t s1_u64, uint64_t s2_u64,
+                              r255::bytes32& a0_out,
+                              std::vector<std::vector<uint8_t>>& shares_out) -> uint64_t {
+        a0_out = r255::u64_to_scalar_le(s0_u64);
+        const r255::bytes32 a1 = r255::u64_to_scalar_le(s1_u64);
+        const r255::bytes32 a2 = r255::u64_to_scalar_le(s2_u64);
+
+        const eosio::checksum256 c0(r255::scalarmult_base_bytes(a0_out.data()));
+        const eosio::checksum256 c1(r255::scalarmult_base_bytes(a1.data()));
+        const eosio::checksum256 c2(r255::scalarmult_base_bytes(a2.data()));
+
+        shares_out.clear();
+        for (uint32_t x = 1U; x <= 5U; ++x) {
+            const r255::bytes32 xs = r255::u64_to_scalar_le(x);
+            const r255::bytes32 term2 = r255::sc_mul_mod_l(a2, r255::sc_mul_mod_l(xs, xs));
+            const r255::bytes32 term1 = r255::sc_mul_mod_l(a1, xs);
+            const r255::bytes32 fx    = r255::sc_add_mod_l(a0_out, r255::sc_add_mod_l(term1, term2));
+            shares_out.push_back(encode_shamir_share_68b(x, fx));
+        }
+
+        const eosio::checksum256 ch = make_ticket_commit_v2(chip_id, seq, c0);
+        const std::string fstr = "frame_" + std::to_string(chip_id) + "_" + std::to_string(seq);
+        const eosio::checksum256 fd = eosio::sha256(fstr.data(), static_cast<uint32_t>(fstr.size()));
+        const eosio::checksum256 hd = make_ticket_hw_v3(test_chain_id, self, gen_acct, chip_id, seq, fd, ch);
+
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        const uint64_t tid = cfg_tbl.get().next_ticket_id;
+
+        eosio::test_env::set_auth(gen_acct, true);
+        const eosio::checksum256 wrong_contract_hd = make_ticket_hw_v3(
+            test_chain_id, "paradice.app"_n, gen_acct, chip_id, seq, fd, ch
+        );
+        eosio::check(expect_throws([&]() {
+            con.committicket(gen_acct, chip_id, seq, ch, {c0, c1, c2}, shares_out, {}, fd, stick.sign_digest(wrong_contract_hd));
+        }), "wrong contract in ticket hw sig must fail");
+
+        con.committicket(gen_acct, chip_id, seq, ch, {c0, c1, c2}, shares_out, {}, fd, stick.sign_digest(hd));
+        for (const auto& v : vals) {
+            eosio::test_env::set_auth(v, true);
+            con.ackticket(v, tid);
+        }
+        return tid;
+    };
+
+    r255::bytes32 a0_1{}, a0_1b{}, a0_2{}, a0_3{};
+    std::vector<std::vector<uint8_t>> sh_1, sh_1b, sh_2, sh_3;
+    const uint64_t tid1  = commit_and_ack(gen1, 1ULL, 1ULL, stick_a1, 100001ULL, 2001ULL, 3001ULL, a0_1,  sh_1);
+    const uint64_t tid1b = commit_and_ack(gen1, 1ULL, 2ULL, stick_a1, 100002ULL, 2002ULL, 3002ULL, a0_1b, sh_1b);
+    const uint64_t tid2  = commit_and_ack(gen2, 2ULL, 1ULL, stick_a2, 200001ULL, 4001ULL, 5001ULL, a0_2,  sh_2);
+    const uint64_t tid3  = commit_and_ack(gen3, 3ULL, 1ULL, stick_b3, 300001ULL, 6001ULL, 7001ULL, a0_3,  sh_3);
+
+    const eosio::checksum256 ctx_32b = eosio::sha256("paradice_hand_777_context", 25U);
+
+    eosio::test_env::set_auth(gen1, true);
+    eosio::check(expect_throws([&]() {
+        con.revealticket(gen1, tid1, std::vector<uint8_t>(a0_1.begin(), a0_1.end()));
+    }), "[SC-HIGH-04] revealticket on AVAILABLE ticket must revert");
+
+    // [QRNG-06] assignbeacon WITHOUT prepaid utility credits MUST revert!
+    eosio::test_env::set_auth(papp, true);
+    eosio::check(expect_throws([&]() {
+        con.assignbeacon(papp, 777ULL, {tid1, tid2, tid3}, ctx_32b);
+    }), "[QRNG-06] assignbeacon without prepaid utility credits must revert");
+
+    // Fund papp with 3 paid QRNG utility credits
+    notify_qrng.on_spx_transfer(papp, self, eosio::asset(150000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+
+    eosio::check(expect_throws([&]() {
+        con.assignbeacon(papp, 777ULL, {tid1, tid2}, ctx_32b);
+    }), "assignbeacon < 3 tickets must fail");
+
+    eosio::check(expect_throws([&]() {
+        con.assignbeacon(papp, 777ULL, {tid1, tid1b, tid2}, ctx_32b);
+    }), "assignbeacon duplicate owner must fail");
+
+    // [QRNG-06] Cherry-picking gen1's newer ticket `tid1b` instead of oldest `tid1` OR permuting order MUST revert!
+    eosio::check(expect_throws([&]() {
+        con.assignbeacon(papp, 777ULL, {tid1b, tid2, tid3}, ctx_32b);
+    }), "[QRNG-06] cherry-picking newer ticket tid1b over oldest tid1 must fail");
+    eosio::check(expect_throws([&]() {
+        con.assignbeacon(papp, 777ULL, {tid2, tid1, tid3}, ctx_32b);
+    }), "[QRNG-06] permuting ticket_ids order must fail");
+
+    con.assignbeacon(papp, 777ULL, {tid1, tid2, tid3}, ctx_32b);
+
+    eosio::test_env::set_auth(gen1, true);
+    con.revealticket(gen1, tid1, std::vector<uint8_t>(a0_1.begin(), a0_1.end()));
+    eosio::test_env::set_auth(gen2, true);
+    con.revealticket(gen2, tid2, std::vector<uint8_t>(a0_2.begin(), a0_2.end()));
+
+    eosio::test_env::set_auth(papp, true);
+    eosio::check(expect_throws([&]() {
+        con.drawbeacon(papp, 777ULL, {tid1, tid2, tid3}, ctx_32b);
+    }), "drawbeacon with unrevealed tid3 must fail");
+
+    eosio::test_env::mock_now_sec() += qrandom_paradice::TICKET_AVAILABLE_TTL_SEC + 5U;
+
+    // [QRNG-08] Late `revealticket` after `reveal_deadline` MUST revert so withholding generator cannot dodge quarantine!
+    eosio::test_env::set_auth(gen3, true);
+    eosio::check(expect_throws([&]() {
+        con.revealticket(gen3, tid3, std::vector<uint8_t>(a0_3.begin(), a0_3.end()));
+    }), "[QRNG-08] revealticket past reveal_deadline must revert");
+
+    eosio::test_env::set_auth(vals[0], true);
+    auto bad_sh0 = sh_3[0];
+    bad_sh0[5] ^= 0x01U;
+    eosio::check(expect_throws([&]() {
+        con.recovticket(vals[0], 777ULL, tid3, {bad_sh0, sh_3[2], sh_3[4]});
+    }), "tampered guardian share must fail Feldman VSS");
+
+    eosio::check(expect_throws([&]() {
+        con.recovticket(vals[0], 888ULL, tid3, {sh_3[0], sh_3[2], sh_3[4]});
+    }), "[SC-HIGH-04] recovticket with mismatched context_id must revert");
+
+    con.recovticket(vals[0], 777ULL, tid3, {sh_3[0], sh_3[2], sh_3[4]});
+
+    {
+        qrandom_paradice_contract::generators_table gens(self, self.value);
+        eosio::check(gens.get(gen3.value).quarantined, "withholding generator must be auto-quarantined");
+    }
+
+    eosio::test_env::set_auth(papp, true);
+    eosio::check(expect_throws([&]() {
+        con.drawbeacon(papp, 777ULL, {tid1, tid2, tid3}, eosio::sha256("tampered", 8U));
+    }), "drawbeacon mismatched context_32b must fail");
+
+    eosio::test_env::clear_dispatched_actions();
+    con.drawbeacon(papp, 777ULL, {tid1, tid2, tid3}, ctx_32b);
+
+    // [QRNG-06] Verify `pendbeacons` row was erased (0 RAM leak)
+    {
+        qrandom_paradice_contract::pendbeacons_table pbs(self, papp.value);
+        eosio::check(pbs.find(777ULL) == pbs.end(), "pendbeacons row must be erased after drawbeacon");
+    }
+
+    const eosio::checksum256 expected_beacon = qrandom_paradice::compute_qrng_beacon_v2(
+        {eosio::checksum256(a0_1), eosio::checksum256(a0_2), eosio::checksum256(a0_3)},
+        ctx_32b
+    );
+
+    qrandom_paradice_contract::beacons_table beacons(self, self.value);
+    const auto& b_row = beacons.get(1ULL);
+    eosio::check(b_row.beacon_digest == expected_beacon, "beacon_digest mismatch");
+    eosio::check(b_row.generator_accounts.size() == 3U, "beacon generator_accounts size mismatch");
+
+    eosio::check(eosio::test_env::dispatched_actions().size() == 1U, "evbeacon must be dispatched");
+    eosio::check(eosio::test_env::dispatched_actions()[0U].account == self, "evbeacon account mismatch");
+    eosio::check(eosio::test_env::dispatched_actions()[0U].act_name == "evbeacon"_n, "evbeacon act_name mismatch");
+
+    eosio::check(expect_throws([&]() {
+        con.drawbeacon(papp, 777ULL, {tid1, tid2, tid3}, ctx_32b);
+    }), "re-drawing same beacon context must fail");
+    eosio::check(expect_throws([&]() {
+        con.drawbeacon(papp, 778ULL, {tid1, tid2, tid3}, ctx_32b);
+    }), "reusing consumed beacon tickets must fail");
+}
+
+// ============================================================================
+// 5. Exact 40/30/20/10 Conservation & Zero Unbacked Promotional Inflation
+// ============================================================================
+void test_40_30_20_10_conservation_and_inline_dispatch() {
+    eosio::check(!eosio::test_env::allow_synthetic_sig_recovery(), "allow_synthetic_sig_recovery must be false");
+
+    const eosio::name self   = "qrand.econ"_n;
+    const eosio::name admin  = "spade.admin"_n;
+    const eosio::name verif  = "spade.verif"_n;
+    const eosio::name treas  = "spade.treas"_n;
+    const eosio::name tok    = "quant.token"_n;
+    const eosio::name papp   = "paradice.app"_n;
+    const eosio::name g1     = "gen.econ111"_n;
+    const eosio::name g2     = "gen.econ112"_n;
+    const eosio::name v1     = "val.econ111"_n;
+    const eosio::name v2     = "val.econ112"_n;
+    const eosio::name promo_user = "promo.play"_n;
+    const eosio::name player     = "alice.play"_n;
+    const eosio::checksum256 cid = eosio::sha256("sp8de-econ-chain-id", 19U);
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_qrng(self, tok);
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+
+    size_t callback_invocations = 0U;
+    eosio::test_env::set_inline_dispatcher([&](const eosio::test_env::dispatched_action&) {
+        ++callback_invocations;
+    });
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    con.setchainid(cid);
+
+    eosio::test_env::set_auth("oracle111111"_n, true);
+    eosio::check(expect_throws([&]() { con.setprice("oracle111111"_n, 50000000ULL); }), "setprice must throw");
+    eosio::test_env::set_auth(admin, true);
+    eosio::check(expect_throws([&]() { con.setfeesplit(4000U, 3000U, 1500U, 1500U, 5000U); }), "burn > 1000 bps must throw");
+    eosio::check(expect_throws([&]() { con.setfeesplit(4000U, 3000U, 2000U, 1000U, 5000U); }), "direct setfeesplit must throw");
+    eosio::check(expect_throws([&]() { con.queuefeespl(admin, 4000U, 3000U, 1500U, 1500U, 5000U, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC); }), "queued burn > 1000 bps must throw");
+    con.queuefeespl(admin, 4000U, 3000U, 2000U, 1000U, 5000U, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC);
+    {
+        qrandom_paradice_contract::pendinggov_singleton pg_tbl(self, self.value);
+        const uint64_t pid = pg_tbl.get().pending_id;
+        eosio::check(expect_throws([&]() { con.execgov(admin, pid); }), "execgov before 48h timelock must throw");
+        eosio::test_env::mock_now_sec() += qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC;
+        con.execgov(admin, pid);
+    }
+
+    {
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        auto cfg = cfg_tbl.get();
+        cfg.val_base_epoch_units = 0LL;
+        cfg_tbl.set(cfg, self);
+    }
+
+    const auto st1 = EphemeralStickKey::generate("econ_stick_1");
+    const auto st2 = EphemeralStickKey::generate("econ_stick_2");
+    con.reggenerator(g1, 10ULL, st1.pub_r1, 5001U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    con.reggenerator(g2, 20ULL, st2.pub_r1, 5002U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    con.regvalidator(v1, 300U);
+    con.regvalidator(v2, 100U);
+
+    const std::vector<uint16_t> vals30(30U, 1234U);
+    const std::vector<uint16_t> vals15(15U, 5678U);
+    const eosio::checksum256 fd1 = eosio::sha256("econ_fd1", 8U);
+    const eosio::checksum256 fd2 = eosio::sha256("econ_fd2", 8U);
+
+    eosio::test_env::set_auth(g1, true);
+    eosio::check(expect_throws([&]() {
+        con.setrandom(g1, 1ULL, vals30, fd1, st2.sign_digest(
+            qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g1, 10ULL, 1ULL, vals30, fd1)
+        ));
+    }), "[SC-HIGH-01] setrandom with wrong P-256 sig must revert");
+
+    // [HW-03] Wrong chain_id or wrong generator in batch signature MUST revert!
+    eosio::check(expect_throws([&]() {
+        con.setrandom(g1, 1ULL, vals30, fd1, st1.sign_digest(
+            qrandom_paradice::compute_batch_hw_digest_v2(eosio::sha256("bad", 3U), self, g1, 10ULL, 1ULL, vals30, fd1)
+        ));
+    }), "[HW-03] wrong chain_id in batch sig must revert");
+
+    con.setrandom(g1, 1ULL, vals30, fd1, st1.sign_digest(
+        qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g1, 10ULL, 1ULL, vals30, fd1)
+    ));
+    eosio::test_env::set_auth(g2, true);
+    // Submit 10 values for 75%/25% g1/g2 split (30 vs 10 = 40 total values in pool)
+    const std::vector<uint16_t> vals10(10U, 5678U);
+    con.submitbatch(g2, 1ULL, vals10, fd2, st2.sign_digest(
+        qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g2, 20ULL, 1ULL, vals10, fd2)
+    ));
+
+    eosio::test_env::set_auth(verif, true);
+    con.reportqual(g1, 1ULL, 10000U, fd1);
+    eosio::check(expect_throws([&]() { con.reportqual(g1, 1ULL, 9500U, fd1); }), "stale epoch reportqual must throw");
+
+    // [QRNG-03] `issuecred` unauthorized caller rejected; faucet starter credits work for draws WITHOUT inflating `epoch_fee_pool_units`!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth("attacker1111"_n, true);
+    eosio::check(expect_throws([&]() {
+        con.issuecred(promo_user, 5ULL, 3600U, "unauthorized faucet");
+    }), "issuecred from unauthorized account must revert");
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth("spade.faucet"_n, true);
+    con.issuecred(promo_user, 5ULL, 3600U, "spade.faucet starter credits");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(promo_user, true);
+    con.redeemcred(promo_user, 5ULL);
+    {
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        eosio::check(cfg_tbl.get().epoch_fee_pool_units == 0LL, "[QRNG-03] unbacked promo credits must accrue 0 epoch_fee_pool_units");
+    }
+
+    // Paid QRNG `buycred` (20 credits = 100.0000 QRNG = 1,000,000 units) -> retires 100% on use & accrues exact 1,000,000 units!
+    notify_qrng.on_spx_transfer(player, self, eosio::asset(1000000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(player, true);
+    con.draw5(player, 42ULL);       // consumes 5 paid credits (retires 25.0000 QRNG + emits evdraw5)
+    con.redeemcred(player, 15ULL);  // consumes 15 paid credits (retires 75.0000 QRNG) -> total_fee = 1,000,000 units!
+
+    // Crank epoch 1 distribution and inspect every inline `quant.token` action!
+    eosio::test_env::clear_dispatched_actions();
+    callback_invocations = 0U;
+    eosio::test_env::set_auth(verif, true);
+    con.distribute(1ULL);
+
+    eosio::check(callback_invocations == 3U, "distribute must invoke 3 inline actions");
+    const auto& acts = eosio::test_env::dispatched_actions();
+    eosio::check(acts.size() == 3U, "dispatched actions size must be 3");
+
+    eosio::check(acts[0U].account == tok && acts[0U].act_name == "issue"_n, "inline 0 must be issue");
+    const auto issue_args = eosio::unpack<std::tuple<eosio::name, eosio::asset, std::string>>(acts[0U].packed_args);
+    eosio::check(std::get<0>(issue_args) == self, "issue recipient mismatch");
+    eosio::check(std::get<1>(issue_args) == eosio::asset(900000LL, qrandom_paradice::QRNG_SYMBOL), "issue amount mismatch");
+
+    eosio::check(acts[1U].account == tok && acts[1U].act_name == "retire"_n, "inline 1 must be retire");
+    const auto retire_args = eosio::unpack<std::tuple<eosio::asset, std::string>>(acts[1U].packed_args);
+    eosio::check(std::get<0>(retire_args) == eosio::asset(100000LL, qrandom_paradice::QRNG_SYMBOL), "retire amount mismatch");
+
+    eosio::check(acts[2U].account == tok && acts[2U].act_name == "transfer"_n, "inline 2 must be transfer");
+    const auto treas_args = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[2U].packed_args);
+    eosio::check(std::get<0>(treas_args) == self && std::get<1>(treas_args) == treas, "treasury transfer actor mismatch");
+    eosio::check(std::get<2>(treas_args) == eosio::asset(100000LL, qrandom_paradice::QRNG_SYMBOL), "treasury transfer amount mismatch");
+
+    eosio::test_env::clear_dispatched_actions();
+    for (const auto& actor : {g1, g2, v1, v2}) {
+        eosio::test_env::set_auth(actor, true);
+        con.claimreward(actor);
+    }
+    eosio::check(eosio::test_env::dispatched_actions().size() == 4U, "claimreward must dispatch 4 transfers");
+    int64_t claimed_gen = 0LL;
+    int64_t claimed_val = 0LL;
+    for (size_t i = 0U; i < 4U; ++i) {
+        const auto& a = eosio::test_env::dispatched_actions()[i];
+        const auto tr = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(a.packed_args);
+        if (i < 2U) claimed_gen += std::get<2>(tr).amount;
+        else        claimed_val += std::get<2>(tr).amount;
+    }
+
+    qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+    const auto final_cfg = cfg_tbl.get();
+    const int64_t effective_burn = final_cfg.cumulative_burned_units;
+    const int64_t net_treasury   = std::get<2>(treas_args).amount;
+
+    eosio::check(claimed_gen    == 400000LL, "40% gen reward mismatch");
+    eosio::check(claimed_val    == 300000LL, "30% val reward mismatch");
+    eosio::check(effective_burn == 200000LL, "20% effective burn mismatch");
+    eosio::check(net_treasury   == 100000LL, "10% net treasury mismatch");
+    eosio::check(claimed_gen + claimed_val + effective_burn + net_treasury == 1000000LL, "40/30/20/10 conservation failed");
+
+    qrandom_paradice_contract::validators_table vtbl(self, self.value);
+    eosio::check(vtbl.get(v1.value).blocks_in_epoch == 0U, "v1 blocks_in_epoch not reset");
+    eosio::check(vtbl.get(v2.value).blocks_in_epoch == 0U, "v2 blocks_in_epoch not reset");
+
+    eosio::test_env::clear_inline_dispatcher();
+}
+
+void test_sc_med_01_02_04_qrandom_hardening() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1700500000U;
+
+    const eosio::name self   = "qrng.med5a4"_n;
+    const eosio::name admin  = "spade.admin"_n;
+    const eosio::name verif  = "spade.verif"_n;
+    const eosio::name treas  = "spade.treas"_n;
+    const eosio::name tok    = "quant.token"_n;
+    const eosio::name spx    = "eosio.token"_n;
+    const eosio::name papp   = "paradice.app"_n;
+    const eosio::name faucet = "spade.faucet"_n;
+    const eosio::name g1     = "gen.med111"_n;
+    const eosio::name g2     = "gen.med112"_n;
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify(self, spx);
+
+    // [QRNG-10] `syncschedprc` BEFORE `initconfig` MUST revert!
+    eosio::test_env::set_auth(admin, true);
+    eosio::check(expect_throws([&]() {
+        con.syncschedprc(admin);
+    }), "[QRNG-10] syncschedprc before initconfig must revert");
+
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+
+    eosio::check(expect_throws([&]() {
+        con.initconfig(admin, verif, treas, tok, papp, 0U);
+    }), "double initconfig must revert");
+
+    con.setpause(true);
+    {
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        eosio::check(cfg_tbl.get().paused, "setpause(true) must apply immediately");
+    }
+    con.setpause(false);
+
+    const eosio::checksum256 cid = eosio::sha256("med_chain_id", 12U);
+    con.setchainid(cid);
+    eosio::check(expect_throws([&]() { con.setchainid(eosio::sha256("other", 5U)); }), "second setchainid must revert");
+
+    eosio::check(expect_throws([&]() { con.setfaucet(faucet); }), "direct setfaucet must revert");
+    eosio::check(expect_throws([&]() {
+        con.setpricecfg(0U, eosio::asset(20000LL, qrandom_paradice::QRNG_SYMBOL), 1024U);
+    }), "direct setpricecfg must revert");
+    eosio::check(expect_throws([&]() {
+        con.queuefaucet(admin, faucet, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC - 1U);
+    }), "timelock < 48h must revert");
+
+    con.queuefaucet(admin, faucet, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC);
+    {
+        qrandom_paradice_contract::pendinggov_singleton pg_tbl(self, self.value);
+        const uint64_t pid = pg_tbl.get().pending_id;
+        eosio::check(expect_throws([&]() { con.execgov(admin, pid); }), "pre-unlock execgov must revert");
+        con.cancelgov(admin, pid);
+        eosio::check(!pg_tbl.exists(), "cancelgov must remove pending proposal");
+    }
+    con.queuefaucet(admin, faucet, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC);
+    {
+        qrandom_paradice_contract::pendinggov_singleton pg_tbl(self, self.value);
+        const uint64_t pid = pg_tbl.get().pending_id;
+        eosio::test_env::mock_now_sec() += qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC;
+        con.execgov(admin, pid);
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        eosio::check(cfg_tbl.get().faucet_account == faucet, "execgov must apply faucet_account");
+    }
+
+    eosio::test_env::set_auth(g1, true);
+    eosio::check(expect_throws([&]() {
+        notify.on_spx_transfer(g1, self, eosio::asset(9999LL, qrandom_paradice::SPX_SYMBOL), "gen_stake");
+    }), "dust escrow < 1.0000 SPX must revert");
+    notify.on_spx_transfer(g1, self, eosio::asset(10000LL, qrandom_paradice::SPX_SYMBOL), "gen_stake");
+
+    eosio::test_env::set_auth(admin, true);
+    const auto k1 = EphemeralStickKey::generate("med_k1");
+    const auto k2 = EphemeralStickKey::generate("med_k2");
+    con.reggenerator(g1, 901ULL, k1.pub_r1, 8001U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    eosio::check(expect_throws([&]() {
+        con.reggenerator(g2, 901ULL, k2.pub_r1, 8002U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    }), "duplicate chip_id via secondary index must revert");
+    eosio::check(expect_throws([&]() {
+        con.reggenerator(g2, 902ULL, k1.pub_r1, 8002U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    }), "duplicate pubkey via secondary index must revert");
+}
+
+void test_5a4_iter2_prunetickets_prunepool_and_byserial() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1700700000U;
+
+    const eosio::name self  = "qrng.i2test"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name verif = "spade.verif"_n;
+    const eosio::name treas = "spade.treas"_n;
+    const eosio::name tok   = "quant.token"_n;
+    const eosio::name papp  = "paradice.app"_n;
+    const eosio::name g1    = "gen.i2a11111"_n;
+    const eosio::name g2    = "gen.i2a11112"_n;
+    const eosio::name g3    = "gen.i2a11113"_n;
+    const eosio::name g4    = "gen.i2a11114"_n;
+    const std::array<eosio::name, 5> vals = {
+        "val.i2a11111"_n, "val.i2a11112"_n, "val.i2a11113"_n, "val.i2a11114"_n, "val.i2a11115"_n
+    };
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_qrng(self, tok);
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    const eosio::checksum256 cid = eosio::sha256("qrng-i2-chain", 13U);
+    con.setchainid(cid);
+
+    const auto k1 = EphemeralStickKey::generate("qrng_i2_k1");
+    const auto k2 = EphemeralStickKey::generate("qrng_i2_k2");
+    const auto k3 = EphemeralStickKey::generate("qrng_i2_k3");
+    const auto k4 = EphemeralStickKey::generate("qrng_i2_k4");
+
+    con.reggenerator(g1, 911ULL, k1.pub_r1, 9101U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    con.reggenerator(g2, 912ULL, k2.pub_r1, 9102U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    con.reggenerator(g3, 913ULL, k3.pub_r1, 9103U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+
+    eosio::check(expect_throws([&]() {
+        con.reggenerator(g4, 914ULL, k4.pub_r1, 9101U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS);
+    }), "[SC-MED-01] duplicate device_serial via byserial must revert");
+
+    for (const auto& v : vals) {
+        con.regvalidator(v, 10U);
+    }
+
+    {
+        eosio::test_env::set_auth(g1, true);
+        const std::vector<uint16_t> batch_vals = {11U, 22U, 33U, 44U};
+        const eosio::checksum256 fd = eosio::sha256("i2_pool_fd", 10U);
+        con.submitbatch(g1, 1ULL, batch_vals, fd, k1.sign_digest(
+            qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g1, 911ULL, 1ULL, batch_vals, fd)
+        ));
+
+        qrandom_paradice_contract::randpool_table pool(self, self.value);
+        for (uint64_t pid = 2ULL; pid <= 4ULL; ++pid) {
+            pool.modify(pool.find(pid), self, [&](auto& row) { row.consumed = true; });
+        }
+        eosio::test_env::set_auth(papp, true);
+        con.prunepool(papp, 10U);
+        eosio::check(pool.find(1ULL) != pool.end() && !pool.get(1ULL).consumed, "unconsumed pool_id 1 must survive prunepool");
+        eosio::check(pool.find(2ULL) == pool.end() && pool.find(4ULL) == pool.end(), "consumed rows behind unconsumed head must prune via byconsumed");
+    }
+
+    auto commit_vss_ticket = [&](eosio::name gen, uint64_t chip_id, uint64_t seq, const EphemeralStickKey& sk,
+                                 uint64_t s0, r255::bytes32& a0_out, std::vector<std::vector<uint8_t>>& sh_out) -> uint64_t {
+        a0_out = r255::u64_to_scalar_le(s0);
+        const r255::bytes32 a1 = r255::u64_to_scalar_le(s0 + 111ULL);
+        const r255::bytes32 a2 = r255::u64_to_scalar_le(s0 + 222ULL);
+        const eosio::checksum256 c0(r255::scalarmult_base_bytes(a0_out.data()));
+        const eosio::checksum256 c1(r255::scalarmult_base_bytes(a1.data()));
+        const eosio::checksum256 c2(r255::scalarmult_base_bytes(a2.data()));
+        sh_out.clear();
+        for (uint32_t x = 1U; x <= 5U; ++x) {
+            const r255::bytes32 xs = r255::u64_to_scalar_le(x);
+            const r255::bytes32 fx = r255::sc_add_mod_l(
+                a0_out, r255::sc_add_mod_l(r255::sc_mul_mod_l(a1, xs), r255::sc_mul_mod_l(a2, r255::sc_mul_mod_l(xs, xs)))
+            );
+            sh_out.push_back(encode_shamir_share_68b(x, fx));
+        }
+        const eosio::checksum256 ch = make_ticket_commit_v2(chip_id, seq, c0);
+        const eosio::checksum256 fd = eosio::sha256("i2_tk_fd", 8U);
+        const eosio::checksum256 hd = make_ticket_hw_v3(cid, self, gen, chip_id, seq, fd, ch);
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        const uint64_t tid = cfg_tbl.get().next_ticket_id;
+        eosio::test_env::set_auth(gen, true);
+        con.committicket(gen, chip_id, seq, ch, {c0, c1, c2}, sh_out, {}, fd, sk.sign_digest(hd));
+        for (const auto& v : vals) {
+            eosio::test_env::set_auth(v, true);
+            con.ackticket(v, tid);
+        }
+        return tid;
+    };
+
+    r255::bytes32 a0_1{}, a0_2{}, a0_3{};
+    std::vector<std::vector<uint8_t>> sh_1, sh_2, sh_3;
+    const uint64_t tid1 = commit_vss_ticket(g1, 911ULL, 10ULL, k1, 50001ULL, a0_1, sh_1);
+    const uint64_t tid2 = commit_vss_ticket(g2, 912ULL, 10ULL, k2, 50002ULL, a0_2, sh_2);
+    const uint64_t tid3 = commit_vss_ticket(g3, 913ULL, 10ULL, k3, 50003ULL, a0_3, sh_3);
+
+    // Also seed 300 newer AVAILABLE rows after tid1..tid3 AND 300 recent unconsumed REVEALED rows to prove 0 256-row scan deadlock!
+    {
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        auto cfg = cfg_tbl.get();
+        qrandom_paradice_contract::entropytickets_table tks(self, self.value);
+        for (uint64_t k = 100ULL; k < 400ULL; ++k) {
+            tks.emplace(self, [&](auto& row) {
+                row.ticket_id         = k;
+                row.generator_account = g1;
+                row.chip_id           = 911ULL;
+                row.seq_num           = k;
+                row.status            = static_cast<uint8_t>(qrandom_paradice::ticket_status_enum::AVAILABLE);
+                row.committed_at      = eosio::time_point_sec(eosio::test_env::mock_now_sec());
+                row.reveal_deadline   = eosio::time_point_sec(eosio::test_env::mock_now_sec() + 3600U);
+            });
+        }
+        cfg.next_ticket_id = 400ULL;
+        cfg_tbl.set(cfg, self);
+    }
+
+    notify_qrng.on_spx_transfer(papp, self, eosio::asset(150000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+    const eosio::checksum256 ctx_32b = eosio::sha256("i2_qrng_ctx", 11U);
+    eosio::test_env::set_auth(papp, true);
+    con.assignbeacon(papp, 888ULL, {tid1, tid2, tid3}, ctx_32b);
+
+    eosio::test_env::set_auth(g1, true);
+    con.revealticket(g1, tid1, std::vector<uint8_t>(a0_1.begin(), a0_1.end()));
+    eosio::test_env::set_auth(g2, true);
+    con.revealticket(g2, tid2, std::vector<uint8_t>(a0_2.begin(), a0_2.end()));
+
+    eosio::test_env::mock_now_sec() += qrandom_paradice::TICKET_AVAILABLE_TTL_SEC + 5U;
+    eosio::test_env::set_auth(vals[0], true);
+    con.recovticket(vals[0], 888ULL, tid3, {sh_3[0], sh_3[2], sh_3[4]});
+
+    eosio::test_env::set_auth(papp, true);
+    eosio::check(expect_throws([&]() {
+        con.prunetickets(papp, 10U);
+    }), "[SC-MED-02] prunetickets must NOT prune unconsumed REVEALED or SLASHED_NONREVEAL tickets before drawbeacon");
+
+    con.drawbeacon(papp, 888ULL, {tid1, tid2, tid3}, ctx_32b);
+    con.prunetickets(papp, 10U);
+    {
+        qrandom_paradice_contract::entropytickets_table tks(self, self.value);
+        eosio::check(tks.find(tid1) == tks.end() && tks.find(tid2) == tks.end() && tks.find(tid3) == tks.end(),
+                     "[SC-MED-01/02] prunetickets via bystatus must erase consumed REVEALED and SLASHED_NONREVEAL tickets");
+        eosio::check(tks.find(100ULL) != tks.end(), "AVAILABLE tickets within retention must remain unpruned");
+    }
+}
+
+void test_phase6a_reggenhw2_self_service_enclave_bind() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1700900000U;
+
+    const eosio::name self   = "qrandom.para"_n;
+    const eosio::name admin  = "spade.admin"_n;
+    const eosio::name verif  = "spade.verif"_n;
+    const eosio::name treas  = "spade.treas"_n;
+    const eosio::name tok    = "quant.token"_n;
+    const eosio::name spx    = "eosio.token"_n;
+    const eosio::name papp   = "paradice.app"_n;
+    const eosio::name gen54  = "genqcicada54"_n;
+    const eosio::name genb2  = "genqcicadab2"_n;
+    const eosio::name rogue  = "genrogue6a11"_n;
+    const eosio::checksum256 cid = eosio::sha256("sp8de-phase6a-testnet-chain", 27U);
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_spx(self, spx);
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    con.setchainid(cid);
+
+    const auto stick_554  = EphemeralStickKey::generate("qcicada_otp_0x51_only_554");
+    const auto encl_554   = EphemeralStickKey::generate("host_enclave_p256_gen54");
+    const auto stick_b2   = EphemeralStickKey::generate("qcicada_batch_b_0x51_777");
+    const auto encl_b2    = EphemeralStickKey::generate("host_enclave_p256_genb2");
+    const auto rogue_encl = EphemeralStickKey::generate("attacker_rogue_enclave_key");
+    const auto devreg_ca  = EphemeralStickKey::generate("sp8de_devreg_protocol_ca_v2");
+
+    const uint64_t batch_no_ca = 601ULL;
+    const uint64_t batch_a_6a  = 602ULL;
+    const uint64_t batch_b_6a  = 603ULL;
+    const uint32_t ser_554     = 554U;
+    const uint32_t ser_777     = 777U;
+
+    const auto leaf_554_noca = qrandom_paradice::compute_hwbatch_leaf_v1(
+        batch_no_ca, ser_554, 1U, 0U, stick_554.raw_xy_64b
+    );
+    const auto leaf_554 = qrandom_paradice::compute_hwbatch_leaf_v1(
+        batch_a_6a, ser_554, 1U, 0U, stick_554.raw_xy_64b
+    );
+    const auto leaf_dummy = eosio::sha256("batch_a_sibling_leaf", 20U);
+    const auto root_a_6a  = hash_sorted_pair(leaf_554, leaf_dummy);
+
+    con.pubhwbatch(batch_no_ca, 1U, leaf_554_noca, eosio::public_key{}, 2U, true, "Tier1 No CA");
+    con.pubhwbatch(batch_a_6a,  1U, root_a_6a, devreg_ca.pub_r1, 4U, true, "Tier1 Batch-A + DevReg CA");
+    con.pubhwbatch(batch_b_6a,  2U, eosio::checksum256{}, devreg_ca.pub_r1, 4U, true, "Tier2 Batch-B + DevReg CA");
+
+    for (const auto& acct : {gen54, genb2, rogue}) {
+        notify_spx.on_spx_transfer(
+            acct, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+        );
+    }
+
+    const auto qc51_frame = make_qc51_frame(1U);
+    const eosio::checksum256 qc51_dig = eosio::sha256(reinterpret_cast<const char*>(qc51_frame.data()), 32U);
+    const eosio::signature qc51_sig   = stick_554.sign_digest(qc51_dig);
+
+    const auto nonce_554 = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("n_554_6a", 8U));
+    const auto voucher_554 = qrandom_paradice::compute_enclave_voucher_digest_v1(
+        cid, self, gen54, ser_554, stick_554.pub_r1, encl_554.pub_r1
+    );
+    const auto encl_bind_554 = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+        cid, self, gen54, 554ULL, ser_554, stick_554.pub_r1, nonce_554, qc51_dig
+    );
+
+    eosio::test_env::set_auth(gen54, true);
+
+    eosio::check(expect_throws([&]() {
+        con.reggenhw2(
+            gen54, batch_no_ca, 554ULL, encl_554.pub_r1, stick_554.raw_xy_64b,
+            ser_554, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            nonce_554, {}, eosio::signature{}, qc51_frame, qc51_sig,
+            devreg_ca.sign_digest(voucher_554), encl_554.sign_digest(encl_bind_554)
+        );
+    }), "reggenhw2 must reject hwbatch lacking ca_v2_pubkey");
+
+    eosio::test_env::set_auth(rogue, true);
+    const auto rogue_encl_bind = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+        cid, self, rogue, 554ULL, ser_554, stick_554.pub_r1, nonce_554, qc51_dig
+    );
+    eosio::check(expect_throws([&]() {
+        con.reggenhw2(
+            rogue, batch_a_6a, 554ULL, rogue_encl.pub_r1, stick_554.raw_xy_64b,
+            ser_554, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            nonce_554, {leaf_dummy}, eosio::signature{}, qc51_frame, qc51_sig,
+            rogue_encl.sign_digest(voucher_554), rogue_encl.sign_digest(rogue_encl_bind)
+        );
+    }), "forged DevReg enclave voucher must be rejected");
+
+    eosio::test_env::set_auth(gen54, true);
+    {
+        std::vector<uint8_t> low_ent(32U, 0x42U);
+        const auto low_dig = eosio::sha256(reinterpret_cast<const char*>(low_ent.data()), 32U);
+        const auto low_bind = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+            cid, self, gen54, 554ULL, ser_554, stick_554.pub_r1, nonce_554, low_dig
+        );
+        eosio::check(expect_throws([&]() {
+            con.reggenhw2(
+                gen54, batch_a_6a, 554ULL, encl_554.pub_r1, stick_554.raw_xy_64b,
+                ser_554, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+                nonce_554, {leaf_dummy}, eosio::signature{}, low_ent, stick_554.sign_digest(low_dig),
+                devreg_ca.sign_digest(voucher_554), encl_554.sign_digest(low_bind)
+            );
+        }), "degenerate 0x51 frame must be rejected");
+    }
+
+    // Positive 1: Self-service Tier-1 Batch-A registration via `reggenhw2`
+    con.reggenhw2(
+        gen54, batch_a_6a, 554ULL, encl_554.pub_r1, stick_554.raw_xy_64b,
+        ser_554, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+        nonce_554, {leaf_dummy}, eosio::signature{}, qc51_frame, qc51_sig,
+        devreg_ca.sign_digest(voucher_554), encl_554.sign_digest(encl_bind_554)
+    );
+    {
+        qrandom_paradice_contract::generators_table gens(self, self.value);
+        qrandom_paradice_contract::gensticks_table sticks(self, self.value);
+        const auto& g = gens.get(gen54.value);
+        const auto& s = sticks.get(gen54.value);
+        eosio::check(g.device_pubkey == encl_554.pub_r1, "generators.device_pubkey must equal enclave_pubkey");
+        eosio::check(s.stick_pubkey_r1 == stick_554.pub_r1, "gensticks.stick_pubkey_r1 must bind physical stick");
+        eosio::check(s.stick_attest_mode == qrandom_paradice::STICK_ATTEST_ENCLAVE_BOUND, "must be STICK_ATTEST_ENCLAVE_BOUND");
+    }
+
+    // [HW-01] Unplugged-stick attack: enclave-bound generator calling `submitbatch` WITHOUT live 0x51 stick co-sig MUST REVERT!
+    const std::vector<uint16_t> qvals = {101U, 202U, 303U, 404U};
+    const eosio::checksum256 batch_fd = eosio::sha256("live_stream_554_1", 17U);
+    eosio::check(expect_throws([&]() {
+        con.submitbatch(gen54, 1ULL, qvals, batch_fd, encl_554.sign_digest(
+            qrandom_paradice::compute_batch_hw_digest_v2(cid, self, gen54, 554ULL, 1ULL, qvals, batch_fd)
+        ));
+    }), "[HW-01] enclave-bound generator calling submitbatch without stick co-signature must revert");
+
+    // [HW-01] `submitbatch2` with fresh live 0x51 stick co-signature + enclave batch signature SUCCEEDS!
+    const auto sub_qc51 = make_qc51_frame(2U);
+    const auto sub_fd   = eosio::sha256(reinterpret_cast<const char*>(sub_qc51.data()), 32U);
+    con.submitbatch2(
+        gen54, 1ULL, qvals, sub_qc51,
+        stick_554.sign_digest(sub_fd),
+        encl_554.sign_digest(qrandom_paradice::compute_batch_hw_digest_v2(cid, self, gen54, 554ULL, 1ULL, qvals, sub_fd))
+    );
+
+    // Replaying `sub_qc51` in a second `submitbatch2` -> REJECTED!
+    eosio::check(expect_throws([&]() {
+        con.submitbatch2(
+            gen54, 2ULL, qvals, sub_qc51,
+            stick_554.sign_digest(sub_fd),
+            encl_554.sign_digest(qrandom_paradice::compute_batch_hw_digest_v2(cid, self, gen54, 554ULL, 2ULL, qvals, sub_fd))
+        );
+    }), "replayed 0x51 frame in submitbatch2 must revert");
+
+    // Replaying `qc51_frame` on a second stick/account -> REJECTED by `usedqc51` `bydigest`!
+    eosio::test_env::set_auth(genb2, true);
+    const auto cert_777 = qrandom_paradice::pack_hbbi_cert_72b(1U, 1U, ser_777, stick_b2.raw_xy_64b);
+    const auto cert_777_dig = r255::compute_hbbi_hw_cert_digest_v2(cid, self, genb2, cert_777);
+    const auto nonce_777 = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("n_777_6a", 8U));
+    const auto voucher_777 = qrandom_paradice::compute_enclave_voucher_digest_v1(
+        cid, self, genb2, ser_777, stick_b2.pub_r1, encl_b2.pub_r1
+    );
+    const auto replay_bind_777 = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+        cid, self, genb2, 777ULL, ser_777, stick_b2.pub_r1, nonce_777, qc51_dig
+    );
+    eosio::check(expect_throws([&]() {
+        con.reggenhw2(
+            genb2, batch_b_6a, 777ULL, encl_b2.pub_r1, stick_b2.raw_xy_64b,
+            ser_777, 1U, 1U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            nonce_777, {}, devreg_ca.sign_digest(cert_777_dig),
+            qc51_frame, stick_b2.sign_digest(qc51_dig),
+            devreg_ca.sign_digest(voucher_777), encl_b2.sign_digest(replay_bind_777)
+        );
+    }), "replayed qc51_frame_32b across devices must be rejected");
+
+    // Fresh 0x51 frame on Tier-2 Batch-B stick (`ser_777`) -> ACCEPTED + `submitbatch2`!
+    const auto qc51_b2 = make_qc51_frame(3U);
+    const auto qc51_b2_dig = eosio::sha256(reinterpret_cast<const char*>(qc51_b2.data()), 32U);
+    const auto bind_b2 = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+        cid, self, genb2, 777ULL, ser_777, stick_b2.pub_r1, nonce_777, qc51_b2_dig
+    );
+    con.reggenhw2(
+        genb2, batch_b_6a, 777ULL, encl_b2.pub_r1, stick_b2.raw_xy_64b,
+        ser_777, 1U, 1U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+        nonce_777, {}, devreg_ca.sign_digest(cert_777_dig),
+        qc51_b2, stick_b2.sign_digest(qc51_b2_dig),
+        devreg_ca.sign_digest(voucher_777), encl_b2.sign_digest(bind_b2)
+    );
+    const auto sub_b2 = make_qc51_frame(4U);
+    const auto sub_b2_fd = eosio::sha256(reinterpret_cast<const char*>(sub_b2.data()), 32U);
+    con.submitbatch2(
+        genb2, 1ULL, qvals, sub_b2,
+        stick_b2.sign_digest(sub_b2_fd),
+        encl_b2.sign_digest(qrandom_paradice::compute_batch_hw_digest_v2(cid, self, genb2, 777ULL, 1ULL, qvals, sub_b2_fd))
+    );
+}
+
+// ============================================================================
+// 7. C-02, C-05 & QRNG-04 Closure: Hardened `rekeygen` + Live `buycred` Burn-on-Use
+// ============================================================================
+void test_c02_c05_rekeygen_24h_cooldown_and_buycred_burn_on_use() {
+    eosio::check(!eosio::test_env::allow_synthetic_sig_recovery(), "allow_synthetic_sig_recovery must be false");
+
+    const eosio::name self   = "qrand.c02"_n;
+    const eosio::name admin  = "spade.admin"_n;
+    const eosio::name verif  = "spade.verif"_n;
+    const eosio::name treas  = "spade.treas"_n;
+    const eosio::name tok    = "quant.token"_n;
+    const eosio::name spxtok = "eosio.token"_n;
+    const eosio::name papp   = "paradice.app"_n;
+    const eosio::name gen1   = "gen.c02a"_n;
+    const eosio::name val1   = "val.c02a"_n;
+    const eosio::name buyer1 = "alice.cred"_n;
+    const eosio::name buyer2 = "bob.cred"_n;
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_qrng(self, tok);
+    qrandom_paradice_contract notify_spx(self, spxtok);
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::clear_dispatched_actions();
+
+    const eosio::checksum256 cid = eosio::sha256("SP8DE_C02_C05_CHAIN_ID", 22U);
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    con.setchainid(cid);
+
+    {
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        auto cfg = cfg_tbl.get();
+        cfg.val_base_epoch_units = 0LL;
+        cfg_tbl.set(cfg, self);
+    }
+
+    const auto stick_hw  = EphemeralStickKey::generate("c02_physical_stick_otp");
+    const auto encl_v1   = EphemeralStickKey::generate("c02_encl_v1");
+    const auto encl_v2   = EphemeralStickKey::generate("c02_encl_v2");
+    const auto encl_v3   = EphemeralStickKey::generate("c02_encl_v3");
+    const auto rogue_sw  = EphemeralStickKey::generate("c02_rogue_software_key");
+    const auto devreg_ca = EphemeralStickKey::generate("c02_devreg_ca_v2");
+    const uint64_t batch_id = 900ULL;
+    const uint32_t ser      = 9001U;
+
+    const auto leaf_hw = qrandom_paradice::compute_hwbatch_leaf_v1(batch_id, ser, 1U, 0U, stick_hw.raw_xy_64b);
+    const auto leaf_sib = eosio::sha256("c02_sib", 7U);
+    con.pubhwbatch(batch_id, 1U, hash_sorted_pair(leaf_hw, leaf_sib), devreg_ca.pub_r1, 4U, true, "C02 Batch-A + DevReg CA");
+    con.regvalidator(val1, 100U);
+
+    notify_spx.on_spx_transfer(
+        gen1, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+    );
+
+    // Enroll gen1 with physical stick `stick_hw` + host enclave `encl_v1`
+    eosio::test_env::set_auth(gen1, true);
+    {
+        const auto f0   = make_qc51_frame(10U);
+        const auto fd0  = eosio::sha256(reinterpret_cast<const char*>(f0.data()), 32U);
+        const auto n0   = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("c02_n0", 6U));
+        const auto vch0 = qrandom_paradice::compute_enclave_voucher_digest_v1(cid, self, gen1, ser, stick_hw.pub_r1, encl_v1.pub_r1);
+        const auto bnd0 = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(cid, self, gen1, 901ULL, ser, stick_hw.pub_r1, n0, fd0);
+        con.reggenhw2(
+            gen1, batch_id, 901ULL, encl_v1.pub_r1, stick_hw.raw_xy_64b,
+            ser, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            n0, {leaf_sib}, eosio::signature{}, f0, stick_hw.sign_digest(fd0),
+            devreg_ca.sign_digest(vch0), encl_v1.sign_digest(bnd0)
+        );
+    }
+
+    // --- Part A: [QRNG-04] `rekeygen` requires BOTH physical stick 0x51 sig AND DevReg CA voucher + 24h cooldown ---
+    const eosio::checksum256 rk_n1 = eosio::sha256("rk_nonce_1", 10U);
+    const eosio::checksum256 rk_n2 = eosio::sha256("rk_nonce_2", 10U);
+    const auto rk_f1  = make_qc51_frame(11U);
+    const auto rk_fd1 = eosio::sha256(reinterpret_cast<const char*>(rk_f1.data()), 32U);
+    const auto vch_v2 = qrandom_paradice::compute_enclave_voucher_digest_v1(cid, self, gen1, ser, stick_hw.pub_r1, encl_v2.pub_r1);
+    const auto pop_v2 = qrandom_paradice::compute_rekeygen_pop_digest_v2(cid, self, gen1, ser, stick_hw.pub_r1, rk_n1, rk_fd1);
+
+    // 1. Compromised host `@active` tries to rotate to `rogue_sw` WITHOUT physical stick 0x51 sig -> REJECTED!
+    eosio::check(expect_throws([&]() {
+        const auto vch_rogue = qrandom_paradice::compute_enclave_voucher_digest_v1(cid, self, gen1, ser, stick_hw.pub_r1, rogue_sw.pub_r1);
+        const auto pop_rogue = qrandom_paradice::compute_rekeygen_pop_digest_v2(cid, self, gen1, ser, stick_hw.pub_r1, rk_n1, rk_fd1);
+        con.rekeygen(
+            gen1, rogue_sw.pub_r1, rk_n1, rk_f1,
+            encl_v1.sign_digest(rk_fd1), // signed by old enclave instead of physical stick!
+            devreg_ca.sign_digest(vch_rogue),
+            rogue_sw.sign_digest(pop_rogue)
+        );
+    }), "[QRNG-04] rekeygen without physical QCicada stick 0x51 signature must revert");
+
+    // 2. Forged DevReg voucher on `rekeygen` -> REJECTED!
+    eosio::check(expect_throws([&]() {
+        con.rekeygen(
+            gen1, encl_v2.pub_r1, rk_n1, rk_f1,
+            stick_hw.sign_digest(rk_fd1),
+            rogue_sw.sign_digest(vch_v2), // forged CA voucher!
+            encl_v2.sign_digest(pop_v2)
+        );
+    }), "[QRNG-04] rekeygen without genuine DevReg CA voucher must revert");
+
+    // 3. Valid rotation `encl_v1 -> encl_v2` succeeds!
+    const uint32_t t0 = eosio::test_env::mock_now_sec();
+    con.rekeygen(
+        gen1, encl_v2.pub_r1, rk_n1, rk_f1,
+        stick_hw.sign_digest(rk_fd1),
+        devreg_ca.sign_digest(vch_v2),
+        encl_v2.sign_digest(pop_v2)
+    );
+    {
+        qrandom_paradice_contract::generators_table gens(self, self.value);
+        qrandom_paradice_contract::gensticks_table sticks(self, self.value);
+        eosio::check(gens.get(gen1.value).device_pubkey == encl_v2.pub_r1, "device_pubkey not updated to encl_v2");
+        eosio::check(sticks.get(gen1.value).stick_pubkey_r1 == stick_hw.pub_r1, "stick_pubkey_r1 must remain immutable");
+    }
+
+    // 4. Immediate / +86,399s rotation -> REJECTED by 24h cooldown!
+    const auto rk_f2  = make_qc51_frame(12U);
+    const auto rk_fd2 = eosio::sha256(reinterpret_cast<const char*>(rk_f2.data()), 32U);
+    const auto vch_v3 = qrandom_paradice::compute_enclave_voucher_digest_v1(cid, self, gen1, ser, stick_hw.pub_r1, encl_v3.pub_r1);
+    const auto pop_v3 = qrandom_paradice::compute_rekeygen_pop_digest_v2(cid, self, gen1, ser, stick_hw.pub_r1, rk_n2, rk_fd2);
+
+    eosio::test_env::mock_now_sec() = t0 + qrandom_paradice_contract::MIN_REKEYGEN_COOLDOWN_SEC - 1U;
+    eosio::check(expect_throws([&]() {
+        con.rekeygen(
+            gen1, encl_v3.pub_r1, rk_n2, rk_f2,
+            stick_hw.sign_digest(rk_fd2), devreg_ca.sign_digest(vch_v3), encl_v3.sign_digest(pop_v3)
+        );
+    }), "rekeygen at +86399s must revert");
+
+    // 5. Replaying `rk_f1` after 24h cooldown -> REJECTED!
+    eosio::test_env::mock_now_sec() = t0 + qrandom_paradice_contract::MIN_REKEYGEN_COOLDOWN_SEC;
+    eosio::check(expect_throws([&]() {
+        const auto pop_replay = qrandom_paradice::compute_rekeygen_pop_digest_v2(cid, self, gen1, ser, stick_hw.pub_r1, rk_n2, rk_fd1);
+        con.rekeygen(
+            gen1, encl_v3.pub_r1, rk_n2, rk_f1,
+            stick_hw.sign_digest(rk_fd1), devreg_ca.sign_digest(vch_v3), encl_v3.sign_digest(pop_replay)
+        );
+    }), "[QRNG-04] replayed 0x51 frame in rekeygen must revert");
+
+    // 6. Rotation at exact +86,400s with fresh `rk_f2` -> SUCCEEDS!
+    con.rekeygen(
+        gen1, encl_v3.pub_r1, rk_n2, rk_f2,
+        stick_hw.sign_digest(rk_fd2), devreg_ca.sign_digest(vch_v3), encl_v3.sign_digest(pop_v3)
+    );
+
+    const std::vector<uint16_t> qv30(30U, 4242U);
+    const auto sub_f  = make_qc51_frame(13U);
+    const auto sub_fd = eosio::sha256(reinterpret_cast<const char*>(sub_f.data()), 32U);
+    con.submitbatch2(
+        gen1, 1ULL, qv30, sub_f,
+        stick_hw.sign_digest(sub_fd),
+        encl_v3.sign_digest(qrandom_paradice::compute_batch_hw_digest_v2(cid, self, gen1, 901ULL, 1ULL, qv30, sub_fd))
+    );
+
+    // --- Part B: C-02 & C-05 Live `buycred` Burn-on-Use Accounting (QRNG & SPX) ---
+    eosio::check(expect_throws([&]() {
+        notify_qrng.on_spx_transfer(buyer1, self, eosio::asset(75000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+    }), "non-multiple buycred transfer must revert");
+
+    notify_qrng.on_spx_transfer(buyer1, self, eosio::asset(1000000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(buyer1, true);
+    con.draw5(buyer1, 501ULL);
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(papp, true);
+    con.consumecred(papp, buyer1, 15ULL, 502ULL);
+
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(verif, true);
+    con.distribute(1ULL);
+    {
+        const auto& acts = eosio::test_env::dispatched_actions();
+        eosio::check(acts.size() == 3U, "distribute must emit issue + retire + transfer");
+        const auto i_args = eosio::unpack<std::tuple<eosio::name, eosio::asset, std::string>>(acts[0U].packed_args);
+        const auto r_args = eosio::unpack<std::tuple<eosio::asset, std::string>>(acts[1U].packed_args);
+        eosio::check(std::get<1>(i_args).amount == 900000LL, "90.0000 QRNG gross issue");
+        eosio::check(std::get<0>(r_args).amount == 100000LL, "10.0000 QRNG Mechanism C retire");
+    }
+
+    notify_spx.on_spx_transfer(buyer2, self, eosio::asset(500000LL, qrandom_paradice::SPX_SYMBOL), "cred_escrow");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(papp, true);
+    con.buycred(papp, buyer2, 10ULL);
+    eosio::test_env::clear_dispatched_actions();
+    con.consumecred(papp, buyer2, 10ULL, 601ULL);
+    {
+        qrandom_paradice_contract::credledger_table cled(self, self.value);
+        eosio::check(cled.get(buyer2.value).burned_spx_on_use_units == 100000LL, "20% (10.0000 SPX) burned on use");
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        eosio::check(cfg_tbl.get().epoch_fee_pool_units == 0LL, "[QRNG-03] SPX credits must not mint unbacked QRNG");
+    }
+}
+
+// ============================================================================
+// 8. Wave R1 Comprehensive Exploit Regression Suite (`QRNG-03..10`, `HW-01`, `HW-03`)
+// ============================================================================
+void test_redteam_wave_r1_qrng_03_to_10_and_hw_01_03() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1710000000U;
+
+    const eosio::name self    = "qrand.r1wav"_n;
+    const eosio::name admin   = "spade.admin"_n;
+    const eosio::name verif   = "spade.verif"_n;
+    const eosio::name treas   = "spade.treas"_n;
+    const eosio::name faucet  = "spade.faucet"_n;
+    const eosio::name tok     = "quant.token"_n;
+    const eosio::name spxtok  = "eosio.token"_n;
+    const eosio::name papp    = "paradice.app"_n;
+    const eosio::name alice   = "alice.r1wav"_n;
+    const eosio::name sponsor = "spons.r1wav"_n;
+    const eosio::name squatr  = "squat.r1wav"_n;
+    const eosio::name g1      = "gen1.r1wave"_n;
+    const eosio::name g2      = "gen2.r1wave"_n;
+    const eosio::name g3      = "gen3.r1wave"_n;
+    const eosio::name g4      = "gen4.r1wave"_n;
+    const std::array<eosio::name, 6> vals = {
+        "vala.r1wave"_n, "valb.r1wave"_n, "valc.r1wave"_n,
+        "vald.r1wave"_n, "vale.r1wave"_n, "valf.r1wave"_n
+    };
+    const eosio::checksum256 cid = eosio::sha256("sp8de-wave-r1-chain", 19U);
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_qrng(self, tok);
+    qrandom_paradice_contract notify_spx(self, spxtok);
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    con.setchainid(cid);
+    for (const auto& v : vals) {
+        con.regvalidator(v, 50U);
+    }
+
+    // --- 8A. [QRNG-03 & QRNG-05] Decoupled `spxpricecfg`, Faucet Daily Cap & Paid-vs-Promo Isolation ---
+    con.queuespxprc(admin, eosio::asset(250000LL, qrandom_paradice::SPX_SYMBOL), 20ULL, 1800U, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC);
+    {
+        qrandom_paradice_contract::pendinggov_singleton pg_tbl(self, self.value);
+        const uint64_t pid = pg_tbl.get().pending_id;
+        eosio::test_env::mock_now_sec() += qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC;
+        con.execgov(admin, pid);
+    }
+
+    // Paid credits bought BEFORE and AFTER promo `issuecred` NEVER inherit promo expiry or get wiped by `expirecred`!
+    notify_qrng.on_spx_transfer(alice, self, eosio::asset(50000LL, qrandom_paradice::QRNG_SYMBOL), "buycred"); // +1 paid credit @ 5 QRNG
+    // Decoupled SPX price = 25.0000 SPX (250,000 units): 5.0000 SPX must now REVERT, 50.0000 SPX buys 2 credits!
+    eosio::check(expect_throws([&]() {
+        notify_spx.on_spx_transfer(alice, self, eosio::asset(50000LL, qrandom_paradice::SPX_SYMBOL), "buycred");
+    }), "[QRNG-03] SPX buycred below decoupled 25.0000 SPX price must revert");
+    notify_spx.on_spx_transfer(alice, self, eosio::asset(500000LL, qrandom_paradice::SPX_SYMBOL), "buycred"); // +2 paid credits @ 25 SPX
+
+    // Faucet daily cap = 20 credits: issuing 15 succeeds, issuing +6 (21 > 20) REVERTS!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(faucet, true);
+    eosio::check(expect_throws([&]() {
+        con.issuecred(alice, 5ULL, 0U, "infinite ttl forbidden");
+    }), "[QRNG-03] faucet promo credits with ttl_sec == 0 must revert");
+    con.issuecred(alice, 15ULL, 120U, "starter promo");
+    eosio::check(expect_throws([&]() {
+        con.issuecred(alice, 6ULL, 120U, "exceeds daily faucet cap");
+    }), "[QRNG-03] faucet exceeding daily_faucet_credit_cap must revert");
+
+    // Verify paid `credits` has expires_at == 0 and balance == 3, while `promocreds` has balance == 15!
+    {
+        qrandom_paradice_contract::credits_table creds(self, self.value);
+        qrandom_paradice_contract::promocreds_table pcreds(self, self.value);
+        eosio::check(creds.get(alice.value).balance_credits == 3ULL, "paid credits must be 3");
+        eosio::check(creds.get(alice.value).expires_at.sec_since_epoch() == 0U, "[QRNG-05] paid credits must never have expires_at set");
+        eosio::check(pcreds.get(alice.value).promo_balance_credits == 15ULL, "promo credits must be 15");
+    }
+
+    // Advance past promo TTL (+125s), call `expirecred(alice)`: promo zeroes out, paid 3 credits + credledger stay 100% intact!
+    eosio::test_env::mock_now_sec() += 125U;
+    eosio::test_env::clear_auth();
+    con.expirecred(alice);
+    {
+        qrandom_paradice_contract::credits_table creds(self, self.value);
+        qrandom_paradice_contract::promocreds_table pcreds(self, self.value);
+        qrandom_paradice_contract::credledger_table cled(self, self.value);
+        eosio::check(pcreds.get(alice.value).promo_balance_credits == 0ULL, "promo credits must expire to 0");
+        eosio::check(creds.get(alice.value).balance_credits == 3ULL, "[QRNG-05] expirecred must NOT wipe paid credits");
+        eosio::check(cled.get(alice.value).backed_qrng_units == 50000LL && cled.get(alice.value).backed_spx_units == 500000LL,
+                     "[QRNG-05] expirecred must NOT strand credledger backing");
+    }
+
+    // --- 8B. [QRNG-09 & QRNG-10] `gen_stake:<beneficiary>` + `wdgenescrow` & `wdcredescrow` ---
+    notify_spx.on_spx_transfer(
+        sponsor, self,
+        eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS + 500000LL, qrandom_paradice::SPX_SYMBOL),
+        "gen_stake:gen1.r1wave"
+    );
+    {
+        qrandom_paradice_contract::genescrow_table esc(self, self.value);
+        eosio::check(esc.find(sponsor.value) == esc.end(), "sponsor should not own delegated gen_stake:<beneficiary>");
+        eosio::check(esc.get(g1.value).available_spx_units == qrandom_paradice::MIN_GENERATOR_STAKE_UNITS + 500000LL,
+                     "[QRNG-10] gen_stake:<beneficiary> must credit beneficiary escrow");
+    }
+
+    const auto sk1 = EphemeralStickKey::generate("r1_sk1");
+    const auto sk2 = EphemeralStickKey::generate("r1_sk2");
+    const auto sk3 = EphemeralStickKey::generate("r1_sk3");
+    const auto sk4 = EphemeralStickKey::generate("r1_sk4");
+    const auto encl4 = EphemeralStickKey::generate("r1_encl4");
+    const auto ca_r1 = EphemeralStickKey::generate("r1_ca_v2");
+
+    eosio::test_env::set_auth(admin, true);
+    con.pubhwbatch(701ULL, 2U, eosio::checksum256{}, ca_r1.pub_r1, 10U, true, "R1 Batch-B");
+
+    auto enroll_batch_b_direct = [&](eosio::name own, uint64_t chip, uint32_t ser, const EphemeralStickKey& sk) {
+        const auto cert = qrandom_paradice::pack_hbbi_cert_72b(1U, 1U, ser, sk.raw_xy_64b);
+        const auto cdig = r255::compute_hbbi_hw_cert_digest_v2(cid, self, own, cert);
+        const auto n32  = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("nb", 2U));
+        const auto bdig = qrandom_paradice::compute_qrng_bind_digest_v3(cid, self, own, ser, n32);
+        eosio::test_env::set_auth(own, true);
+        con.reggenhw(own, 701ULL, chip, sk.pub_r1, sk.raw_xy_64b, ser, 1U, 1U,
+                     qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, n32, {},
+                     ca_r1.sign_digest(cdig), sk.sign_digest(bdig));
+    };
+
+    for (const auto& acct : {g2, g3, g4}) {
+        notify_spx.on_spx_transfer(
+            acct, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+        );
+    }
+    enroll_batch_b_direct(g1, 1ULL, 7001U, sk1);
+    enroll_batch_b_direct(g2, 2ULL, 7002U, sk2);
+    enroll_batch_b_direct(g3, 3ULL, 7003U, sk3);
+
+    // Enclave-bound g4 via reggenhw2
+    {
+        const auto cert4 = qrandom_paradice::pack_hbbi_cert_72b(1U, 1U, 7004U, sk4.raw_xy_64b);
+        const auto cdig4 = r255::compute_hbbi_hw_cert_digest_v2(cid, self, g4, cert4);
+        const auto n4    = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("n4", 2U));
+        const auto f4    = make_qc51_frame(40U);
+        const auto fd4   = eosio::sha256(reinterpret_cast<const char*>(f4.data()), 32U);
+        const auto vch4  = qrandom_paradice::compute_enclave_voucher_digest_v1(cid, self, g4, 7004U, sk4.pub_r1, encl4.pub_r1);
+        const auto bnd4  = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(cid, self, g4, 4ULL, 7004U, sk4.pub_r1, n4, fd4);
+        eosio::test_env::set_auth(g4, true);
+        con.reggenhw2(g4, 701ULL, 4ULL, encl4.pub_r1, sk4.raw_xy_64b, 7004U, 1U, 1U,
+                      qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, n4, {},
+                      ca_r1.sign_digest(cdig4), f4, sk4.sign_digest(fd4),
+                      ca_r1.sign_digest(vch4), encl4.sign_digest(bnd4));
+    }
+
+    // `g1` can withdraw the 50.0000 SPX excess unlocked escrow via `wdgenescrow`, but CANNOT withdraw locked 100k SPX stake!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(g1, true);
+    eosio::check(expect_throws([&]() {
+        con.withdrawgenescrow(g1, eosio::asset(600000LL, qrandom_paradice::SPX_SYMBOL));
+    }), "withdrawing locked generator SPX stake must revert");
+    con.withdrawgenescrow(g1, eosio::asset(500000LL, qrandom_paradice::SPX_SYMBOL));
+
+    // `wdcredescrow` withdraws un-converted `cred_escrow` deposits cleanly
+    notify_qrng.on_spx_transfer(alice, self, eosio::asset(100000LL, qrandom_paradice::QRNG_SYMBOL), "cred_escrow");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(alice, true);
+    con.withdrawcredescrow(alice, eosio::asset(40000LL, qrandom_paradice::QRNG_SYMBOL));
+    {
+        qrandom_paradice_contract::credledger_table cled(self, self.value);
+        eosio::check(cled.get(alice.value).available_qrng_escrow_units == 60000LL, "wdcredescrow balance mismatch");
+    }
+
+    // --- 8C. [QRNG-08, QRNG-10 & HW-01] Degree-Downgrade VSS, Guardian Index Binding, `committkt2` & Caller-Scoped `pendbeacons` ---
+    const r255::bytes32 s0 = r255::u64_to_scalar_le(77701ULL);
+    const r255::bytes32 s1 = r255::u64_to_scalar_le(77702ULL);
+    const r255::bytes32 s2 = r255::u64_to_scalar_le(77703ULL);
+    const eosio::checksum256 c0(r255::scalarmult_base_bytes(s0.data()));
+    const eosio::checksum256 c1(r255::scalarmult_base_bytes(s1.data()));
+    const eosio::checksum256 c2(r255::scalarmult_base_bytes(s2.data()));
+    const eosio::checksum256 c_identity{}; // all-zero canonical Ristretto255 identity point!
+
+    std::vector<std::vector<uint8_t>> sh5;
+    for (uint32_t x = 1U; x <= 5U; ++x) {
+        const r255::bytes32 xs = r255::u64_to_scalar_le(x);
+        const r255::bytes32 fx = r255::sc_add_mod_l(
+            s0, r255::sc_add_mod_l(r255::sc_mul_mod_l(s1, xs), r255::sc_mul_mod_l(s2, r255::sc_mul_mod_l(xs, xs)))
+        );
+        sh5.push_back(encode_shamir_share_68b(x, fx));
+    }
+
+    // [QRNG-10] Identity leading VSS commitment `vss_commitments[threshold_t - 1]` -> REJECTED!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(g1, true);
+    {
+        const auto ch = make_ticket_commit_v2(1ULL, 1ULL, c0);
+        const auto fd = eosio::sha256("deg_down", 8U);
+        const auto hd = make_ticket_hw_v3(cid, self, g1, 1ULL, 1ULL, fd, ch);
+        eosio::check(expect_throws([&]() {
+            con.committicket(g1, 1ULL, 1ULL, ch, {c0, c1, c_identity}, sh5, {}, fd, sk1.sign_digest(hd));
+        }), "[QRNG-10] identity leading VSS commitment must revert");
+    }
+
+    // [HW-01] Enclave-bound `g4` calling `committicket` without live 0x51 stick sig -> REJECTED; `committkt2` SUCCEEDS!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(g4, true);
+    {
+        const auto ch4 = make_ticket_commit_v2(4ULL, 1ULL, c0);
+        const auto f4t = make_qc51_frame(41U);
+        const auto fd4t = eosio::sha256(reinterpret_cast<const char*>(f4t.data()), 32U);
+        const auto hd4 = make_ticket_hw_v3(cid, self, g4, 4ULL, 1ULL, fd4t, ch4);
+        eosio::check(expect_throws([&]() {
+            con.committicket(g4, 4ULL, 1ULL, ch4, {c0, c1, c2}, sh5, {}, fd4t, encl4.sign_digest(hd4));
+        }), "[HW-01] enclave-bound generator calling committicket must revert");
+        con.committicket2(g4, 4ULL, 1ULL, ch4, {c0, c1, c2}, sh5, {}, f4t, sk4.sign_digest(fd4t), encl4.sign_digest(hd4));
+    }
+
+    // [QRNG-08] `ackticket` by `verif` OR `vals[5]` (validator #6 > 5 shares) -> REJECTED!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(verif, true);
+    eosio::check(expect_throws([&]() {
+        con.ackticket(verif, 1ULL);
+    }), "[QRNG-08] verifier without Shamir share index must not ackticket");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(vals[5], true);
+    eosio::check(expect_throws([&]() {
+        con.ackticket(vals[5], 1ULL);
+    }), "[QRNG-08] validator index 6 > 5 shares must not ackticket");
+
+    // [QRNG-08] `queuebftqrm` with `ticket_ack_quorum < 2*threshold_t - 1` -> REJECTED!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    eosio::check(expect_throws([&]() {
+        con.queuebftqrm(admin, 3U, 4U, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC);
+    }), "[QRNG-08] ticket_ack_quorum < 2*threshold_t - 1 must revert");
+
+    // Commit + ack tickets from g1, g2, g3 (and ack g4's ticket 1 first so canonical oldest 3 are {1(g4), 2(g1), 3(g2)})
+    for (size_t i = 0U; i < 5U; ++i) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(vals[i], true);
+        con.ackticket(vals[i], 1ULL);
+    }
+    auto quick_commit_ack = [&](eosio::name gn, uint64_t chp, const EphemeralStickKey& sk) -> uint64_t {
+        const auto ch = make_ticket_commit_v2(chp, 1ULL, c0);
+        const auto fd = eosio::sha256("qca", 3U);
+        const auto hd = make_ticket_hw_v3(cid, self, gn, chp, 1ULL, fd, ch);
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        const uint64_t tid = cfg_tbl.get().next_ticket_id;
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(gn, true);
+        con.committicket(gn, chp, 1ULL, ch, {c0, c1, c2}, sh5, {}, fd, sk.sign_digest(hd));
+        for (size_t i = 0U; i < 5U; ++i) {
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(vals[i], true);
+            con.ackticket(vals[i], tid);
+        }
+        return tid;
+    };
+    const uint64_t t_g1 = quick_commit_ack(g1, 1ULL, sk1);
+    const uint64_t t_g2 = quick_commit_ack(g2, 2ULL, sk2);
+    const uint64_t t_g3 = quick_commit_ack(g3, 3ULL, sk3);
+    const uint64_t t_g1_extra = [&]() {
+        const auto ch = make_ticket_commit_v2(1ULL, 2ULL, c0);
+        const auto fd = eosio::sha256("qca2", 4U);
+        const auto hd = make_ticket_hw_v3(cid, self, g1, 1ULL, 2ULL, fd, ch);
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        const uint64_t tid = cfg_tbl.get().next_ticket_id;
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g1, true);
+        con.committicket(g1, 1ULL, 2ULL, ch, {c0, c1, c2}, sh5, {}, fd, sk1.sign_digest(hd));
+        // Leave `t_g1_extra` in PENDING_VERIFY so we can test QRNG-07 PENDING_VERIFY pruning!
+        return tid;
+    }();
+    (void)t_g3;
+
+    // [QRNG-06] Squatter assigns context_id = 999 under `squatr` scope -> does NOT block `papp` assigning context_id = 999!
+    notify_qrng.on_spx_transfer(squatr, self, eosio::asset(150000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+    notify_qrng.on_spx_transfer(papp,   self, eosio::asset(150000LL, qrandom_paradice::QRNG_SYMBOL), "buycred");
+
+    // Skipping oldest AVAILABLE ticket `1ULL` (`g4`) to pick `{t_g1, t_g2, t_g3}` MUST REVERT!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(squatr, true);
+    eosio::check(expect_throws([&]() {
+        con.assignbeacon(squatr, 999ULL, {t_g1, t_g2, t_g3}, cid);
+    }), "[QRNG-06] skipping oldest honest generator ticket 1ULL must revert");
+
+    con.assignbeacon(squatr, 999ULL, {1ULL, t_g1, t_g2}, cid);
+
+    // Commit + ack 2 more tickets so `papp` can ALSO assign `context_id = 999` independently!
+    const uint64_t t_g1_b = [&]() {
+        const auto ch = make_ticket_commit_v2(1ULL, 3ULL, c0);
+        const auto fd = eosio::sha256("qca3", 4U);
+        const auto hd = make_ticket_hw_v3(cid, self, g1, 1ULL, 3ULL, fd, ch);
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        const uint64_t tid = cfg_tbl.get().next_ticket_id;
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g1, true);
+        con.committicket(g1, 1ULL, 3ULL, ch, {c0, c1, c2}, sh5, {}, fd, sk1.sign_digest(hd));
+        for (size_t i = 0U; i < 5U; ++i) {
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(vals[i], true);
+            con.ackticket(vals[i], tid);
+        }
+        return tid;
+    }();
+    const uint64_t t_g2_b = [&]() {
+        const auto ch = make_ticket_commit_v2(2ULL, 2ULL, c0);
+        const auto fd = eosio::sha256("qca4", 4U);
+        const auto hd = make_ticket_hw_v3(cid, self, g2, 2ULL, 2ULL, fd, ch);
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        const uint64_t tid = cfg_tbl.get().next_ticket_id;
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g2, true);
+        con.committicket(g2, 2ULL, 2ULL, ch, {c0, c1, c2}, sh5, {}, fd, sk2.sign_digest(hd));
+        for (size_t i = 0U; i < 5U; ++i) {
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(vals[i], true);
+            con.ackticket(vals[i], tid);
+        }
+        return tid;
+    }();
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(papp, true);
+    con.assignbeacon(papp, 999ULL, {t_g3, t_g1_b, t_g2_b}, cid);
+
+    // [QRNG-07] Advance +15s (> TICKET_PENDING_TTL_SEC = 10s) and verify `prunetickets` erases expired `PENDING_VERIFY` `t_g1_extra`!
+    eosio::test_env::mock_now_sec() += 15U;
+    con.prunetickets(papp, 10U);
+    {
+        qrandom_paradice_contract::entropytickets_table tks(self, self.value);
+        eosio::check(tks.find(t_g1_extra) == tks.end(), "[QRNG-07] expired PENDING_VERIFY ticket must be pruned");
+    }
+
+    // --- 8D. [QRNG-09] 4,096-Row Unconsumed `randpool` Ring-Buffer TTL Eviction ---
+    {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g1, true);
+        const std::vector<uint16_t> chunk256(256U, 777U);
+        for (uint64_t seq = 10ULL; seq < 26ULL; ++seq) { // 16 * 256 = 4,096 unconsumed rows!
+            const auto fd = eosio::sha256("fill4096", 8U);
+            con.submitbatch(g1, seq, chunk256, fd, sk1.sign_digest(
+                qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g1, 1ULL, seq, chunk256, fd)
+            ));
+        }
+        // Before `pool_unconsumed_ttl_sec` (1800s), 4,097th value MUST revert!
+        const std::vector<uint16_t> extra4 = {1U, 2U, 3U, 4U};
+        const auto fd_ex = eosio::sha256("extra4", 6U);
+        eosio::check(expect_throws([&]() {
+            con.submitbatch(g1, 26ULL, extra4, fd_ex, sk1.sign_digest(
+                qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g1, 1ULL, 26ULL, extra4, fd_ex)
+            ));
+        }), "unexpired 4096-row unconsumed randpool must reject overflow before TTL");
+
+        // Advance >= 1800s (`pool_unconsumed_ttl_sec`): ring-buffer TTL eviction frees 4 oldest rows and accepts `seq=26`!
+        eosio::test_env::mock_now_sec() += 1801U;
+        con.submitbatch(g1, 26ULL, extra4, fd_ex, sk1.sign_digest(
+            qrandom_paradice::compute_batch_hw_digest_v2(cid, self, g1, 1ULL, 26ULL, extra4, fd_ex)
+        ));
+        qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
+        eosio::check(cfg_tbl.get().active_pool_rows == 4096U && cfg_tbl.get().unconsumed_count == 4096ULL,
+                     "[QRNG-09] ring-buffer TTL eviction must preserve exact 4096 active/unconsumed count");
+    }
+
+    // --- 8E. [QRNG-03] `distribute` Enforces `quant.token` `max_supply - supply` Headroom ---
+    {
+        ::external::currency_stats_table stats(tok, qrandom_paradice::QRNG_SYMBOL.code().raw());
+        stats.emplace(tok, [&](auto& row) {
+            row.supply     = eosio::asset(999999990000LL, qrandom_paradice::QRNG_SYMBOL);
+            row.max_supply = eosio::asset(1000000000000LL, qrandom_paradice::QRNG_SYMBOL); // only 1.0000 QRNG (10,000 units) headroom!
+            row.issuer     = self;
+        });
+
+        eosio::test_env::clear_dispatched_actions();
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(verif, true);
+        con.distribute(1ULL); // val_base = 60,000,000 + fee_pool > 0, MUST clamp gross_issue <= 10,000 units!
+
+        int64_t issued = 0LL;
+        for (const auto& act : eosio::test_env::dispatched_actions()) {
+            if (act.account == tok && act.act_name == "issue"_n) {
+                const auto i_args = eosio::unpack<std::tuple<eosio::name, eosio::asset, std::string>>(act.packed_args);
+                issued += std::get<1>(i_args).amount;
+            }
+        }
+        eosio::check(issued > 0LL && issued <= 10000LL, "[QRNG-03] distribute must clamp gross_issue to remaining max_supply");
+    }
+}
+
+void test_hw_low_01_stick_uniqueness_and_pruneqc51() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    const uint32_t t0 = 1715000000U;
+    eosio::test_env::mock_now_sec() = t0;
+
+    const eosio::name self   = "qrand.s1hw"_n;
+    const eosio::name admin  = "spade.admin"_n;
+    const eosio::name verif  = "spade.verif"_n;
+    const eosio::name treas  = "spade.treas"_n;
+    const eosio::name tok    = "quant.token"_n;
+    const eosio::name spx    = "eosio.token"_n;
+    const eosio::name papp   = "paradice.app"_n;
+    const eosio::name gen_a  = "gens1sticka"_n;
+    const eosio::name gen_b  = "gens1stickb"_n;
+    const eosio::checksum256 cid = eosio::sha256("sp8de-s1-hw-low-01-chain", 24U);
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_spx(self, spx);
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U);
+    con.setchainid(cid);
+
+    const auto shared_stick = EphemeralStickKey::generate("qcicada_shared_sybil_stick_s1");
+    const auto encl_a       = EphemeralStickKey::generate("host_enclave_p256_s1_a");
+    const auto encl_b       = EphemeralStickKey::generate("host_enclave_p256_s1_b");
+    const auto devreg_ca    = EphemeralStickKey::generate("sp8de_devreg_ca_s1_hw");
+
+    const uint64_t batch_id = 701ULL;
+    const uint32_t ser_a    = 901U;
+    const uint32_t ser_b    = 902U;
+    const auto leaf_a = qrandom_paradice::compute_hwbatch_leaf_v1(batch_id, ser_a, 1U, 0U, shared_stick.raw_xy_64b);
+    const auto leaf_b = qrandom_paradice::compute_hwbatch_leaf_v1(batch_id, ser_b, 1U, 0U, shared_stick.raw_xy_64b);
+    const auto root_ab = hash_sorted_pair(leaf_a, leaf_b);
+
+    con.pubhwbatch(batch_id, 1U, root_ab, devreg_ca.pub_r1, 4U, true, "S1 HW-LOW-01 Batch");
+
+    for (const auto& acct : {gen_a, gen_b}) {
+        notify_spx.on_spx_transfer(
+            acct, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake"
+        );
+    }
+
+    // Enroll gen_a with shared_stick
+    const auto qc51_1   = make_qc51_frame(11U);
+    const auto qc51_d1  = eosio::sha256(reinterpret_cast<const char*>(qc51_1.data()), 32U);
+    const auto nonce_a  = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("s1_nonce_a", 10U));
+    const auto vouch_a  = qrandom_paradice::compute_enclave_voucher_digest_v1(
+        cid, self, gen_a, ser_a, shared_stick.pub_r1, encl_a.pub_r1
+    );
+    const auto bind_a   = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+        cid, self, gen_a, 901ULL, ser_a, shared_stick.pub_r1, nonce_a, qc51_d1
+    );
+    eosio::test_env::set_auth(gen_a, true);
+    con.reggenhw2(
+        gen_a, batch_id, 901ULL, encl_a.pub_r1, shared_stick.raw_xy_64b,
+        ser_a, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+        nonce_a, {leaf_b}, eosio::signature{}, qc51_1, shared_stick.sign_digest(qc51_d1),
+        devreg_ca.sign_digest(vouch_a), encl_a.sign_digest(bind_a)
+    );
+
+    // [HW-LOW-01] Attempting to enroll gen_b with the SAME physical `stick_pub_r1` (even under distinct chip_id/serial/enclave) MUST revert!
+    const auto qc51_syb  = make_qc51_frame(12U);
+    const auto qc51_dsyb = eosio::sha256(reinterpret_cast<const char*>(qc51_syb.data()), 32U);
+    const auto nonce_b   = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("s1_nonce_b", 10U));
+    const auto vouch_b   = qrandom_paradice::compute_enclave_voucher_digest_v1(
+        cid, self, gen_b, ser_b, shared_stick.pub_r1, encl_b.pub_r1
+    );
+    const auto bind_b    = qrandom_paradice::compute_qrng_enclave_bind_digest_v1(
+        cid, self, gen_b, 902ULL, ser_b, shared_stick.pub_r1, nonce_b, qc51_dsyb
+    );
+    eosio::test_env::set_auth(gen_b, true);
+    eosio::check(expect_throws([&]() {
+        con.reggenhw2(
+            gen_b, batch_id, 902ULL, encl_b.pub_r1, shared_stick.raw_xy_64b,
+            ser_b, 1U, 0U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+            nonce_b, {leaf_a}, eosio::signature{}, qc51_syb, shared_stick.sign_digest(qc51_dsyb),
+            devreg_ca.sign_digest(vouch_b), encl_b.sign_digest(bind_b)
+        );
+    }), "[HW-LOW-01] duplicate physical stick_pubkey_r1 across two generator accounts must revert");
+
+    // Record a second `usedqc51` row at `t0 + 1000` via `submitbatch2`, plus a `used_at == 0` legacy row
+    eosio::test_env::mock_now_sec() = t0 + 1000U;
+    eosio::test_env::set_auth(gen_a, true);
+    const std::vector<uint16_t> qvals = {111U, 222U, 333U, 444U};
+    const auto qc51_2  = make_qc51_frame(13U);
+    const auto qc51_d2 = eosio::sha256(reinterpret_cast<const char*>(qc51_2.data()), 32U);
+    con.submitbatch2(
+        gen_a, 1ULL, qvals, qc51_2,
+        shared_stick.sign_digest(qc51_d2),
+        encl_a.sign_digest(qrandom_paradice::compute_batch_hw_digest_v2(cid, self, gen_a, 901ULL, 1ULL, qvals, qc51_d2))
+    );
+
+    qrandom_paradice_contract::usedqc51_table u_tbl(self, self.value);
+    u_tbl.emplace(self, [&](auto& r) {
+        r.frame_id      = 999ULL;
+        r.device_serial = ser_a;
+        r.frame_digest  = eosio::sha256("legacy_unattested_ts_row", 24U);
+        r.owner         = gen_a;
+        r.used_at       = eosio::time_point_sec(0U);
+    });
+
+    // Before 30-day TTL (`USED_QC51_TTL_SEC`), `pruneqc51` MUST reject
+    eosio::check(expect_throws([&]() { con.pruneqc51(0U); }), "[HW-LOW-01] pruneqc51(0) must revert");
+    eosio::check(expect_throws([&]() { con.pruneqc51(10U); }), "[HW-LOW-01] pruneqc51 before 30d TTL must revert");
+
+    // Advance past `t0 + USED_QC51_TTL_SEC + 10` (so frame 1 at `t0` is >= 30d old, while frame 2 at `t0 + 1000` is < 30d old!)
+    eosio::test_env::mock_now_sec() = t0 + qrandom_paradice::USED_QC51_TTL_SEC + 10U;
+    con.pruneqc51(10U);
+
+    eosio::check(u_tbl.find(1ULL) == u_tbl.end(),
+                 "[HW-LOW-01] pruneqc51 must evict expired usedqc51 rows (>= 30d old)");
+    eosio::check(u_tbl.find(2ULL) != u_tbl.end(),
+                 "[HW-LOW-01] pruneqc51 must keep recent usedqc51 rows (< 30d old) immutable");
+    eosio::check(u_tbl.find(999ULL) != u_tbl.end(),
+                 "[HW-LOW-01] pruneqc51 must skip used_at == 0 rows");
+}
+
+} // namespace
+
+int main() {
+    test_real_ecdsa_recovery_and_tamper_rejection();
+    test_two_tier_hwbatches_and_multi_generator_beacon();
+    test_40_30_20_10_conservation_and_inline_dispatch();
+    test_sc_med_01_02_04_qrandom_hardening();
+    test_5a4_iter2_prunetickets_prunepool_and_byserial();
+    test_phase6a_reggenhw2_self_service_enclave_bind();
+    test_c02_c05_rekeygen_24h_cooldown_and_buycred_burn_on_use();
+    test_redteam_wave_r1_qrng_03_to_10_and_hw_01_03();
+    test_hw_low_01_stick_uniqueness_and_pruneqc51();
+    std::cout << "ALL_QRANDOM_PARADICE_HOST_TESTS_PASSED\n";
+    return 0;
+}
