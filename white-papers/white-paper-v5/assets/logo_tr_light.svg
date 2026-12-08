@@ -1,0 +1,11 @@
+<svg width="89" height="152" viewBox="0 0 89 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0.946289 151.367C2.74495 149.36 4.42179 147.445 6.03267 145.571C23.3991 125.3 38.9557 103.331 52.2741 80.2638C65.6017 57.1807 76.8474 32.7241 85.7016 7.56722C86.5492 5.16766 87.3795 2.73561 88.1966 0.260925L0.946289 50.6336V151.367Z" fill="url(#wing_tr_lt)"/>
+  <defs>
+    <linearGradient id="wing_tr_lt" x1="85" y1="5" x2="11" y2="105" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B0E14"/>
+      <stop offset="0.52" stop-color="#9CA3AF"/>
+      <stop offset="0.86" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+</svg>

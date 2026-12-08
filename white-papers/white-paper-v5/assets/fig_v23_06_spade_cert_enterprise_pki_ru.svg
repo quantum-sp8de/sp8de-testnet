@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" role="img" aria-label="Spin 4 Выпущено: Постквантовый рэтчет SP8DE_QRATCHET_V1, ML-KEM-1024/X-Wing, ML-DSA-87 + WOTS+ и контракт spade.cert 63,710 B">
+  <defs>
+    <linearGradient id="bgCertRu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="55%" stop-color="#0d1524"/>
+      <stop offset="100%" stop-color="#06080f"/>
+    </linearGradient>
+    <marker id="arrCertRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrCertGRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="560" rx="20" fill="url(#bgCertRu)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12.8" font-weight="700" letter-spacing="1.6">РИСУНОК 6 · SPIN #4 ВЫПУЩЕНО (v2.4) — ПОСТКВАНТОВЫЙ РЭТЧЕТ SP8DE_QRATCHET_V1 И SPADE.CERT</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="21" font-weight="800">Кольца 2..5 ключей (ML-DSA-87 + WOTS+ + P-256), ML-KEM-1024/X-Wing и контракт spade.cert (63,710 B)</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- COLUMN 1 -->
+  <rect x="40" y="120" width="400" height="398" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.6"/>
+  <text x="62" y="148" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">1. КОРПОРАТИВНАЯ PKI (spade.cert)</text>
+  <text x="62" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">13-й WASM32 · 12 действий · 0 WASI</text>
+
+  <rect x="62" y="192" width="356" height="96" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="216" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">regcorpca · Корневой центр компании</text>
+  <text x="78" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Разовый стейк SPAX за RAM/CPU/NET ($0 газа)</text>
+  <text x="78" y="258" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Залог ответственности >= 100k SPAX</text>
+  <text x="78" y="277" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.6">Якорит P-256 + ML-DSA-87 + ML-KEM-1024</text>
+
+  <rect x="62" y="300" width="356" height="98" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="324" fill="#7dd3fc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">pubcertbatch · 2^32 сертификатов в 1 корне</text>
+  <text x="78" y="346" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• До 4.29 млрд IoT-датчиков, авто, mTLS-подов</text>
+  <text x="78" y="366" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">  и passkey сотрудников в одном 32B корне</text>
+  <text x="78" y="385" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.6">Оплата через предоплаченные кредиты QRC</text>
+
+  <rect x="62" y="410" width="356" height="90" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="434" fill="#c4b5fd" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">bindworkload · Суб-сертификаты ИИ-агентов</text>
+  <text x="78" y="456" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Обобщает 142B SP8DE_ENCLAVE_VOUCHER_V1</text>
+  <text x="78" y="476" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Ограничивает агентов через spade.guard и /pqc</text>
+
+  <line x1="440" y1="318" x2="474" y2="318" stroke="#d4af37" stroke-width="2.4" marker-end="url(#arrCertGRu)"/>
+
+  <!-- COLUMN 2 -->
+  <rect x="478" y="120" width="434" height="398" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="500" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">2. ЧИСТЫЙ C++20 libsp8de_pqc И QRATCHET</text>
+  <text x="500" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="800">Защита без монокультуры (ASan+UBSan PASS)</text>
+
+  <rect x="500" y="192" width="390" height="106" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="216" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">SP8DE_QRATCHET_V1 · Кольца 2..5 ключей</text>
+  <text x="516" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• FIPS 204 ML-DSA-65/87 + чистый SHA-256 WOTS+ + P-256</text>
+  <text x="516" y="258" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• SHAKE-256 KDF от k &gt;= 2 XOR-долей чипов QCicada</text>
+  <text x="516" y="279" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.5">Ротация каждые 5 действ. / 300 с · burn wots_next_index</text>
+
+  <rect x="500" y="308" width="390" height="100" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="332" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">FIPS 203 ML-KEM-768/1024 и гибрид X-Wing</text>
+  <text x="516" y="354" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• CNSA 2.0 Level 5 ML-KEM-1024 (0.489 мс) и X-Wing</text>
+  <text x="516" y="374" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• 134 B комбинатор SHA3-256 (\.//^\) + k &gt;= 2 XOR</text>
+  <text x="516" y="394" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.5">0 видимости одного чипа · защита от HNDL-атак</text>
+
+  <rect x="500" y="420" width="390" height="80" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="444" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">Нотариат пространства-времени и CT-ядро</text>
+  <text x="516" y="465" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• SP8DE_SPACETIME_STAMP_V1 в окне [t_b, t_b+1s]</text>
+  <text x="516" y="484" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.5">CT Ristretto255 + fail-closed ABI v3 в браузере</text>
+
+  <line x1="912" y1="318" x2="946" y2="318" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrCertRu)"/>
+
+  <!-- COLUMN 3 -->
+  <rect x="950" y="120" width="410" height="398" rx="14" fill="#0b1320" stroke="#5eead4" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="972" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">3. СТОП-КРАН 1.0 С И СЛЭШИНГ ЗАЛОГА</text>
+  <text x="972" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Ончейн-кворум, заморозка и Victim-First</text>
+
+  <rect x="972" y="192" width="366" height="140" rx="10" fill="#070d16" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="988" y="216" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">emergfreeze и quarantine · 1.0 с блок</text>
+  <text x="988" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• Заморозка кольца PQ, суб-CA или листа Merkle</text>
+  <text x="988" y="258" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">  внутри одного 1.0 с BLS12-381 QC Savanna</text>
+  <text x="988" y="280" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• Управление через веб-консоль /pqc и sp8de CLI</text>
+  <text x="988" y="300" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">  v2.3.0 (неподписанный esr:// · 0 ключей)</text>
+  <text x="988" y="319" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.5">Старые Spacetime-подписи остаются валидными!</text>
+
+  <rect x="972" y="346" width="366" height="154" rx="10" fill="#1b0e15" stroke="#fb7185" stroke-opacity="0.6"/>
+  <text x="988" y="370" fill="#fda4af" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">slashca · 100% Victim-First возврат</text>
+  <text x="988" y="392" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• Классические X.509 CA не несут ончейн-убытков</text>
+  <text x="988" y="413" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">• Двойной или ложный выпуск режет залог SPAX:</text>
+  <text x="988" y="433" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">  100% Victim-First жертве (min(bond, loss)),</text>
+  <text x="988" y="453" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.6">  остаток 50% Казна · 30% Burn · 20% Репортёр</text>
+  <text x="988" y="482" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.5">Без 3-го токена · 24/7 спрос QRC для QCicada</text>
+</svg>

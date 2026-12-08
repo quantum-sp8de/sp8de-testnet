@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 570" width="1400" height="570" role="img" aria-label="Die La Fortuna Gewinnzahl-Maschine: Physische QCicada-Photonen über souveräne Pools, 5-Chip-Mischung und verzerrungsfreie Ablehnungsziehung">
+  <defs>
+    <linearGradient id="bgLFDE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060910"/>
+      <stop offset="50%" stop-color="#0b1320"/>
+      <stop offset="100%" stop-color="#05080e"/>
+    </linearGradient>
+    <marker id="arrLFDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="570" rx="20" fill="url(#bgLFDE)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1.8">ABBILDUNG 2 · DIE LA FORTUNA GEWINNZAHL-MASCHINE (KLARTEXT &amp; KRYPTOGRAPHISCHER FLUSS)</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Wie echtes Quantenlicht in 1,0 Sekunde ein unverfälschbares Paradice-Spielergebnis liefert</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- STEP 1 -->
+  <rect x="40" y="120" width="298" height="314" rx="14" fill="#0b121e" stroke="#334155" stroke-width="1.5"/>
+  <text x="58" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">SCHRITT 1 · SILIZIUM-ERNTE</text>
+  <text x="58" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">QCicada-Licht &amp; 4 Prüftore</text>
+  <rect x="58" y="190" width="262" height="68" rx="9" fill="#070c14" stroke="#1e293b"/>
+  <text x="70" y="213" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="600">Photonen-Schrotrauschen (Born)</text>
+  <text x="70" y="233" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">72B &lt;HBBI-Zert. + 0x51 Low-S-Sig</text>
+  <text x="70" y="250" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">OTP-P-256-Schlüssel (Unexportierbar)</text>
+  <text x="58" y="282" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Tor 1–2: Zert. + 16.384 Anti-Replay</text>
+  <text x="58" y="302" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Tor 3: NIST SP 800-90B (H &gt;= 0,75)</text>
+  <text x="58" y="322" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Tor 4: 15-Test NIST SP 800-22 Suite</text>
+  <rect x="58" y="340" width="262" height="76" rx="9" fill="#09191b" stroke="#5eead4" stroke-opacity="0.4"/>
+  <text x="70" y="362" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Einmal-Regal (qrandom.para)</text>
+  <text x="70" y="381" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">Jedes Wort EINMAL genutzt &amp; gestrichen.</text>
+  <text x="70" y="399" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">&lt; 8.000 bps → Sofortige Quarantäne</text>
+
+  <line x1="338" y1="277" x2="366" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLFDE)"/>
+
+  <!-- STEP 2 -->
+  <rect x="370" y="120" width="308" height="314" rx="14" fill="#0b121e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="388" y="148" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">SCHRITT 2 · POOL-SOUVERÄNITÄT</text>
+  <text x="388" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">4 EntropyPoolModes (G-UNLINK)</text>
+  <rect x="388" y="190" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="210" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Modus 0 · PUBLIC_REPUTATION_POOL</text>
+  <text x="400" y="228" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">&gt;= 100.000 SPAX Bond · &gt;= 9.500 bps</text>
+  <rect x="388" y="248" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="268" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Modus 1 · OWN_DEVICES_ONLY</text>
+  <text x="400" y="286" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">1..16 Host-:7852-Sticks · 0 Re-Bond</text>
+  <rect x="388" y="306" width="272" height="54" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="326" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Modus 2 · FRIENDS_AND_FAMILY (82B)</text>
+  <text x="400" y="345" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">k-aus-m gesalzen · Chiphersteller blind!</text>
+  <rect x="388" y="368" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="388" fill="#c4b5fd" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5" font-weight="700">Modus 3 · HYBRID_PUBLIC_XOR_FRIENDS</text>
+  <text x="400" y="406" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">84B-Mix · Fair sobald EINE Seite ehrlich</text>
+
+  <line x1="678" y1="277" x2="706" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLFDE)"/>
+
+  <!-- STEP 3 -->
+  <rect x="710" y="120" width="312" height="314" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="728" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">SCHRITT 3 · LA FORTUNA MIXER</text>
+  <text x="728" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="800">5-Chip-Mix + Spin-Stempel</text>
+  <rect x="728" y="190" width="276" height="86" rx="9" fill="#071019" stroke="#334155"/>
+  <text x="740" y="212" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="700">A. 5 frische Quantenwörter ziehen</text>
+  <text x="740" y="232" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">Hash pro Chip → 256-Bit-Summe →</text>
+  <text x="740" y="250" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">SHA-256 (oder (t,n) Feldman-VSS-Beacon)</text>
+  <text x="740" y="268" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">1 ehrlicher Chip schlägt 4 Betrüger!</text>
+  <rect x="728" y="288" width="276" height="128" rx="9" fill="#071019" stroke="#334155"/>
+  <text x="740" y="310" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="700">B. Live-Spin-Kontext binden (56B)</text>
+  <text x="740" y="331" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">• Blocknummer &amp; Block-Präfix</text>
+  <text x="740" y="350" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">• Spielerkonto + Zeitstempel (µs)</text>
+  <text x="740" y="369" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">• Spiel-Tag + Runden-ID</text>
+  <text x="740" y="395" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">→ Master-Los u32 (0..2^32-1)</text>
+
+  <line x1="1022" y1="277" x2="1050" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLFDE)"/>
+
+  <!-- STEP 4 -->
+  <rect x="1054" y="120" width="306" height="314" rx="14" fill="#0b121e" stroke="#d4af37" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="1072" y="148" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">SCHRITT 4 · GLEICHE LOSE</text>
+  <text x="1072" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">Null Modulo-Bias &amp; 1,0-s-Zahlung</text>
+  <rect x="1072" y="190" width="270" height="106" rx="9" fill="#141109" stroke="#d4af37" stroke-opacity="0.45"/>
+  <text x="1084" y="212" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">L_M = floor(2^32 / M) * M</text>
+  <text x="1084" y="233" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Roulette (M=37): 4.294.967.289</text>
+  <text x="1084" y="252" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">  (verwirft die oberen 7 Restlose)</text>
+  <text x="1084" y="272" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Spin &amp; Go (10^6): 4.294.000.000</text>
+  <text x="1084" y="289" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Würfel (M=6): 4.294.967.292</text>
+  <rect x="1072" y="308" width="270" height="108" rx="9" fill="#071a18" stroke="#5eead4" stroke-opacity="0.45"/>
+  <text x="1084" y="330" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="700">Vor-gesperrte Paradice-Abwicklung</text>
+  <text x="1084" y="350" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">• Tresor sperrt Max-Gewinn VORHER</text>
+  <text x="1084" y="369" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">• Auszahlung in 1,0 s Savanna-LIB</text>
+  <text x="1084" y="388" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">• Handy prüft Beweis in &lt; 4 ms</text>
+  <text x="1084" y="406" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">QRC-Guthaben → 40/30/20/10-Split</text>
+
+  <!-- CONCRETE EXAMPLE BAR -->
+  <rect x="40" y="454" width="1320" height="86" rx="12" fill="#09131f" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="64" y="480" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">ECHTES SPIN-BEISPIEL — ALICE SETZT 10 SPAX AUF ROT 17 BEI PARADICE.ROUL (37 FELDER):</text>
+  <text x="64" y="503" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="12.5">1. Tresor sperrt 350 SPAX Gewinn  →  2. La Fortuna mischt 5 QCicada-Chips + Spindaten zu Los #2.147.483.661 (&lt; 4.294.967.289 Grenze)</text>
+  <text x="64" y="524" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12.5">3. Los #2.147.483.661 fällt exakt in Fach #17 (Rot 17, null Bias zu kleinen Zahlen)  →  4. Paradice zahlt 360 SPAX mit 1,0-s-Finalität.</text>
+</svg>

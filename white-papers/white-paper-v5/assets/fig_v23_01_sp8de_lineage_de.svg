@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="SP8DE Architektur-Entwicklung 2017 bis 2026: Vom Cardano-Konzept über Ethereum ERC-20 bis zur Antelope Spring Savanna 1,0-s-L1 und Spin 4 spade.cert">
+  <defs>
+    <linearGradient id="bgLinDE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="55%" stop-color="#0d1422"/>
+      <stop offset="100%" stop-color="#06090f"/>
+    </linearGradient>
+    <marker id="arrCDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrGDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="520" rx="20" fill="url(#bgLinDE)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1.8">ABBILDUNG 1 · ARCHITEKTUR-EVOLUTION (2017–2026) &amp; WECHSEL AUF DIE SAVANNA-L1</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Vom Cardano-Konzept 2017 → Ethereum-ERC-20-Zwischenschritt → 1,0-s-Quanten-L1 ohne Brücken-TVL</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- ERA 1 -->
+  <rect x="40" y="122" width="302" height="292" rx="14" fill="#0b121e" stroke="#475569" stroke-width="1.5"/>
+  <rect x="58" y="140" width="168" height="26" rx="13" fill="#334155" fill-opacity="0.45"/>
+  <text x="142" y="158" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">GEN I · 2017–2018</text>
+  <text x="58" y="192" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">Cardano-Entwurf → ETH-Pivot</text>
+  <text x="58" y="218" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Khronos PVSS/VRF für</text>
+  <text x="58" y="238" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  Cardano Ouroboros PoS konzipiert</text>
+  <text x="58" y="264" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="600">• Cardano hatte noch keine Smart</text>
+  <text x="58" y="284" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="600">  Contracts → Schwenk auf ETH</text>
+  <text x="58" y="310" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• 8.888.888.888 ERC-20-Obergrenze</text>
+  <text x="58" y="330" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  auf Ethereum (0x05aAaA...910c)</text>
+  <rect x="58" y="352" width="266" height="44" rx="8" fill="#1b1118" stroke="#fb7185" stroke-opacity="0.5"/>
+  <text x="70" y="371" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">ETH-L1-Engpass:</text>
+  <text x="70" y="388" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">12-s-Blöcke &amp; $100+ Gas je ZK-Blatt</text>
+
+  <line x1="342" y1="268" x2="368" y2="268" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrCDE)"/>
+
+  <!-- ERA 2 -->
+  <rect x="372" y="122" width="302" height="292" rx="14" fill="#0b121e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="390" y="140" width="188" height="26" rx="13" fill="#0284c7" fill-opacity="0.25" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="484" y="158" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">GEN II–III · 2023–2025</text>
+  <text x="390" y="192" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">Zero-Gas-Compute &amp; Silizium</text>
+  <text x="390" y="218" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Ausführung auf Antelope-Stake:</text>
+  <text x="390" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  RAM / CPU / NET ($0 Gasgebühren)</text>
+  <text x="390" y="264" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Software-VRF ersetzt durch echte</text>
+  <text x="390" y="284" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  QCicada-Photonik-USB-Module</text>
+  <text x="390" y="310" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• 25-Dateien M8-Kern eingefroren &amp;</text>
+  <text x="390" y="330" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  1:1 Zero-Mint spade.migr Tresor</text>
+  <rect x="390" y="352" width="266" height="44" rx="8" fill="#091824" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="402" y="371" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Geschlossene DPoS-Lücke:</text>
+  <text x="402" y="388" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">180 s LIB → 1,0 s Savanna-Finalität</text>
+
+  <line x1="674" y1="268" x2="700" y2="268" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrCDE)"/>
+
+  <!-- ERA 3 -->
+  <rect x="704" y="122" width="320" height="292" rx="14" fill="#0c1622" stroke="#5eead4" stroke-width="2"/>
+  <rect x="722" y="140" width="228" height="26" rx="13" fill="#5eead4" fill-opacity="0.18" stroke="#5eead4" stroke-opacity="0.7"/>
+  <text x="836" y="158" text-anchor="middle" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">AUSGELIEFERT v2.2 · DEZ 2026</text>
+  <text x="722" y="192" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="800">Savanna 1,0 s &amp; Paradice-Suite</text>
+  <text x="722" y="218" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Antelope Spring 1.0.3 (0,5-s-Blöcke,</text>
+  <text x="722" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  1,0 s 2-Ketten-BLS12-381-Finalität)</text>
+  <text x="722" y="262" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Paradice 5-Spiele + La Fortuna +</text>
+  <text x="722" y="282" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  4 souveräne Pool-Modi (G-UNLINK)</text>
+  <text x="722" y="306" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• &lt; 4 ms Zig JNI APK v2.1, Studio v0.8.0,</text>
+  <text x="722" y="326" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  sp8de CLI v2.2.0 &amp; 500k+ Fuzzer</text>
+  <rect x="722" y="352" width="284" height="44" rx="8" fill="#071d1b" stroke="#5eead4" stroke-opacity="0.55"/>
+  <text x="734" y="371" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Brückenfreies ETH &amp; BTC:</text>
+  <text x="734" y="388" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">EIP-2537 / EIP-7951 + Taproot FROST</text>
+
+  <line x1="1024" y1="268" x2="1050" y2="268" stroke="#d4af37" stroke-width="2.2" marker-end="url(#arrGDE)"/>
+
+  <!-- ERA 4 -->
+  <rect x="1054" y="122" width="306" height="292" rx="14" fill="#12141f" stroke="#d4af37" stroke-opacity="0.75" stroke-width="1.6"/>
+  <rect x="1072" y="140" width="218" height="26" rx="13" fill="#d4af37" fill-opacity="0.18" stroke="#d4af37" stroke-opacity="0.65"/>
+  <text x="1181" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">SPIN #4 · NÄCHSTER SPRINT</text>
+  <text x="1072" y="192" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">spade.cert &amp; Live-Cutover</text>
+  <text x="1072" y="218" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• spade.cert Unternehmens-PKI, 2^32</text>
+  <text x="1072" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  Merkle-Zertifikate &amp; 1,0-s-Widerruf</text>
+  <text x="1072" y="262" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Live push_transaction in Casino-</text>
+  <text x="1072" y="282" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  APK &amp; Web-Portal /arcade/</text>
+  <text x="1072" y="306" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Eigenständiges PyPI-sp8de-Rad &amp;</text>
+  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  4,SPAX + 4,QRC Symbol-Umstellung</text>
+  <rect x="1072" y="352" width="270" height="44" rx="8" fill="#1c170b" stroke="#d4af37" stroke-opacity="0.55"/>
+  <text x="1084" y="371" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Harte Pre-Mainnet-Schranke:</text>
+  <text x="1084" y="388" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">C-07 Externes Audit + 15/21 Lock</text>
+
+  <!-- Footer Summary Bar -->
+  <rect x="40" y="434" width="1320" height="58" rx="12" fill="#090f19" stroke="#1e293b"/>
+  <text x="64" y="459" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Warum SP8DE die Ethereum-Ausführung verließ, ohne Ethereum-Kapital aufzugeben:</text>
+  <text x="64" y="479" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12.5">18-KB-Ristretto255-Shuffle-Beweise + 24/7-QCicada-Ströme laufen für $0 Gas in 0,5-s-Blöcken, während EIP-2537-Quorum-Zertifikate natives ETH &amp; BTC ohne Brücken-Verwahrung sichern.</text>
+</svg>

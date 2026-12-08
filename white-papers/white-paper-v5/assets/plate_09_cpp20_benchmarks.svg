@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" width="1200" height="580" role="img" aria-label="SP8DE Phase 4A Native C++20 Speedup and Verification Telemetry">
+  <defs>
+    <linearGradient id="bg9" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06090f"/>
+      <stop offset="100%" stop-color="#0c121d"/>
+    </linearGradient>
+    <linearGradient id="barCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="60%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#c2ede9"/>
+    </linearGradient>
+    <linearGradient id="barGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a16207"/>
+      <stop offset="100%" stop-color="#f3d678"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="580" rx="18" fill="url(#bg9)" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="44" y="48" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="700" letter-spacing="2.4">PLATE 09 · PHASE 4A EMPIRICAL BENCHMARKS (VERIFIED 2026-11-21)</text>
+  <text x="44" y="80" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="25" font-weight="800">Native C++20 Cryptographic Acceleration &amp; Zero-Finding Release Gate Matrix</text>
+  <text x="44" y="104" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="13.5">Measured differential speedups (native C++20 C-ABI shared/static libs vs. pure-Python reference oracles) on live test suites</text>
+
+  <!-- Speedup Chart Area -->
+  <rect x="44" y="128" width="1112" height="276" rx="14" fill="#0a1019" stroke="#1e293b"/>
+
+  <!-- Grid lines (log-visual scale labels) -->
+  <line x1="340" y1="150" x2="340" y2="386" stroke="#1e293b" stroke-dasharray="4 4"/>
+  <line x1="560" y1="150" x2="560" y2="386" stroke="#1e293b" stroke-dasharray="4 4"/>
+  <line x1="780" y1="150" x2="780" y2="386" stroke="#1e293b" stroke-dasharray="4 4"/>
+  <line x1="1000" y1="150" x2="1000" y2="386" stroke="#1e293b" stroke-dasharray="4 4"/>
+
+  <!-- Row 1: libsp8de_bls (294.7x) -->
+  <text x="66" y="182" fill="#f8fafc" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">libsp8de_bls (blst)</text>
+  <text x="66" y="200" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">IETF BLS12-381 PoP + QC (6.7 ms vs 1,971.6 ms)</text>
+  <rect x="340" y="164" width="678" height="34" rx="6" fill="url(#barCyan)"/>
+  <text x="1032" y="187" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="16" font-weight="800">294.7x</text>
+
+  <!-- Row 2: libsp8de_nist (63.6x) -->
+  <text x="66" y="242" fill="#f8fafc" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">libsp8de_nist (90B/22)</text>
+  <text x="66" y="260" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">Inline RCT/APT + 15-test SP 800-22 gate</text>
+  <rect x="340" y="224" width="490" height="34" rx="6" fill="url(#barCyan)" fill-opacity="0.88"/>
+  <text x="844" y="247" fill="#c2ede9" font-family="JetBrains Mono, Consolas, monospace" font-size="16" font-weight="800">63.6x</text>
+
+  <!-- Row 3: libsp8de_pqc (33.1x) -->
+  <text x="66" y="302" fill="#f8fafc" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">libsp8de_pqc (FIPS 203)</text>
+  <text x="66" y="320" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">Native ML-KEM-768 IoT post-quantum KEM</text>
+  <rect x="340" y="284" width="385" height="34" rx="6" fill="url(#barGold)"/>
+  <text x="739" y="307" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="16" font-weight="800">33.1x</text>
+
+  <!-- Row 4: libsp8de_eval (12.6x) -->
+  <text x="66" y="362" fill="#f8fafc" font-family="JetBrains Mono, Consolas, monospace" font-size="14" font-weight="700">libsp8de_eval (NLHE)</text>
+  <text x="66" y="380" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">7-card 1..7462 ranker (23k hands, 0 diff)</text>
+  <rect x="340" y="344" width="265" height="34" rx="6" fill="#38bdf8" fill-opacity="0.82"/>
+  <text x="619" y="367" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="16" font-weight="800">12.6x</text>
+
+  <!-- Bottom 5 KPI Gate Cards -->
+  <rect x="44" y="424" width="210" height="122" rx="12" fill="#0d1522" stroke="#5eead4" stroke-opacity="0.45"/>
+  <text x="64" y="458" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="26" font-weight="800">23 / 23</text>
+  <text x="64" y="484" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Native C++20 CTest</text>
+  <text x="64" y="504" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">19 C-ABI libs + 6 daemons</text>
+  <text x="64" y="522" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">Shared &amp; static .exe green</text>
+
+  <rect x="269" y="424" width="210" height="122" rx="12" fill="#0d1522" stroke="#5eead4" stroke-opacity="0.45"/>
+  <text x="289" y="458" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="26" font-weight="800">233 / 233</text>
+  <text x="289" y="484" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">21-File Pytest Gate</text>
+  <text x="289" y="504" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">0 failed · 0 skipped</text>
+  <text x="289" y="522" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">C1-C8 + B1-B5 + Phase 4A</text>
+
+  <rect x="494" y="424" width="210" height="122" rx="12" fill="#0d1522" stroke="#5eead4" stroke-opacity="0.45"/>
+  <text x="514" y="458" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="26" font-weight="800">55 / 55</text>
+  <text x="514" y="484" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Frontend Vitest SPA</text>
+  <text x="514" y="504" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">tsc --noEmit exit 0</text>
+  <text x="514" y="522" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">Zero-CDN strict CSP bundle</text>
+
+  <rect x="719" y="424" width="210" height="122" rx="12" fill="#0d1522" stroke="#d4af37" stroke-opacity="0.5"/>
+  <text x="739" y="458" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="26" font-weight="800">0 Findings</text>
+  <text x="739" y="484" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Security Gate Scans</text>
+  <text x="739" y="504" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">830 Paradice + 499 M8 files</text>
+  <text x="739" y="522" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">12/12 C++17 &amp; Solidity clean</text>
+
+  <rect x="944" y="424" width="212" height="122" rx="12" fill="#0d1522" stroke="#d4af37" stroke-opacity="0.5"/>
+  <text x="964" y="458" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="26" font-weight="800">25 / 25</text>
+  <text x="964" y="484" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Frozen M8 Contracts</text>
+  <text x="964" y="504" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">SHA-256 064d8906... intact</text>
+  <text x="964" y="522" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">Dual-posture 0-drift verified</text>
+</svg>

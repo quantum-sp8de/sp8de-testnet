@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" role="img" aria-label="Spin 4 Ausgeliefert: SP8DE_QRATCHET_V1 2-5 Post-Quanten-Schlüsselring, ML-KEM-1024/X-Wing, ML-DSA-87 + WOTS+ und spade.cert 63.710 B">
+  <defs>
+    <linearGradient id="bgCertDE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="55%" stop-color="#0d1524"/>
+      <stop offset="100%" stop-color="#06080f"/>
+    </linearGradient>
+    <marker id="arrCertDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrCertGDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="560" rx="20" fill="url(#bgCertDE)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1.6">ABBILDUNG 6 · SPIN #4 AUSGELIEFERT (v2.4) — SP8DE_QRATCHET_V1 POST-QUANTEN-RINGE &amp; SPADE.CERT</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="21" font-weight="800">Drei-Familien-Ratchet (ML-DSA-87 + WOTS+ + P-256), ML-KEM-1024/X-Wing &amp; 63.710 B spade.cert</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- COLUMN 1 -->
+  <rect x="40" y="120" width="400" height="398" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.6"/>
+  <text x="62" y="148" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">1. UNTERNEHMENS-PKI (spade.cert)</text>
+  <text x="62" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">13. WASM32-Vertrag · 12 Aktionen · 0 WASI</text>
+
+  <rect x="62" y="192" width="356" height="96" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="216" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">regcorpca · Souveräne Firmen-Root-CA</text>
+  <text x="78" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Staked SPAX einmal für RAM/CPU/NET (0 Gas-Spitzen)</text>
+  <text x="78" y="258" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Hinterlegt slashbare >= 100k SPAX CA-Kaution</text>
+  <text x="78" y="277" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Verankert P-256 + ML-DSA-87 + ML-KEM-1024</text>
+
+  <rect x="62" y="300" width="356" height="98" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="324" fill="#7dd3fc" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">pubcertbatch · 2^32 Merkle-Flottenausgabe</text>
+  <text x="78" y="346" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Bis zu 4,29 Mrd. IoT-Sensoren, EVs, mTLS-Pods</text>
+  <text x="78" y="366" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">  oder Passkeys in einer 32B-Wurzel (O(log N))</text>
+  <text x="78" y="385" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Verbraucht nicht übertragbare QRC-Guthaben</text>
+
+  <rect x="62" y="410" width="356" height="90" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="434" fill="#c4b5fd" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">bindworkload · Zero-Trust KI-Subzertifikate</text>
+  <text x="78" y="456" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Verallgemeinert 142B SP8DE_ENCLAVE_VOUCHER_V1</text>
+  <text x="78" y="476" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Begrenzt KI-Agenten via spade.guard &amp; /pqc ESR</text>
+
+  <line x1="440" y1="318" x2="474" y2="318" stroke="#d4af37" stroke-width="2.4" marker-end="url(#arrCertGDE)"/>
+
+  <!-- COLUMN 2 -->
+  <rect x="478" y="120" width="434" height="398" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="500" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">2. CLEANROOM C++20 libsp8de_pqc &amp; QRATCHET</text>
+  <text x="500" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="800">Null-Monokultur PQ-Krypto (ASan+UBSan PASS)</text>
+
+  <rect x="500" y="192" width="390" height="106" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="216" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">SP8DE_QRATCHET_V1 · Rollende 2..5 Ringe</text>
+  <text x="516" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• FIPS 204 ML-DSA-65/87 + SHA-256 WOTS+ + P-256</text>
+  <text x="516" y="258" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• SHAKE-256 KDF aus k &gt;= 2 QCicada XOR-Anteilen</text>
+  <text x="516" y="279" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Rotation alle 5 Akt. / 300 s · Monotoner WOTS-Burn</text>
+
+  <rect x="500" y="308" width="390" height="100" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="332" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">FIPS 203 ML-KEM-768/1024 &amp; X-Wing Hybrid</text>
+  <text x="516" y="354" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• CNSA 2.0 Level 5 ML-KEM-1024 (0,489 ms) &amp; X-Wing</text>
+  <text x="516" y="374" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• 134 B SHA3-256 Kombinator (\.//^\) + k &gt;= 2 XOR</text>
+  <text x="516" y="394" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">0 Einzelchip-Einsicht · Vereitelt HNDL-Angriffe</text>
+
+  <rect x="500" y="420" width="390" height="80" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="444" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Raumzeit-Notar &amp; Konstantzeit-Härtung</text>
+  <text x="516" y="465" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• SP8DE_SPACETIME_STAMP_V1 in [t_b, t_b+1s]</text>
+  <text x="516" y="484" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">CT Ristretto255 + fail-closed ABI v3 Browser-Prüfer</text>
+
+  <line x1="912" y1="318" x2="946" y2="318" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrCertDE)"/>
+
+  <!-- COLUMN 3 -->
+  <rect x="950" y="120" width="410" height="398" rx="14" fill="#0b1320" stroke="#5eead4" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="972" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">3. 1,0-S-NOT-AUS &amp; SLASHBARE HAFTUNG</text>
+  <text x="972" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">On-Chain-Quorum, Freeze &amp; Opfer-Zuerst</text>
+
+  <rect x="972" y="192" width="366" height="140" rx="10" fill="#070d16" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="988" y="216" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">emergfreeze &amp; quarantine · 1,0 s Stopp</text>
+  <text x="988" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Sperrt PQ-Ring, Sub-CA oder Merkle-Blatt</text>
+  <text x="988" y="258" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">  innerhalb einer 1,0 s Savanna BLS12-381 QC</text>
+  <text x="988" y="280" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Steuerbar über /pqc Web-Konsole &amp; sp8de CLI</text>
+  <text x="988" y="300" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">  v2.3.0 (unsigniertes esr:// · 0 Privatkeys)</text>
+  <text x="988" y="319" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Vor-Kompromittierungs-Stempel bleiben gültig!</text>
+
+  <rect x="972" y="346" width="366" height="154" rx="10" fill="#1b0e15" stroke="#fb7185" stroke-opacity="0.6"/>
+  <text x="988" y="370" fill="#fda4af" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">slashca · 100 % Opfer-Zuerst-Ausgleich</text>
+  <text x="988" y="392" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Klassische X.509-CAs haften mit $0 bei Bruch</text>
+  <text x="988" y="413" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Nachweis falscher Zertifikate slasht SPAX:</text>
+  <text x="988" y="433" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">  100 % Opfer-Zuerst (min(bond, loss)) zuerst,</text>
+  <text x="988" y="453" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">  Überschuss 50 % Treasury · 30 % Burn · 20 % Melder</text>
+  <text x="988" y="482" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Kein 3. Token · 24/7 QRC-Bedarf für QCicada</text>
+</svg>

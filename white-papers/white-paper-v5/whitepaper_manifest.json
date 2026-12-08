@@ -1,0 +1,456 @@
+{
+  "canonical_chain_id": "5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9",
+  "print_pdfs": [
+    {
+      "code": "SP8DE-WP-HUMAN",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_Human_Black_Carbon.pdf",
+      "page_count": 23,
+      "pdf_bytes": 3304788,
+      "pdf_sha256": "sha256:a200dfaa1b19acc1c3ba1bf021fcf8b0ca56b220dafda42b77fa899b6cd3e6fc",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_Human_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_Human_White_Blue.pdf",
+      "page_count": 23,
+      "pdf_bytes": 3308197,
+      "pdf_sha256": "sha256:e6e605cbd28cf5da6ea31c4f103433d04c768867c469e842659276282fd6432f",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_Human_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL",
+      "local_pdf_path": "White paper V5/SP8DE_Yellow_Paper_Formal_Black_Carbon.pdf",
+      "page_count": 22,
+      "pdf_bytes": 3367066,
+      "pdf_sha256": "sha256:e0b5e247b7a045947316ef19cba4b7ee6c1d974653398b50454d462977b579ff",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_Yellow_Paper_Formal_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL",
+      "local_pdf_path": "White paper V5/SP8DE_Yellow_Paper_Formal_White_Blue.pdf",
+      "page_count": 22,
+      "pdf_bytes": 3371135,
+      "pdf_sha256": "sha256:731d6da02ecbec217180b3513f0796f3d2fd3e0433745320c0cefb00e6e85d48",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_Yellow_Paper_Formal_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2",
+      "local_pdf_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_Black_Carbon.pdf",
+      "page_count": 9,
+      "pdf_bytes": 1719585,
+      "pdf_sha256": "sha256:8111c71b5592b39b53a994e07554bfa43f7a80572ad8b9be705a623a6315ce14",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2",
+      "local_pdf_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_White_Blue.pdf",
+      "page_count": 9,
+      "pdf_bytes": 1722882,
+      "pdf_sha256": "sha256:c19e9fb9e2d4ff1ec96997049c67e5cc75c9418e49e5c9f19225a566d245795b",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-WP-v5.3",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_v5_Narrative_Black_Carbon.pdf",
+      "page_count": 16,
+      "pdf_bytes": 15654338,
+      "pdf_sha256": "sha256:38e7cb7e1f7162c7f1786998abf4a4982f54d24fabd7c9f27e81caf8ea07f685",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_v5_Narrative_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-WP-v5.3",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_v5_Narrative_White_Blue.pdf",
+      "page_count": 16,
+      "pdf_bytes": 15000203,
+      "pdf_sha256": "sha256:40f07b12d3fbfbe3ff0459595ff84301e1fea877102c2c8e9ccc6201106fcdb2",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_v5_Narrative_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN-RU",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_Human_RU_Black_Carbon.pdf",
+      "page_count": 16,
+      "pdf_bytes": 2339687,
+      "pdf_sha256": "sha256:6742c58b9b7b30b05c3bc51b9bf9452195996c9e5e379216c0b450ad05043ba9",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_Human_RU_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN-RU",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_Human_RU_White_Blue.pdf",
+      "page_count": 16,
+      "pdf_bytes": 2341605,
+      "pdf_sha256": "sha256:a0469e2f279dfb4684f75c71d0b07999492c10cb26554171bab4175759cad9a4",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_Human_RU_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL-RU",
+      "local_pdf_path": "White paper V5/SP8DE_Yellow_Paper_Formal_RU_Black_Carbon.pdf",
+      "page_count": 11,
+      "pdf_bytes": 1802405,
+      "pdf_sha256": "sha256:10df39740e9afa5393407ebfc8293467abcfc0878b256e74a116850e1f7e9672",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_Yellow_Paper_Formal_RU_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL-RU",
+      "local_pdf_path": "White paper V5/SP8DE_Yellow_Paper_Formal_RU_White_Blue.pdf",
+      "page_count": 11,
+      "pdf_bytes": 1804888,
+      "pdf_sha256": "sha256:ca126d23060ca9767b79e608649c9f5e614cca2d0c14f337322653484bb64da2",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_Yellow_Paper_Formal_RU_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2-RU",
+      "local_pdf_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_Black_Carbon.pdf",
+      "page_count": 8,
+      "pdf_bytes": 1465233,
+      "pdf_sha256": "sha256:5ef62ae533d8b26465ec11c414261a48a67d12f64f9f6560dc2ff32ce60d1fd3",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2-RU",
+      "local_pdf_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_White_Blue.pdf",
+      "page_count": 8,
+      "pdf_bytes": 1467963,
+      "pdf_sha256": "sha256:a59f7dd99d8138036a140d3b0a5a57c42040cbeb89fdbd4dca034b3b9ce58959",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-WP-v5.3-RU",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_v5_Narrative_RU_Black_Carbon.pdf",
+      "page_count": 17,
+      "pdf_bytes": 15716924,
+      "pdf_sha256": "sha256:09c2d33d2f09ca589f33b1a38e9de6ba1b640d6e8cfe2f9d124a781c3d2685af",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_v5_Narrative_RU_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-WP-v5.3-RU",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_v5_Narrative_RU_White_Blue.pdf",
+      "page_count": 17,
+      "pdf_bytes": 15062924,
+      "pdf_sha256": "sha256:d9866aec74e98e73a9cd8ee5c2bf235d335e4ead7e14b665d1b8d4d88ee42812",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_v5_Narrative_RU_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN-DE",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_Human_DE_Black_Carbon.pdf",
+      "page_count": 11,
+      "pdf_bytes": 1756225,
+      "pdf_sha256": "sha256:5eb726ba58fe3a85d89c8fc2590ddf661fe769ba9dab63a3fd2c3b36507ecc21",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_Human_DE_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN-DE",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_Human_DE_White_Blue.pdf",
+      "page_count": 11,
+      "pdf_bytes": 1757574,
+      "pdf_sha256": "sha256:d2d939b5fbb219d67b885698f9c4997d71ba538ea50f90e625afbdbed83800b0",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_Human_DE_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL-DE",
+      "local_pdf_path": "White paper V5/SP8DE_Yellow_Paper_Formal_DE_Black_Carbon.pdf",
+      "page_count": 6,
+      "pdf_bytes": 1249135,
+      "pdf_sha256": "sha256:4570aea173e9ab2c5fc10a74c56da6f1f9717e8b54ffb269550fefef4dcac20c",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_Yellow_Paper_Formal_DE_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL-DE",
+      "local_pdf_path": "White paper V5/SP8DE_Yellow_Paper_Formal_DE_White_Blue.pdf",
+      "page_count": 6,
+      "pdf_bytes": 1250789,
+      "pdf_sha256": "sha256:671ead568b7778f78968ecab3619b5836bd8878cd2327d2ffb9cd0135200c63d",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_Yellow_Paper_Formal_DE_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2-DE",
+      "local_pdf_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_Black_Carbon.pdf",
+      "page_count": 8,
+      "pdf_bytes": 1567253,
+      "pdf_sha256": "sha256:94fa027d7ee21eaf9dc84a370dfc73d2b41ae98856d3fc8edd88e05872a09097",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2-DE",
+      "local_pdf_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_White_Blue.pdf",
+      "page_count": 8,
+      "pdf_bytes": 1570215,
+      "pdf_sha256": "sha256:02182102de97e09dff749fa497411f2b8a44272a53f6ff958cdb9915ceaf2615",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_White_Blue.pdf"
+    },
+    {
+      "code": "SP8DE-WP-v5.3-DE",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_v5_Narrative_DE_Black_Carbon.pdf",
+      "page_count": 16,
+      "pdf_bytes": 15654762,
+      "pdf_sha256": "sha256:127584d29e9b2477fdc279a86247d2b5f78fc6d68de4b7606d2cc1ac4ed82a34",
+      "theme": "black_carbon",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_v5_Narrative_DE_Black_Carbon.pdf"
+    },
+    {
+      "code": "SP8DE-WP-v5.3-DE",
+      "local_pdf_path": "White paper V5/SP8DE_White_Paper_v5_Narrative_DE_White_Blue.pdf",
+      "page_count": 16,
+      "pdf_bytes": 15000752,
+      "pdf_sha256": "sha256:975dce1a5fb8de4e361aa260d0ecfc52079ff296b31e8169c3052d1fee8c5920",
+      "theme": "white_blue",
+      "web_pdf_path": "whitepaper/SP8DE_White_Paper_v5_Narrative_DE_White_Blue.pdf"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "suite_version": "5.3",
+  "volumes": [
+    {
+      "code": "SP8DE-WP-HUMAN",
+      "markdown_bytes": 84823,
+      "markdown_path": "White paper V5/SP8DE_White_Paper_Human.md",
+      "markdown_sha256": "sha256:e9251d4945d519107886fd8598186d6d42c97c347be7a2e332a7b9d41c2c89aa",
+      "title": "Flagship White Paper \u00b7 Hardware Quantum Entropy, Mental Poker & Savanna L1 \u00b7 SP8DE-WP-HUMAN",
+      "volume": "Flagship I",
+      "web_html_bytes": 122276,
+      "web_html_path": "whitepaper/SP8DE_White_Paper_Human.html",
+      "web_html_sha256": "sha256:90be9b078f6fcfdfb44fbb61e4b7ebb6eb079f1fdc7427b68b15723f8ebf4667"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL",
+      "markdown_bytes": 91016,
+      "markdown_path": "White paper V5/SP8DE_Yellow_Paper_Formal.md",
+      "markdown_sha256": "sha256:9df32add4c9c48b662f7a30a9da39d30329a4fbdafa09ea6458032afa0a56b6a",
+      "title": "Flagship Yellow Paper \u00b7 Formal Cryptographic, Wire & Consensus Specification \u00b7 SP8DE-YP-FORMAL",
+      "volume": "Flagship II",
+      "web_html_bytes": 131941,
+      "web_html_path": "whitepaper/SP8DE_Yellow_Paper_Formal.html",
+      "web_html_sha256": "sha256:81100d59da27083b2eccb93951035026f687ca8b3df2f9068d953e8748cac989"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2",
+      "markdown_bytes": 29714,
+      "markdown_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2.md",
+      "markdown_sha256": "sha256:9314249cba62b121bfdc3428ec99a18be9a1b30c52676da56bce720d09914c68",
+      "title": "Flagship Audit Dossier v2.2 \u00b7 12-Contract WASM32 + EVM Security & Differential Fuzzing \u00b7 SP8DE-AUDIT-DOSSIER-v2.2",
+      "volume": "Flagship III",
+      "web_html_bytes": 49707,
+      "web_html_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2.html",
+      "web_html_sha256": "sha256:dbd574f23e4228178e44d4b4ec46a6aaac9320ce78ab87e01d5c20808c20fac2"
+    },
+    {
+      "code": "SP8DE-WP-v5.3",
+      "markdown_bytes": 45517,
+      "markdown_path": "White paper V5/SP8DE_White_Paper_v5.3.md",
+      "markdown_sha256": "sha256:a789eab4e9c6d051f652305089a7cb4f8e1c9fbd6a7e7a56e26a591e48c9f92a",
+      "title": "Volume I \u00b7 Protocol Architecture, Cryptography & Economics \u00b7 SP8DE-WP-v5.3",
+      "volume": "Vol. I",
+      "web_html_bytes": 71343,
+      "web_html_path": "whitepaper/SP8DE_White_Paper_v5.3.html",
+      "web_html_sha256": "sha256:73b87edc0bb8053b6693e4c16a22d74b44a4b3e732228668a89a2922d3915944"
+    },
+    {
+      "code": "SP8DE-YP-v5.3",
+      "markdown_bytes": 34184,
+      "markdown_path": "White paper V5/SP8DE_Technical_Yellow_Paper_v5.md",
+      "markdown_sha256": "sha256:2cc7865c4cbb92db31559c82d4136b2a04e948923f6908db2e48a76a729484d8",
+      "title": "Volume II \u00b7 Formal Cryptographic & Consensus Specification \u00b7 SP8DE-YP-v5.3",
+      "volume": "Vol. II",
+      "web_html_bytes": 55829,
+      "web_html_path": "whitepaper/SP8DE_Technical_Yellow_Paper_v5.3.html",
+      "web_html_sha256": "sha256:2d1faf2d220239968b05ae398b26fa4dab35742e8f9208cf8efbf2077e49ee8e"
+    },
+    {
+      "code": "SP8DE-BOTS-v5.3",
+      "markdown_bytes": 18689,
+      "markdown_path": "White paper V5/SP8DE_Bots_and_Agents_Paper_v5.3.md",
+      "markdown_sha256": "sha256:5ab94acc2677fd018cb35ae6f1aa6166b08a321b0722522d6ebe7b05ab84dcdd",
+      "title": "Volume III \u00b7 Autonomous Bots, Agent Rails & GitHub Corpus Schema \u00b7 SP8DE-BOTS-v5.3",
+      "volume": "Vol. III",
+      "web_html_bytes": 32256,
+      "web_html_path": "whitepaper/SP8DE_Bots_and_Agents_Paper_v5.3.html",
+      "web_html_sha256": "sha256:a861d5a85e202aa559790c3dfba92e70bfc39e5f0de380ea42cda0bb4e3be537"
+    },
+    {
+      "code": "SP8DE-AUDIT-v5.3",
+      "markdown_bytes": 8707,
+      "markdown_path": "White paper V5/SP8DE_Smart_Contract_Audit_v5.3.md",
+      "markdown_sha256": "sha256:1cc3937b8509e7004336323620b131383da907573a42a1bba43b26a1aef76944",
+      "title": "Volume IV \u00b7 17-Contract Security Audit & WASM32 Digest Matrix \u00b7 SP8DE-AUDIT-v5.3",
+      "volume": "Vol. IV",
+      "web_html_bytes": 18327,
+      "web_html_path": "whitepaper/SP8DE_Smart_Contract_Audit_v5.3.html",
+      "web_html_sha256": "sha256:e7f58aabe89ff5fcb775a28f5766036ffe81a8d180e025c6dbade5b3b021d2fc"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN-RU",
+      "markdown_bytes": 71685,
+      "markdown_path": "White paper V5/SP8DE_White_Paper_Human_RU.md",
+      "markdown_sha256": "sha256:9909d857a62c264c05c9100f180ef8a6dc21ab2649db0055790bee5ecb13f7b2",
+      "title": "\u0424\u043b\u0430\u0433\u043c\u0430\u043d\u0441\u043a\u0430\u044f \u0411\u0435\u043b\u0430\u044f \u043a\u043d\u0438\u0433\u0430 \u00b7 \u041a\u0432\u0430\u043d\u0442\u043e\u0432\u0430\u044f \u044d\u043d\u0442\u0440\u043e\u043f\u0438\u044f, Paradice \u0438 Savanna L1 \u00b7 SP8DE-WP-HUMAN-RU",
+      "volume": "\u0424\u043b\u0430\u0433\u043c\u0430\u043d I",
+      "web_html_bytes": 98163,
+      "web_html_path": "whitepaper/SP8DE_White_Paper_Human_RU.html",
+      "web_html_sha256": "sha256:33058f59a46e48b31515aa49758fb7efc10af84114764e6c82a5f5ed2e7d8bc4"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL-RU",
+      "markdown_bytes": 47673,
+      "markdown_path": "White paper V5/SP8DE_Yellow_Paper_Formal_RU.md",
+      "markdown_sha256": "sha256:9054fba674292c7bf4f1fd91f42840e621ab57140c48660358ffc0df92ef783b",
+      "title": "\u0424\u043b\u0430\u0433\u043c\u0430\u043d\u0441\u043a\u0430\u044f Yellow Paper \u00b7 \u0424\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u0430\u044f \u043a\u0440\u0438\u043f\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0441\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u00b7 SP8DE-YP-FORMAL-RU",
+      "volume": "\u0424\u043b\u0430\u0433\u043c\u0430\u043d II",
+      "web_html_bytes": 69380,
+      "web_html_path": "whitepaper/SP8DE_Yellow_Paper_Formal_RU.html",
+      "web_html_sha256": "sha256:5893c6a9b92367520bb4d2ea63f88ea7bfd4e5eed6918462dd99482d7a43dcf7"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2-RU",
+      "markdown_bytes": 27788,
+      "markdown_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.md",
+      "markdown_sha256": "sha256:28a64cf39a07c775e0dbc6bb3893b2a3241fdd86ef6e4408a38bfd6355c8885e",
+      "title": "\u0424\u043b\u0430\u0433\u043c\u0430\u043d\u0441\u043a\u043e\u0435 \u0434\u043e\u0441\u044c\u0435 \u0430\u0443\u0434\u0438\u0442\u0430 v2.2 \u00b7 17 \u0441\u043c\u0430\u0440\u0442-\u043a\u043e\u043d\u0442\u0440\u0430\u043a\u0442\u043e\u0432 WASM32 + EVM \u0438 500k+ \u0444\u0430\u0437\u0437\u0438\u043d\u0433 \u00b7 SP8DE-AUDIT-DOSSIER-v2.2-RU",
+      "volume": "\u0424\u043b\u0430\u0433\u043c\u0430\u043d III",
+      "web_html_bytes": 44373,
+      "web_html_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.html",
+      "web_html_sha256": "sha256:07290fe6227207d5f4d7adb39590b623b2770fad569209e52d8a2207f071e938"
+    },
+    {
+      "code": "SP8DE-WP-v5.3-RU",
+      "markdown_bytes": 69006,
+      "markdown_path": "White paper V5/SP8DE_White_Paper_v5.3_RU.md",
+      "markdown_sha256": "sha256:7734dd11534031d3e18bd81634fe31b1b81737baffa6e12138fc49b93d3e2ee3",
+      "title": "\u0422\u043e\u043c I \u00b7 \u0410\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440\u0430 \u043f\u0440\u043e\u0442\u043e\u043a\u043e\u043b\u0430, La Fortuna, Paradice \u0438 \u044d\u043a\u043e\u043d\u043e\u043c\u0438\u043a\u0430 SPAX/QRC \u00b7 SP8DE-WP-v5.3-RU",
+      "volume": "\u0422\u043e\u043c I",
+      "web_html_bytes": 95602,
+      "web_html_path": "whitepaper/SP8DE_White_Paper_v5.3_RU.html",
+      "web_html_sha256": "sha256:6075609fc59de16b5bf0a636f38c82caab73fe9017a51e1c1e5239bcb5de151a"
+    },
+    {
+      "code": "SP8DE-YP-v5.3-RU",
+      "markdown_bytes": 30904,
+      "markdown_path": "White paper V5/SP8DE_Technical_Yellow_Paper_v5.3_RU.md",
+      "markdown_sha256": "sha256:01dea3cb78c751e3b1648f4df9d83b99ba115317b3ed3cda10aab0542a0f3661",
+      "title": "\u0422\u043e\u043c II \u00b7 \u0424\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u0430\u044f \u043a\u0440\u0438\u043f\u0442\u043e\u0433\u0440\u0430\u0444\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u0441\u043f\u0435\u0446\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f \u00b7 SP8DE-YP-v5.3-RU",
+      "volume": "\u0422\u043e\u043c II",
+      "web_html_bytes": 47959,
+      "web_html_path": "whitepaper/SP8DE_Technical_Yellow_Paper_v5.3_RU.html",
+      "web_html_sha256": "sha256:d4de70d73123257e74e9febe9109829ce75d40d4df37d1e11978a624d84de3e3"
+    },
+    {
+      "code": "SP8DE-BOTS-v5.3-RU",
+      "markdown_bytes": 20971,
+      "markdown_path": "White paper V5/SP8DE_Bots_and_Agents_Paper_v5.3_RU.md",
+      "markdown_sha256": "sha256:a2d32834ec348f47c70732eedc71f893d29850609a51a0960b279b6ee59a0db8",
+      "title": "\u0422\u043e\u043c III \u00b7 \u0410\u0432\u0442\u043e\u043d\u043e\u043c\u043d\u044b\u0435 \u0431\u043e\u0442\u044b, 17 \u043d\u0430\u0432\u044b\u043a\u043e\u0432 AgentSkills \u0438 \u0441\u0445\u0435\u043c\u0430 GitHub \u00b7 SP8DE-BOTS-v5.3-RU",
+      "volume": "\u0422\u043e\u043c III",
+      "web_html_bytes": 33154,
+      "web_html_path": "whitepaper/SP8DE_Bots_and_Agents_Paper_v5.3_RU.html",
+      "web_html_sha256": "sha256:cfd0df1f48d520e8c1711d2c66e9ba0e1d797e826299a945b8c24de58d691227"
+    },
+    {
+      "code": "SP8DE-AUDIT-v5.3-RU",
+      "markdown_bytes": 8755,
+      "markdown_path": "White paper V5/SP8DE_Smart_Contract_Audit_v5.3_RU.md",
+      "markdown_sha256": "sha256:3aab35914cf1ecaddae15e4e9376a2cf1b550f28e64b1708fccb8353cf587a33",
+      "title": "\u0422\u043e\u043c IV \u00b7 \u0421\u0432\u043e\u0434\u043a\u0430 \u0441\u0442\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u043e\u0433\u043e \u0430\u0443\u0434\u0438\u0442\u0430 17 \u043a\u043e\u043d\u0442\u0440\u0430\u043a\u0442\u043e\u0432 \u0438 \u0445\u0435\u0448\u0435\u0439 WASM32 \u00b7 SP8DE-AUDIT-v5.3-RU",
+      "volume": "\u0422\u043e\u043c IV",
+      "web_html_bytes": 17447,
+      "web_html_path": "whitepaper/SP8DE_Smart_Contract_Audit_v5.3_RU.html",
+      "web_html_sha256": "sha256:5454278a19deee5c39b020c5cd72e53657c939f8df04651e967212d80a8adf54"
+    },
+    {
+      "code": "SP8DE-WP-HUMAN-DE",
+      "markdown_bytes": 33092,
+      "markdown_path": "White paper V5/SP8DE_White_Paper_Human_DE.md",
+      "markdown_sha256": "sha256:fdc59fefb02de838bb522674fdb294c1a4181ad89a151ba3f9086167bda08470",
+      "title": "Flaggschiff-Whitepaper \u00b7 Quantenentropie, Paradice & Savanna L1 \u00b7 SP8DE-WP-HUMAN-DE",
+      "volume": "Flaggschiff I",
+      "web_html_bytes": 52594,
+      "web_html_path": "whitepaper/SP8DE_White_Paper_Human_DE.html",
+      "web_html_sha256": "sha256:b5257d0f91aaf1e293c9e13a6c0c4f6cb3d567e7a1bb865d11347980ca7261c7"
+    },
+    {
+      "code": "SP8DE-YP-FORMAL-DE",
+      "markdown_bytes": 21808,
+      "markdown_path": "White paper V5/SP8DE_Yellow_Paper_Formal_DE.md",
+      "markdown_sha256": "sha256:debde67d0bf632eb88e3dda946c4cbade6707926f0476e2bfd97195b829afda9",
+      "title": "Flaggschiff Yellow Paper \u00b7 Formale Kryptographische Spezifikation \u00b7 SP8DE-YP-FORMAL-DE",
+      "volume": "Flaggschiff II",
+      "web_html_bytes": 37554,
+      "web_html_path": "whitepaper/SP8DE_Yellow_Paper_Formal_DE.html",
+      "web_html_sha256": "sha256:e46195f25469fa574f6537d58e4a2ce80f3c1d882ac2600a3f07350d51e4140d"
+    },
+    {
+      "code": "SP8DE-AUDIT-DOSSIER-v2.2-DE",
+      "markdown_bytes": 25083,
+      "markdown_path": "White paper V5/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE.md",
+      "markdown_sha256": "sha256:fa2131de6dab38562b8b624330b5542b976884fbb7897e7cfb4288b9a81fd9ff",
+      "title": "Flaggschiff Audit-Dossier v2.2 \u00b7 17 Vertr\u00e4ge WASM32 + EVM & 500k+ Fuzzing \u00b7 SP8DE-AUDIT-DOSSIER-v2.2-DE",
+      "volume": "Flaggschiff III",
+      "web_html_bytes": 43304,
+      "web_html_path": "whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE.html",
+      "web_html_sha256": "sha256:970c2fccec19766a44b8e3e6bdfdd279adbfbad9b4eee0d2ddb031a2defe0e16"
+    },
+    {
+      "code": "SP8DE-WP-v5.3-DE",
+      "markdown_bytes": 45924,
+      "markdown_path": "White paper V5/SP8DE_White_Paper_v5.3_DE.md",
+      "markdown_sha256": "sha256:cb3941a6ebf76b7c28cab6b18c0cb6929f3b4ed3710f99e826a83f7b7437137f",
+      "title": "Band I \u00b7 Protokollarchitektur, La Fortuna, Paradice & SPAX/QRC \u00b7 SP8DE-WP-v5.3-DE",
+      "volume": "Band I",
+      "web_html_bytes": 71716,
+      "web_html_path": "whitepaper/SP8DE_White_Paper_v5.3_DE.html",
+      "web_html_sha256": "sha256:4075e7e74f116bc787f4f9afd2bb910cc19942785fa70fd6de72d18b0742c360"
+    },
+    {
+      "code": "SP8DE-YP-v5.3-DE",
+      "markdown_bytes": 13128,
+      "markdown_path": "White paper V5/SP8DE_Technical_Yellow_Paper_v5.3_DE.md",
+      "markdown_sha256": "sha256:e7f343682d69a5cc37fd4aa034f6f1d72fc7cbcbc043a852e109d6e714f7e46c",
+      "title": "Band II \u00b7 Kompakte Kryptographische Spezifikation \u00b7 SP8DE-YP-v5.3-DE",
+      "volume": "Band II",
+      "web_html_bytes": 24658,
+      "web_html_path": "whitepaper/SP8DE_Technical_Yellow_Paper_v5.3_DE.html",
+      "web_html_sha256": "sha256:b61265c09c902fdbc420ca4a9780a2be8263a724887dd1f12748dae342959b3a"
+    },
+    {
+      "code": "SP8DE-BOTS-v5.3-DE",
+      "markdown_bytes": 16664,
+      "markdown_path": "White paper V5/SP8DE_Bots_and_Agents_Paper_v5.3_DE.md",
+      "markdown_sha256": "sha256:46d4b8d791e6c9c90925e01e5d1ba56a75d41842a54c20b9d6eadd6273ebcc05",
+      "title": "Band III \u00b7 Autonome Bots, 17 Skills & GitHub-Schema \u00b7 SP8DE-BOTS-v5.3-DE",
+      "volume": "Band III",
+      "web_html_bytes": 29167,
+      "web_html_path": "whitepaper/SP8DE_Bots_and_Agents_Paper_v5.3_DE.html",
+      "web_html_sha256": "sha256:c7f20e74516a50e4e3161a3e0fc5e694bdb08f63044e33e682ccaa9c90e7bf97"
+    },
+    {
+      "code": "SP8DE-AUDIT-v5.3-DE",
+      "markdown_bytes": 9131,
+      "markdown_path": "White paper V5/SP8DE_Smart_Contract_Audit_v5.3_DE.md",
+      "markdown_sha256": "sha256:cb6478ad1f616f7c36ebb124ab1bf4c40f21a5864b2c9a4a27d229d8104a58e5",
+      "title": "Band IV \u00b7 17-Vertr\u00e4ge Statische Audit-Zusammenfassung \u00b7 SP8DE-AUDIT-v5.3-DE",
+      "volume": "Band IV",
+      "web_html_bytes": 19206,
+      "web_html_path": "whitepaper/SP8DE_Smart_Contract_Audit_v5.3_DE.html",
+      "web_html_sha256": "sha256:c57db801d662d6d6711091a70810baf3130381f390940f9f62119ba9b6572ccd"
+    }
+  ]
+}

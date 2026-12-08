@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" role="img" aria-label="Spin 4 Shipped: SP8DE_QRATCHET_V1 Rolling 2-5 Post-Quantum Key Ring, ML-KEM-1024/X-Wing, ML-DSA-87 + WOTS+, and spade.cert 63,710 B WASM32">
+  <defs>
+    <linearGradient id="bgCert" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="55%" stop-color="#0d1524"/>
+      <stop offset="100%" stop-color="#06080f"/>
+    </linearGradient>
+    <marker id="arrCert" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrCertG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="560" rx="20" fill="url(#bgCert)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="2.1">FIGURE 6 · SPIN #4 SHIPPED (v2.4) — SP8DE_QRATCHET_V1 POST-QUANTUM RINGS &amp; SPADE.CERT PKI</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="22.5" font-weight="800">Three-Family PQ Ratchet (ML-DSA-87 + WOTS+ + P-256), ML-KEM-1024/X-Wing &amp; 63,710 B spade.cert</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- COLUMN 1: ENTERPRISE PERIMETER -->
+  <rect x="40" y="120" width="400" height="398" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.6"/>
+  <text x="62" y="148" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">1. ENTERPRISE &amp; ACCOUNT PKI (spade.cert)</text>
+  <text x="62" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">13th WASM32 Contract · 12 Actions · 0 WASI</text>
+
+  <rect x="62" y="192" width="356" height="96" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="216" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">regcorpca · Sovereign Corporate Root CA</text>
+  <text x="78" y="238" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Stakes SPAX once for RAM/CPU/NET ($0 gas spikes)</text>
+  <text x="78" y="258" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Locks slashable >= 100k SPAX CA assurance bond</text>
+  <text x="78" y="277" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Anchors P-256 + ML-DSA-87 + ML-KEM-1024 Root</text>
+
+  <rect x="62" y="300" width="356" height="98" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="324" fill="#7dd3fc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">pubcertbatch · 2^32 Merkle Fleet Issuance</text>
+  <text x="78" y="346" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Up to 4.29B IoT sensors, EVs, mTLS pods, or</text>
+  <text x="78" y="366" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">  employee passkeys in one 32B root (O(log N))</text>
+  <text x="78" y="385" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Consumes QRC prepaid non-transferable credits</text>
+
+  <rect x="62" y="410" width="356" height="90" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="434" fill="#c4b5fd" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">bindworkload · Zero-Trust AI Sub-Certs</text>
+  <text x="78" y="456" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Generalizes 142B SP8DE_ENCLAVE_VOUCHER_V1</text>
+  <text x="78" y="476" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Scopes AI agents via spade.guard + /pqc ESR</text>
+
+  <line x1="440" y1="318" x2="474" y2="318" stroke="#d4af37" stroke-width="2.4" marker-end="url(#arrCertG)"/>
+
+  <!-- COLUMN 2: CLEANROOM C++20 PQC & CONTINUOUS QRNG 2..5 KEY RATCHET -->
+  <rect x="478" y="120" width="434" height="398" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="500" y="148" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">2. CLEANROOM C++20 libsp8de_pqc &amp; QRATCHET</text>
+  <text x="500" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">Zero-Monoculture PQ Crypto (ASan+UBSan PASS)</text>
+
+  <rect x="500" y="192" width="390" height="106" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="216" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">SP8DE_QRATCHET_V1 · Rolling 2..5 Key Rings</text>
+  <text x="516" y="238" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• FIPS 204 ML-DSA-65/87 + Pure-SHA-256 WOTS+ + P-256</text>
+  <text x="516" y="258" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• SHAKE-256 KDF seeded by k &gt;= 2 QCicada XOR shares</text>
+  <text x="516" y="279" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Auto-rotates every 5 acts / 300 s · Monotonic WOTS burn</text>
+
+  <rect x="500" y="308" width="390" height="100" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="332" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">FIPS 203 ML-KEM-768/1024 &amp; X-Wing Hybrid KEM</text>
+  <text x="516" y="354" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• CNSA 2.0 Level 5 ML-KEM-1024 (0.489 ms) &amp; X-Wing</text>
+  <text x="516" y="374" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 134 B SHA3-256 combiner (\.//^\) + k &gt;= 2 XOR mix</text>
+  <text x="516" y="394" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11">0 single-chip visibility · Defeats HNDL attacks</text>
+
+  <rect x="500" y="420" width="390" height="80" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="516" y="444" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Spacetime Notary &amp; AntiKleptoSession HSM</text>
+  <text x="516" y="465" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• SP8DE_SPACETIME_STAMP_V1 seals [t_b, t_b+1s]</text>
+  <text x="516" y="484" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">CT Ristretto255 + fail-closed ABI v3 browser verifier</text>
+
+  <line x1="912" y1="318" x2="946" y2="318" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrCert)"/>
+
+  <!-- COLUMN 3: 1.0S REVOCATION & VICTIM-FIRST SLASHING -->
+  <rect x="950" y="120" width="410" height="398" rx="14" fill="#0b1320" stroke="#5eead4" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="972" y="148" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">3. 1.0 S KILL-SWITCH &amp; SLASHABLE ASSURANCE</text>
+  <text x="972" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">On-Chain Quorum, Freeze &amp; Victim-First</text>
+
+  <rect x="972" y="192" width="366" height="140" rx="10" fill="#070d16" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="988" y="216" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">emergfreeze &amp; quarantine · 1.0 s Halt</text>
+  <text x="988" y="238" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Halts compromised PQ ring, sub-CA, or Merkle</text>
+  <text x="988" y="258" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">  leaf inside one 1.0 s Savanna BLS12-381 QC</text>
+  <text x="988" y="280" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Controllable via /pqc web console &amp; sp8de CLI</text>
+  <text x="988" y="300" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">  v2.3.0 (unsigned esr:// · zero private keys)</text>
+  <text x="988" y="319" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Pre-breach Spacetime builds stay provably valid!</text>
+
+  <rect x="972" y="346" width="366" height="154" rx="10" fill="#1b0e15" stroke="#fb7185" stroke-opacity="0.6"/>
+  <text x="988" y="370" fill="#fda4af" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">slashca · 100% Victim-First Restitution</text>
+  <text x="988" y="392" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Legacy X.509 CAs carry $0 liability on breach</text>
+  <text x="988" y="413" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Misissuance proof slashes CA SPAX bond:</text>
+  <text x="988" y="433" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">  100% Victim-First (min(bond, loss)) first,</text>
+  <text x="988" y="453" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">  excess 50% Treasury · 30% Burn · 20% Reporter</text>
+  <text x="988" y="482" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Zero 3rd token · 24/7 QRC demand for QCicada</text>
+</svg>

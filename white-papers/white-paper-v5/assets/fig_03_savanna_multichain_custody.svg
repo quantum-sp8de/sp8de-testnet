@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" role="img" aria-label="Three-Key Non-Loss Custody, Savanna 1.0s BLS12-381 Finality, and Bridge-Free Ethereum and Bitcoin Settlement">
+  <defs>
+    <linearGradient id="bgMC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="55%" stop-color="#0c1422"/>
+      <stop offset="100%" stop-color="#06080e"/>
+    </linearGradient>
+    <marker id="arrMC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrMG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="560" rx="20" fill="url(#bgMC)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="2.2">FIGURE 4 · THREE-KEY NON-LOSS CUSTODY, SAVANNA 1.0 S FINALITY &amp; BRIDGE-FREE SETTLEMENT</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="23" font-weight="800">Zero Omnibus Bridge TVL · Native Ethereum Prague (EIP-2537) &amp; Bitcoin Taproot (FROST) Vaults</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- COLUMN 1: 3-KEY CUSTODY -->
+  <rect x="40" y="120" width="390" height="398" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="62" y="148" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">1. THREE-KEY NON-LOSS CUSTODY (G-CUSTODY)</text>
+  <text x="62" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">Strict Authority Separation</text>
+
+  <rect x="62" y="192" width="346" height="94" rx="10" fill="#070d16" stroke="#d4af37" stroke-opacity="0.55"/>
+  <text x="78" y="215" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Shield 1 · Cold @owner Vault</text>
+  <text x="78" y="236" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Greymass Anchor / Ledger / 24-Word BIP-39</text>
+  <text x="78" y="255" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 7d enclave rotation + 30d L1 cold escape</text>
+  <text x="78" y="274" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">RIPEMD-160 + 3-word quiz before creation</text>
+
+  <rect x="62" y="298" width="346" height="98" rx="10" fill="#070d16" stroke="#5eead4" stroke-opacity="0.55"/>
+  <text x="78" y="321" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Shield 2 · Hot @active &amp; @spade.play</text>
+  <text x="78" y="342" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• :7852 0600 enclave_p256.pem or StrongBox</text>
+  <text x="78" y="361" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• @spade.play signs gameplay ONLY (&lt;15 ms)</text>
+  <text x="78" y="380" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11">SecretFirewall blocks WIF/PVT/seed (exit 2)</text>
+
+  <rect x="62" y="408" width="346" height="92" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="431" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Shield 3 · QCicada OTP Silicon</text>
+  <text x="78" y="452" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Factory-sealed NIST P-256 hardware key</text>
+  <text x="78" y="471" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Signs 0x51 entropy frames ONLY</text>
+  <text x="78" y="489" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Zero token-transfer or account authority</text>
+
+  <line x1="430" y1="318" x2="466" y2="318" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMC)"/>
+
+  <!-- COLUMN 2: SAVANNA 1.0S POLICY HUB -->
+  <rect x="470" y="120" width="420" height="398" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="492" y="148" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">2. SAVANNA 1.0 S POLICY HUB (spade.guard)</text>
+  <text x="492" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16.5" font-weight="800">Antelope Spring 1.0.3 Two-Chain BLS12-381</text>
+
+  <rect x="492" y="192" width="376" height="142" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="508" y="216" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Deterministic 1.0 Second Irreversibility (C-04)</text>
+  <text x="508" y="238" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• 0.5 s blocks · &gt;= 2/3+1 G2 aggregate signatures</text>
+  <text x="508" y="259" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Enforces parent_block_id == qc1_block_id on</text>
+  <text x="508" y="278" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  120B Spring native finality_data_t</text>
+  <text x="508" y="300" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">libsp8de_bls (blst): 6.7 ms aggregate QC verify</text>
+  <text x="508" y="319" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">Replaces legacy 180-second DPoS finality</text>
+
+  <rect x="492" y="348" width="376" height="152" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="508" y="372" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">On-Chain AI &amp; Treasury Policy Firewall</text>
+  <text x="508" y="394" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Sorted-pair SHA-256 target allowlists</text>
+  <text x="508" y="415" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Per-tx &amp; 24h rolling spend ceilings</text>
+  <text x="508" y="436" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Blocks setApprovalForAll (0xa22cb465) &amp; Permit2</text>
+  <text x="508" y="457" fill="#fda4af" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">• 1.0 s pauseagent global kill-switch</text>
+  <text x="508" y="479" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">• 35-field zero-string Protobuf AI wire</text>
+
+  <line x1="890" y1="225" x2="926" y2="225" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMC)"/>
+  <line x1="890" y1="365" x2="926" y2="365" stroke="#d4af37" stroke-width="2.4" marker-end="url(#arrMG)"/>
+  <line x1="890" y1="470" x2="926" y2="470" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMC)"/>
+
+  <!-- COLUMN 3: EXTERNAL L1 SETTLEMENT -->
+  <!-- Ethereum -->
+  <rect x="930" y="120" width="430" height="154" rx="14" fill="#0b1320" stroke="#5eead4" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="950" y="146" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">3A. ETHEREUM PRAGUE ERC-4337 v0.7</text>
+  <text x="950" y="170" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15" font-weight="700">Sp8deQuantumSmartAccount.sol</text>
+  <text x="950" y="193" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Lock 1: EIP-7951 (0x0100) hardware P-256 low-S</text>
+  <text x="950" y="213" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Lock 2: EIP-2537 (0x000b..0x0011) 288B BLS QC</text>
+  <text x="950" y="233" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Mode C: 2-chain action_mroot Merkle inclusion</text>
+  <text x="950" y="255" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">Unconditional 30-day cold owner L1 escape hatch</text>
+
+  <!-- Bitcoin / Litecoin -->
+  <rect x="930" y="288" width="430" height="140" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="950" y="314" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">3B. BITCOIN &amp; LITECOIN TAPROOT (spade.l1g)</text>
+  <text x="950" y="338" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15" font-weight="700">Native P2TR (bc1p... / ltc1p...) Vaults</text>
+  <text x="950" y="360" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Key-path: 2-nonce BIP-327 MuSig2 + t-of-n FROST</text>
+  <text x="950" y="380" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 50,000 SPAX guardian bond (35d unbond &gt; 30d CSV)</text>
+  <text x="950" y="402" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">4,320 BTC / 17,280 LTC block OP_CSV cold escape</text>
+
+  <!-- Atomic Swaps -->
+  <rect x="930" y="442" width="430" height="76" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="950" y="467" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">3C. ZERO-FEE ATOMIC SWAPS (spade.htlc)</text>
+  <text x="950" y="489" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">Peer-to-peer SPAX ↔ BTC / LTC / ETH via SHA-256</text>
+  <text x="950" y="506" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">hashlocks &amp; 33B Schnorr adaptors · PROTOCOL_FEE_BPS = 0</text>
+</svg>

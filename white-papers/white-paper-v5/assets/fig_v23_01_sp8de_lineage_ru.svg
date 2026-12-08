@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="Архитектурная эволюция SP8DE 2017–2026: от проекта под Cardano и разворота на Ethereum ERC-20 к нативной сети Antelope Spring Savanna 1.0 с и Spin #4 spade.cert">
+  <defs>
+    <linearGradient id="bgLinRu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="55%" stop-color="#0d1422"/>
+      <stop offset="100%" stop-color="#06090f"/>
+    </linearGradient>
+    <marker id="arrCRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrGRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="520" rx="20" fill="url(#bgLinRu)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="1.8">РИСУНОК 1 · АРХИТЕКТУРНАЯ ЭВОЛЮЦИЯ (2017–2026) И ПЕРЕХОД ВЫЧИСЛЕНИЙ НА НАТИВНЫЙ SAVANNA L1</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="21.5" font-weight="800">От проекта под Cardano (2017) → токен ERC-20 на Ethereum → квантовый L1 за 1.0 с и расчёты без мостов</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- ERA 1 -->
+  <rect x="40" y="122" width="302" height="292" rx="14" fill="#0b121e" stroke="#475569" stroke-width="1.5"/>
+  <rect x="58" y="140" width="174" height="26" rx="13" fill="#334155" fill-opacity="0.45"/>
+  <text x="145" y="158" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">GEN I · 2017–2018</text>
+  <text x="58" y="192" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Проект Cardano → выход на ETH</text>
+  <text x="58" y="218" fill="#94a3b8" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Разработан протокол Khronos PVSS</text>
+  <text x="58" y="238" fill="#94a3b8" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  изначально под Cardano Ouroboros</text>
+  <text x="58" y="264" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12" font-weight="600">• Смарт-контрактов на Cardano ещё</text>
+  <text x="58" y="284" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12" font-weight="600">  не существовало → выпуск на ETH</text>
+  <text x="58" y="310" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Зафиксирован потолок 8,888,888,888</text>
+  <text x="58" y="330" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  ERC-20 (0x05aAaA...910c)</text>
+  <rect x="58" y="352" width="266" height="44" rx="8" fill="#1b1118" stroke="#fb7185" stroke-opacity="0.5"/>
+  <text x="70" y="371" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8" font-weight="700">Тупик исполнения на ETH L1:</text>
+  <text x="70" y="388" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">Блоки 12 с и $100+ газа за ZK-раздачу</text>
+
+  <line x1="342" y1="268" x2="368" y2="268" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrCRu)"/>
+
+  <!-- ERA 2 -->
+  <rect x="372" y="122" width="302" height="292" rx="14" fill="#0b121e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="390" y="140" width="190" height="26" rx="13" fill="#0284c7" fill-opacity="0.25" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="485" y="158" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">GEN II–III · 2023–2025</text>
+  <text x="390" y="192" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Ресурсы $0 газа и чипы света</text>
+  <text x="390" y="218" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Перенос вычислений на стейкинг</text>
+  <text x="390" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  RAM / CPU / NET Antelope ($0 газа)</text>
+  <text x="390" y="264" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Замена программных VRF на живые</text>
+  <text x="390" y="284" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  фотонные USB-модули QCicada</text>
+  <text x="390" y="310" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Неизменяемое ядро M8 (25 файлов)</text>
+  <text x="390" y="330" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  и 1:1 миграция через spade.migr</text>
+  <rect x="390" y="352" width="266" height="44" rx="8" fill="#091824" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="402" y="371" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8" font-weight="700">Устранение задержки DPoS:</text>
+  <text x="402" y="388" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">LIB 180 с → переход на Savanna 1.0 с</text>
+
+  <line x1="674" y1="268" x2="700" y2="268" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrCRu)"/>
+
+  <!-- ERA 3 -->
+  <rect x="704" y="122" width="320" height="292" rx="14" fill="#0c1622" stroke="#5eead4" stroke-width="2"/>
+  <rect x="722" y="140" width="224" height="26" rx="13" fill="#5eead4" fill-opacity="0.18" stroke="#5eead4" stroke-opacity="0.7"/>
+  <text x="834" y="158" text-anchor="middle" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">РЕЛИЗ v2.2/v2.3 · ДЕК 2026</text>
+  <text x="722" y="192" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="800">Savanna 1.0 с и пакет Paradice</text>
+  <text x="722" y="218" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Antelope Spring 1.0.3 (блоки 0.5 с,</text>
+  <text x="722" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  2-цепочечная финализация BLS 1.0 с)</text>
+  <text x="722" y="262" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Контракты Paradice + движок La Fortuna</text>
+  <text x="722" y="282" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  + 4 режима пулов (защита G-UNLINK)</text>
+  <text x="722" y="306" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• &lt;2 мс Zig JNI APK v2.1, Studio v0.8.0,</text>
+  <text x="722" y="326" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  sp8de CLI v2.2.0 и 500k+ фаззинг</text>
+  <rect x="722" y="352" width="284" height="44" rx="8" fill="#071d1b" stroke="#5eead4" stroke-opacity="0.55"/>
+  <text x="734" y="371" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8" font-weight="700">Связь с ETH и BTC без мостов:</text>
+  <text x="734" y="388" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">EIP-2537 / EIP-7951 + Taproot FROST</text>
+
+  <line x1="1024" y1="268" x2="1050" y2="268" stroke="#d4af37" stroke-width="2.2" marker-end="url(#arrGRu)"/>
+
+  <!-- ERA 4 -->
+  <rect x="1054" y="122" width="306" height="292" rx="14" fill="#12141f" stroke="#d4af37" stroke-opacity="0.75" stroke-width="1.6"/>
+  <rect x="1072" y="140" width="214" height="26" rx="13" fill="#d4af37" fill-opacity="0.18" stroke="#d4af37" stroke-opacity="0.65"/>
+  <text x="1179" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">SPIN #4 · СЛЕДУЮЩИЙ ЭТАП</text>
+  <text x="1072" y="192" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">spade.cert и живой релиз</text>
+  <text x="1072" y="218" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Корпоративная PKI spade.cert,</text>
+  <text x="1072" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  2^32 Merkle-сертификатов и отзыв 1 с</text>
+  <text x="1072" y="262" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Живой RPC push_transaction в APK</text>
+  <text x="1072" y="282" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  казино и веб-портале /arcade/</text>
+  <text x="1072" y="306" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Пакет PyPI sp8de и ончейн-переход</text>
+  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  на тикеры 4,SPAX и 4,QRC</text>
+  <rect x="1072" y="352" width="270" height="44" rx="8" fill="#1c170b" stroke="#d4af37" stroke-opacity="0.55"/>
+  <text x="1084" y="371" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8" font-weight="700">Обязательный барьер мейннета:</text>
+  <text x="1084" y="388" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">Внешний аудит C-07 + мультисиг 15/21</text>
+
+  <!-- Footer Summary Bar -->
+  <rect x="40" y="434" width="1320" height="58" rx="12" fill="#090f19" stroke="#1e293b"/>
+  <text x="64" y="458" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12.8" font-weight="700">Почему SP8DE перенёс игровые вычисления с Ethereum, сохранив связь с капиталом ETH и BTC:</text>
+  <text x="64" y="479" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">18 КБ ZK-доказательств Ristretto255 и потоки QCicada работают за $0 газа в блоках по 0.5 с, а кворум-сертификаты EIP-2537 управляют счетами ETH и BTC без мостов.</text>
+</svg>

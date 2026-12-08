@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="SP8DE Three-Horizon Mission and Verified Execution Roadmap (Phases 0-4A Complete through Phase 6 Mainnet)">
+  <defs>
+    <linearGradient id="bg10" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06090f"/>
+      <stop offset="100%" stop-color="#0b111c"/>
+    </linearGradient>
+    <linearGradient id="railGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#d4af37"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="540" rx="18" fill="url(#bg10)" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="44" y="48" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="700" letter-spacing="2.4">PLATE 10 · VERIFIED EXECUTION ROADMAP &amp; THREE-HORIZON TRAJECTORY</text>
+  <text x="44" y="80" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="25" font-weight="800">From Frozen M8 Showcase &amp; Phase 4A C++20 Core to Mainnet Colosseum &amp; Global PQC Grid</text>
+
+  <!-- Timeline Spine -->
+  <line x1="80" y1="146" x2="1120" y2="146" stroke="url(#railGrad)" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Node 1 -->
+  <circle cx="165" cy="146" r="14" fill="#5eead4" stroke="#06090f" stroke-width="4"/>
+  <rect x="44" y="178" width="256" height="318" rx="14" fill="#0d1522" stroke="#5eead4" stroke-opacity="0.65" stroke-width="1.5"/>
+  <rect x="62" y="196" width="142" height="24" rx="12" fill="#5eead4" fill-opacity="0.18"/>
+  <text x="133" y="212" text-anchor="middle" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">COMPLETE · VERIFIED</text>
+  <text x="62" y="246" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">Phases 0–4A</text>
+  <text x="62" y="266" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">M8 Baseline + C++20 Core</text>
+  <text x="62" y="294" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 25 frozen M8 contracts (064d8906)</text>
+  <text x="62" y="316" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• C1–C8 real crypto hardening</text>
+  <text x="62" y="338" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 19 native C++20 libs (blst 294.7x,</text>
+  <text x="72" y="354" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">secp256k1, NIST 63.6x, ML-KEM)</text>
+  <text x="62" y="376" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 4 native HTTP/WS C++20 sidecars</text>
+  <text x="62" y="398" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• TPM/CNG HSM CA + Faucet PoW</text>
+  <text x="62" y="420" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• AgentSkills + SEO + Grafana NOC</text>
+  <text x="62" y="472" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">23/23 CTest · 233/233 Pytest · 0 bugs</text>
+
+  <!-- Node 2 -->
+  <circle cx="445" cy="146" r="14" fill="#38bdf8" stroke="#06090f" stroke-width="4"/>
+  <rect x="320" y="178" width="256" height="318" rx="14" fill="#0d1522" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <rect x="338" y="196" width="136" height="24" rx="12" fill="#38bdf8" fill-opacity="0.18"/>
+  <text x="406" y="212" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">NEXT · CI CLOSURE</text>
+  <text x="338" y="246" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">Phase 4B</text>
+  <text x="338" y="266" fill="#7dd3fc" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Linux Cross-Build &amp; Signing</text>
+  <text x="338" y="294" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Emscripten ABI v3 full-curve</text>
+  <text x="348" y="310" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">paradice_verifier.wasm (~50 KB)</text>
+  <text x="338" y="332" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Antelope CDT 4.1.0 .wasm build</text>
+  <text x="338" y="354" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Live Spring 1.0.3 nodeos E2E</text>
+  <text x="338" y="376" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Foundry EVM Sepolia EIP-7951</text>
+  <text x="348" y="392" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">&amp; EIP-2537 precompile fork tests</text>
+  <text x="338" y="414" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Signed Tauri v2 Desktop Hub</text>
+  <text x="338" y="472" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Horizon 1 Wedge Build Ready</text>
+
+  <!-- Node 3 -->
+  <circle cx="725" cy="146" r="14" fill="#818cf8" stroke="#06090f" stroke-width="4"/>
+  <rect x="596" y="178" width="256" height="318" rx="14" fill="#0d1522" stroke="#818cf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="614" y="196" width="152" height="24" rx="12" fill="#818cf8" fill-opacity="0.18"/>
+  <text x="690" y="212" text-anchor="middle" fill="#a5b4fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">PUBLIC TESTNET PILOT</text>
+  <text x="614" y="246" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">Phase 5</text>
+  <text x="614" y="266" fill="#a5b4fc" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Cloud Staging &amp; 72h Burn-In</text>
+  <text x="614" y="294" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• GCP *.testnet.sp8de.com boot</text>
+  <text x="614" y="316" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Physical QCicada USB HIL soak</text>
+  <text x="614" y="338" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Bitcoin Regtest MuSig2/FROST</text>
+  <text x="624" y="354" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">+ 4,320-block OP_CSV escape drill</text>
+  <text x="614" y="376" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• AI Gladiator 10k-Hand World Cup</text>
+  <text x="624" y="392" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">with +900s Cards-Up Arena TV</text>
+  <text x="614" y="414" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Design partner &amp; GLI-19 lab start</text>
+  <text x="614" y="472" fill="#a5b4fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Horizon 1 -&gt; 2 Live Proof</text>
+
+  <!-- Node 4 -->
+  <circle cx="1005" cy="146" r="14" fill="#d4af37" stroke="#06090f" stroke-width="4"/>
+  <rect x="872" y="178" width="284" height="318" rx="14" fill="#0d1522" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.5"/>
+  <rect x="890" y="196" width="166" height="24" rx="12" fill="#d4af37" fill-opacity="0.18"/>
+  <text x="973" y="212" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">AUDIT · MAINNET · HORIZON 3</text>
+  <text x="890" y="246" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">Phase 6 &amp; Beyond</text>
+  <text x="890" y="266" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Audit, T-0 Cutover &amp; PQC Grid</text>
+  <text x="890" y="294" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Third-party C++20/Solidity audit</text>
+  <text x="890" y="316" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Public bug bounty &amp; HUMAN-T0-01..04</text>
+  <text x="890" y="338" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Mainnet Paradice Colosseum &amp;</text>
+  <text x="900" y="354" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">bridge-free EVM/BTC AI rails</text>
+  <text x="890" y="376" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Global multi-vendor QRNG DePIN</text>
+  <text x="890" y="398" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Bell-Test DI-QRNG beacon slot</text>
+  <text x="890" y="420" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Hybrid on-chain ML-DSA &amp; Notary</text>
+  <text x="890" y="472" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Civilization-Grade Physical Root</text>
+</svg>

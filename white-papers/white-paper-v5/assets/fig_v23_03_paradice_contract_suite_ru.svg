@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 580" width="1400" height="580" role="img" aria-label="Семейство смарт-контрактов Paradice, сессионные ключи без всплывающих окон и нативный мобильный Zig JNI верификатор за менее 2 мс">
+  <defs>
+    <linearGradient id="bgParRu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="55%" stop-color="#0d1422"/>
+      <stop offset="100%" stop-color="#06080f"/>
+    </linearGradient>
+    <marker id="arrPRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="580" rx="20" fill="url(#bgParRu)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="1.8">РИСУНОК 3 · СЕМЕЙСТВО СМАРТ-КОНТРАКТОВ PARADICE И МОБИЛЬНЫЙ СТЕК ВЕРИФИКАЦИИ</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Модульные WASM32-контракты без float, сессии @spade.play без окон и проверка Zig JNI за &lt; 2 мс</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Card 1: paradice.app -->
+  <rect x="40" y="118" width="430" height="196" rx="14" fill="#0b1320" stroke="#5eead4" stroke-width="1.8"/>
+  <text x="60" y="146" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12.5" font-weight="800">paradice.app · 910,596 B WASM (106 действий)</text>
+  <text x="60" y="172" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15" font-weight="700">Шестизамковый Ristretto255 Mental Poker и пулы</text>
+  <text x="60" y="196" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Полное NIZK-перемешивание Байера–Грота (SPZK_SHUF_V2, 18,318 B)</text>
+  <text x="60" y="217" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Послотовый rekeyslots 96B DLEQ (C-01) + вечная тайна паса</text>
+  <text x="60" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Кольцевой шоудаун AOS (SP8DE_EVAL_V2, ранги 1..7462)</text>
+  <text x="60" y="259" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Spin &amp; Go (2.85x) + Dice + 4 пула четверти Келли (dice/spin/rake/odds)</text>
+  <text x="60" y="286" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">sha256:677f83e135f9242d16ae438f40512742... · 0 float · 0 WASI</text>
+
+  <!-- Card 2: spade.roul -->
+  <rect x="490" y="118" width="420" height="196" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="510" y="146" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12.5" font-weight="800">spade.roul · 68,930 B WASM</text>
+  <text x="510" y="172" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15" font-weight="700">Европейская и французская рулетка La Partage</text>
+  <text x="510" y="196" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• 37 ячеек (0..36) через La Fortuna L_37 = 4,294,967,289</text>
+  <text x="510" y="217" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Мульти-ставки битовыми масками (35:1 Straight .. 1:1)</text>
+  <text x="510" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Правило La Partage (возврат 50% на зеро → край 1.35%)</text>
+  <text x="510" y="259" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Предблокировка макс. выплаты по всем 37 ячейкам</text>
+  <text x="510" y="286" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">sha256:220daead786ecdd255a0cad52671dfed... · 0 утечек единиц</text>
+
+  <!-- Card 3: spade.arcade -->
+  <rect x="40" y="330" width="430" height="196" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="60" y="358" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12.5" font-weight="800">spade.arcade · 101,826 B WASM</text>
+  <text x="60" y="384" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15" font-weight="700">Фотонный 16-битный Plinko и Feldman VSS Crash</text>
+  <text x="60" y="408" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Plinko (8R / 12R / 16R): траектория из 16 бит света b0..b15</text>
+  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Quantum Crash: обратная CDF на __uint128_t (99.00% RTP)</text>
+  <text x="60" y="450" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Неотменяемый сид Feldman (t, n) VSS + кэшаут @spade.play</text>
+  <text x="60" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Поддержка всех 4 режимов EntropyPoolMode (0..3)</text>
+  <text x="60" y="498" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">sha256:03c81e8423fec58b392f6754522a15b9... · 250k+ фаззинг</text>
+
+  <!-- Card 4: spade.bj21 -->
+  <rect x="490" y="330" width="420" height="196" rx="14" fill="#0b1320" stroke="#c4b5fd" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="510" y="358" fill="#c4b5fd" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12.5" font-weight="800">spade.bj21 · 114,193 B WASM</text>
+  <text x="510" y="384" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15" font-weight="700">6-колодный (312 карт) Blackjack 21 с коммитом</text>
+  <text x="510" y="408" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Тасовка Фишера–Йетса La Fortuna из 312 карт до раздачи</text>
+  <text x="510" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• 344B H_shoe = SHA256(shoe_312B || salt_32B) в блокчейне</text>
+  <text x="510" y="450" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• S17 · 3:2 блэкджек · Hit / Stand / Double / Split / Insurance</text>
+  <text x="510" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Покарточная проверка всего шуза игроками на срезной карте</text>
+  <text x="510" y="498" fill="#c4b5fd" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">sha256:acba44c31b30913039c21e9c5a5f70fa... · 0 float</text>
+
+  <line x1="910" y1="322" x2="942" y2="322" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrPRu)"/>
+
+  <!-- RIGHT COLUMN -->
+  <rect x="946" y="118" width="414" height="408" rx="14" fill="#091520" stroke="#5eead4" stroke-width="1.8"/>
+  <text x="968" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">КЛИЕНТСКИЙ UX И ЛОКАЛЬНЫЙ ВЕРИФИКАТОР</text>
+  <text x="968" y="176" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="16.5" font-weight="800">0 всплывающих окон · проверка &lt; 2 мс</text>
+
+  <rect x="968" y="194" width="370" height="102" rx="10" fill="#0d1b2a" stroke="#334155"/>
+  <text x="984" y="218" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">1. Вход за стол в 1 касание (Anchor esr://)</text>
+  <text x="984" y="240" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Аппаратный Keystore создаёт PUB_R1_sess</text>
+  <text x="984" y="260" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• authsession (55B, TTL &lt;= 2 ч) на @spade.play</text>
+  <text x="984" y="280" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Подпись &lt;15 мс · НОЛЬ прав на вывод средств!</text>
+
+  <rect x="968" y="308" width="370" height="106" rx="10" fill="#0d1b2a" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="984" y="332" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">2. Zig Native JNI + 75 КБ WASM в браузере</text>
+  <text x="984" y="354" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• libparadice_verifier_jni.so (arm64 / x86_64)</text>
+  <text x="984" y="374" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Casino APK v2.1: 5 игр + вкладка Proof Lab</text>
+  <text x="984" y="394" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Подделка 1 бита DLEQ/&lt;HBBI ловится за &lt;1 мс!</text>
+
+  <rect x="968" y="426" width="370" height="82" rx="10" fill="#0d1b2a" stroke="#334155"/>
+  <text x="984" y="449" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">3. Среда разработки (Studio v0.8.0 + CLI)</text>
+  <text x="984" y="470" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Навык sp8de-create-game + Курс (эпизоды 1–7)</text>
+  <text x="984" y="490" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Офлайн sp8de CLI v2.2.0 и 100k аудитор игр</text>
+
+  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Примечание: текущие файлы v2.2 (sp8de_roulette/arcade/blackjack.wasm) развёртываются на валидные имена Antelope (spade.roul, spade.arcade, spade.bj21) в Spin #4.</text>
+</svg>

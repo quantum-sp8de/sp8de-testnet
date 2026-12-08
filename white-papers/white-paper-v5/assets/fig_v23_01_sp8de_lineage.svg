@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="SP8DE Architectural Lineage 2017 to 2026: Cardano Concept to Ethereum ERC-20 to Antelope Spring Savanna 1.0s L1 and Spin 4 spade.cert">
+  <defs>
+    <linearGradient id="bgLin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="55%" stop-color="#0d1422"/>
+      <stop offset="100%" stop-color="#06090f"/>
+    </linearGradient>
+    <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="520" rx="20" fill="url(#bgLin)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="2.2">FIGURE 1 · ARCHITECTURAL EVOLUTION (2017–2026) &amp; WHY EXECUTION MOVED TO SAVANNA L1</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="23" font-weight="800">From 2017 Cardano Concept → Ethereum ERC-20 Pivot → 1.0 s Quantum L1 &amp; Bridge-Free Settlement</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- ERA 1 -->
+  <rect x="40" y="122" width="302" height="292" rx="14" fill="#0b121e" stroke="#475569" stroke-width="1.5"/>
+  <rect x="58" y="140" width="164" height="26" rx="13" fill="#334155" fill-opacity="0.45"/>
+  <text x="140" y="158" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">GEN I · 2017–2018</text>
+  <text x="58" y="192" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">Cardano Design → ETH Pivot</text>
+  <text x="58" y="218" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Conceived Khronos PVSS/VRF</text>
+  <text x="58" y="238" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  for Cardano Ouroboros PoS</text>
+  <text x="58" y="264" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">• Cardano smart contracts did</text>
+  <text x="58" y="284" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">  not exist yet → pivoted to ETH</text>
+  <text x="58" y="310" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Deployed 8,888,888,888 ERC-20</text>
+  <text x="58" y="330" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  supply cap (0x05aAaA...910c)</text>
+  <rect x="58" y="352" width="266" height="44" rx="8" fill="#1b1118" stroke="#fb7185" stroke-opacity="0.5"/>
+  <text x="70" y="371" fill="#fda4af" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">ETH L1 Bottleneck:</text>
+  <text x="70" y="388" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">12s blocks &amp; $100+ gas per ZK hand</text>
+
+  <line x1="342" y1="268" x2="368" y2="268" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrC)"/>
+
+  <!-- ERA 2 -->
+  <rect x="372" y="122" width="302" height="292" rx="14" fill="#0b121e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="390" y="140" width="184" height="26" rx="13" fill="#0284c7" fill-opacity="0.25" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="482" y="158" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">GEN II–III · 2023–2025</text>
+  <text x="390" y="192" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">Zero-Gas Compute &amp; Silicon</text>
+  <text x="390" y="218" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Moved execution to Antelope</text>
+  <text x="390" y="238" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  staked RAM / CPU / NET ($0 gas)</text>
+  <text x="390" y="264" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Replaced software VRF with</text>
+  <text x="390" y="284" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  physical QCicada photonic chips</text>
+  <text x="390" y="310" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Sealed 25-file M8 core &amp; 1:1</text>
+  <text x="390" y="330" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  zero-mint spade.migr escrow</text>
+  <rect x="390" y="352" width="266" height="44" rx="8" fill="#091824" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="402" y="371" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">Legacy DPoS Gap Closed Next:</text>
+  <text x="402" y="388" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">180s LIB → upgraded to 1.0s Savanna</text>
+
+  <line x1="674" y1="268" x2="700" y2="268" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrC)"/>
+
+  <!-- ERA 3 -->
+  <rect x="704" y="122" width="320" height="292" rx="14" fill="#0c1622" stroke="#5eead4" stroke-width="2"/>
+  <rect x="722" y="140" width="214" height="26" rx="13" fill="#5eead4" fill-opacity="0.18" stroke="#5eead4" stroke-opacity="0.7"/>
+  <text x="829" y="158" text-anchor="middle" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">SHIPPED v2.2 · DEC 2026</text>
+  <text x="722" y="192" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">Savanna 1.0s &amp; Paradice Suite</text>
+  <text x="722" y="218" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Antelope Spring 1.0.3 (0.5s blocks,</text>
+  <text x="722" y="238" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  1.0s 2-chain BLS12-381 finality)</text>
+  <text x="722" y="262" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Paradice 5-game suite + La Fortuna</text>
+  <text x="722" y="282" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  + 4 Sovereign Pool Modes (G-UNLINK)</text>
+  <text x="722" y="306" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• &lt;4 ms Zig JNI APK v2.1, Studio v0.8.0,</text>
+  <text x="722" y="326" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  sp8de CLI v2.2.0 &amp; 250k+ fuzzers</text>
+  <rect x="722" y="352" width="284" height="44" rx="8" fill="#071d1b" stroke="#5eead4" stroke-opacity="0.55"/>
+  <text x="734" y="371" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">Bridge-Free ETH &amp; BTC Kept:</text>
+  <text x="734" y="388" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">EIP-2537 / EIP-7951 + Taproot FROST</text>
+
+  <line x1="1024" y1="268" x2="1050" y2="268" stroke="#d4af37" stroke-width="2.2" marker-end="url(#arrG)"/>
+
+  <!-- ERA 4 -->
+  <rect x="1054" y="122" width="306" height="292" rx="14" fill="#12141f" stroke="#d4af37" stroke-opacity="0.75" stroke-width="1.6"/>
+  <rect x="1072" y="140" width="198" height="26" rx="13" fill="#d4af37" fill-opacity="0.18" stroke="#d4af37" stroke-opacity="0.65"/>
+  <text x="1171" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">SPIN #4 · NEXT SPRINT</text>
+  <text x="1072" y="192" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">spade.cert &amp; Live Cutover</text>
+  <text x="1072" y="218" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• spade.cert Corporate PKI, 2^32</text>
+  <text x="1072" y="238" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  Merkle certs &amp; 1.0s revocation</text>
+  <text x="1072" y="262" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Live RPC push_transaction in</text>
+  <text x="1072" y="282" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  Casino APK &amp; Web /arcade/</text>
+  <text x="1072" y="306" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Standalone PyPI sp8de wheel &amp;</text>
+  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  4,SPAX + 4,QRC symbol cutover</text>
+  <rect x="1072" y="352" width="270" height="44" rx="8" fill="#1c170b" stroke="#d4af37" stroke-opacity="0.55"/>
+  <text x="1084" y="371" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">Pre-Mainnet Hard Gate:</text>
+  <text x="1084" y="388" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">C-07 External Audit + 15/21 Lock</text>
+
+  <!-- Footer Summary Bar -->
+  <rect x="40" y="434" width="1320" height="58" rx="12" fill="#090f19" stroke="#1e293b"/>
+  <text x="64" y="459" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="700">Why SP8DE Left Ethereum Execution Without Leaving Ethereum Capital:</text>
+  <text x="64" y="479" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">18 KB Ristretto255 shuffle proofs + 24/7 QCicada streams run for $0 staked compute in 0.5 s blocks, while EIP-2537 Quorum Certificates govern native ETH &amp; BTC vaults with zero bridge custody.</text>
+</svg>

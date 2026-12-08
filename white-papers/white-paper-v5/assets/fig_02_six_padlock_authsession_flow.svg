@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 580" width="1400" height="580" role="img" aria-label="The Paradice Smart Contract Suite, Zero-Popup Session Keys, and Sub-4ms Zig Native JNI Proof Verifier">
+  <defs>
+    <linearGradient id="bgPar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="55%" stop-color="#0d1422"/>
+      <stop offset="100%" stop-color="#06080f"/>
+    </linearGradient>
+    <marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="580" rx="20" fill="url(#bgPar)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="2.2">FIGURE 3 · THE PARADICE SMART CONTRACT SUITE &amp; ZERO-POPUP MOBILE PROOF STACK</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="23" font-weight="800">Modular Zero-Float WASM32 Contracts, @spade.play Hardware Sessions &amp; &lt; 4 ms Zig JNI Proofs</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- LEFT 2x2 GRID: PARADICE CONTRACTS -->
+  <!-- Card 1: paradice.app -->
+  <rect x="40" y="118" width="430" height="196" rx="14" fill="#0b1320" stroke="#5eead4" stroke-width="1.8"/>
+  <text x="60" y="146" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="800">paradice.app · 910,596 B WASM (106 Actions)</text>
+  <text x="60" y="172" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Six-Padlock Ristretto255 Mental Poker &amp; Vaults</text>
+  <text x="60" y="196" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Full-deck Bayer-Groth shuffle NIZK (SPZK_SHUF_V2, 18,318 B)</text>
+  <text x="60" y="217" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Per-slot rekeyslots 96B DLEQ (C-01) + eternal bluff secrecy</text>
+  <text x="60" y="238" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Setup-free AOS Ring Showdown (SP8DE_EVAL_V2, ranks 1..7462)</text>
+  <text x="60" y="259" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Spin &amp; Go (2.85x) + Dice + 4 Quarter-Kelly LPs (dice/spin/rake/odds)</text>
+  <text x="60" y="286" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11">sha256:677f83e135f9242d16ae438f40512742... · 0 floats · 0 WASI</text>
+
+  <!-- Card 2: spade.roul -->
+  <rect x="490" y="118" width="420" height="196" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="510" y="146" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="800">spade.roul · 68,930 B WASM</text>
+  <text x="510" y="172" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15.5" font-weight="700">European &amp; French La Partage Roulette</text>
+  <text x="510" y="196" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• 37 pockets (0..36) via La Fortuna L_37 = 4,294,967,289</text>
+  <text x="510" y="217" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Multi-bet bitmasks (35:1 Straight .. 1:1 Even-Money)</text>
+  <text x="510" y="238" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Optional French La Partage (50% refund on 0 → 1.35% edge)</text>
+  <text x="510" y="259" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Worst-case 37-pocket Quarter-Kelly solvency pre-lock</text>
+  <text x="510" y="286" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11">sha256:220daead786ecdd255a0cad52671dfed... · 0 unit leak</text>
+
+  <!-- Card 3: spade.arcade -->
+  <rect x="40" y="330" width="430" height="196" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="60" y="358" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="800">spade.arcade · 101,826 B WASM</text>
+  <text x="60" y="384" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Photonic 16-Bit Plinko &amp; Feldman VSS Crash</text>
+  <text x="60" y="408" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Plinko (8R / 12R / 16R): ball steered by conditioned bits b0..b15</text>
+  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Quantum Crash: __uint128_t inverse CDF (9,900 bps RTP)</text>
+  <text x="60" y="450" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Non-abortable (t, n) Feldman VSS seed + @spade.play cashout</text>
+  <text x="60" y="471" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Supports all 4 Sovereign EntropyPoolModes (0..3)</text>
+  <text x="60" y="498" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11">sha256:03c81e8423fec58b392f6754522a15b9... · 250k+ fuzzed</text>
+
+  <!-- Card 4: spade.bj21 -->
+  <rect x="490" y="330" width="420" height="196" rx="14" fill="#0b1320" stroke="#c4b5fd" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="510" y="358" fill="#c4b5fd" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="800">spade.bj21 · 114,193 B WASM</text>
+  <text x="510" y="384" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Committed 6-Deck (312-Card) Blackjack 21</text>
+  <text x="510" y="408" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• La Fortuna Fisher-Yates 312-card shoe committed pre-deal</text>
+  <text x="510" y="429" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• 344B H_shoe = SHA256(shoe_312B || salt_32B) locked on-chain</text>
+  <text x="510" y="450" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• S17 · 3:2 Natural · Hit / Stand / Double / Split / Insurance</text>
+  <text x="510" y="471" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Full 312-card order auditable by every player at cut-card</text>
+  <text x="510" y="498" fill="#c4b5fd" font-family="JetBrains Mono, Consolas, monospace" font-size="11">sha256:acba44c31b30913039c21e9c5a5f70fa... · 0 floats</text>
+
+  <line x1="910" y1="322" x2="942" y2="322" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrP)"/>
+
+  <!-- RIGHT COLUMN: MOBILE & CLIENT UX + PROOF ENGINE -->
+  <rect x="946" y="118" width="414" height="408" rx="14" fill="#091520" stroke="#5eead4" stroke-width="1.8"/>
+  <text x="968" y="148" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">CLIENT UX &amp; LOCAL CRYPTO VERIFIER</text>
+  <text x="968" y="176" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="17" font-weight="800">Zero Wallet Popups · Sub-4ms Proofs</text>
+
+  <!-- Box A -->
+  <rect x="968" y="194" width="370" height="102" rx="10" fill="#0d1b2a" stroke="#334155"/>
+  <text x="984" y="218" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">1. One-Tap Anchor esr:// Seat Entry</text>
+  <text x="984" y="240" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Hardware Keystore generates PUB_R1_sess</text>
+  <text x="984" y="260" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• authsession (55B, TTL &lt;= 2h) binds @spade.play</text>
+  <text x="984" y="280" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">&lt;15 ms silent signing · ZERO transfer rights!</text>
+
+  <!-- Box B -->
+  <rect x="968" y="308" width="370" height="106" rx="10" fill="#0d1b2a" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="984" y="332" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">2. Zig Native JNI + 75 KB Browser WASM</text>
+  <text x="984" y="354" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• libparadice_verifier_jni.so (-nostdlib C11)</text>
+  <text x="984" y="374" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 119.7s JVM WASM → 1.4–3.9 ms native (&gt;30,000x)</text>
+  <text x="984" y="394" fill="#fda4af" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">1-bit DLEQ / &lt;HBBI tamper rejected in 75 µs!</text>
+
+  <!-- Box C -->
+  <rect x="968" y="426" width="370" height="82" rx="10" fill="#0d1b2a" stroke="#334155"/>
+  <text x="984" y="449" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="13.5" font-weight="700">3. Builder Tooling (Studio v0.8.0 + CLI)</text>
+  <text x="984" y="470" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• sp8de-create-game Apache-2.0 AI Agent Skill</text>
+  <text x="984" y="490" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 1-Click Keyless Table Launch &amp; 100k Auditor</text>
+
+  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">Note: Current v2.2 WASM filenames (sp8de_roulette/arcade/blackjack) deploy onto legal Antelope Paradice accounts (spade.roul, spade.arcade, spade.bj21) in Spin #4.</text>
+</svg>

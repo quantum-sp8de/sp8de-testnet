@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" role="img" aria-label="Трёхуровневая защита ключей G-CUSTODY, финализация Savanna за 1.0 с BLS12-381 и мультичейн-расчёты Ethereum и Bitcoin без кастодиальных мостов">
+  <defs>
+    <linearGradient id="bgMCRu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="55%" stop-color="#0c1422"/>
+      <stop offset="100%" stop-color="#06080e"/>
+    </linearGradient>
+    <marker id="arrMCRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrMGRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="560" rx="20" fill="url(#bgMCRu)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="1.8">РИСУНОК 4 · ЗАЩИТА 3 КЛЮЧЕЙ, ФИНАЛИЗАЦИЯ SAVANNA 1.0 С И МУЛЬТИЧЕЙН БЕЗ МОСТОВ</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Ноль средств в кастодиальных мостах · Нативные сейфы Ethereum Prague (EIP-2537) и Bitcoin Taproot</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- COLUMN 1 -->
+  <rect x="40" y="120" width="390" height="398" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="62" y="148" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">1. ЗАЩИТА 3 КЛЮЧЕЙ (G-CUSTODY)</text>
+  <text x="62" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Строгое разделение полномочий</text>
+
+  <rect x="62" y="192" width="346" height="94" rx="10" fill="#070d16" stroke="#d4af37" stroke-opacity="0.55"/>
+  <text x="78" y="215" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">Щит 1 · Холодный ключ @owner</text>
+  <text x="78" y="236" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Greymass Anchor / Ledger / 24 слова BIP-39</text>
+  <text x="78" y="255" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Ротация 7 дн. + холодный выход L1 за 30 дн.</text>
+  <text x="78" y="274" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8">Проверка RIPEMD-160 и 3 слов до создания</text>
+
+  <rect x="62" y="298" width="346" height="98" rx="10" fill="#070d16" stroke="#5eead4" stroke-opacity="0.55"/>
+  <text x="78" y="321" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">Щит 2 · Горячий @active и @spade.play</text>
+  <text x="78" y="342" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Анклав :7852 (0600) или Android StrongBox</text>
+  <text x="78" y="361" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• @spade.play подписывает ТОЛЬКО ходы (&lt;15 мс)</text>
+  <text x="78" y="380" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8">SecretFirewall блокирует WIF/PVT/сид (код 2)</text>
+
+  <rect x="62" y="408" width="346" height="92" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="431" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">Щит 3 · OTP-кремний чипа QCicada</text>
+  <text x="78" y="452" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Заводской неизвлекаемый ключ NIST P-256</text>
+  <text x="78" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Подписывает ТОЛЬКО квантовые кадры 0x51</text>
+  <text x="78" y="489" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8">Ноль прав управления аккаунтом или токенами</text>
+
+  <line x1="430" y1="318" x2="466" y2="318" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMCRu)"/>
+
+  <!-- COLUMN 2 -->
+  <rect x="470" y="120" width="420" height="398" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="492" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">2. ЦЕНТР ПОЛИТИК SAVANNA 1.0 С (spade.guard)</text>
+  <text x="492" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="16" font-weight="800">Antelope Spring 1.0.3 · 2-Chain BLS12-381</text>
+
+  <rect x="492" y="192" width="376" height="142" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="508" y="216" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">Необратимость ровно за 1.0 секунду (C-04)</text>
+  <text x="508" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Блоки 0.5 с · кворум &gt;= 2/3+1 агрегации G2</text>
+  <text x="508" y="259" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Проверка parent_block_id == qc1_block_id в</text>
+  <text x="508" y="278" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">  120-байтной структуре finality_data_t</text>
+  <text x="508" y="300" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2">libsp8de_bls (blst): проверка QC за 6.7 мс</text>
+  <text x="508" y="319" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8">Заменяет 180-секундное ожидание старого DPoS</text>
+
+  <rect x="492" y="348" width="376" height="152" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="508" y="372" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="13" font-weight="700">Ончейн-брандмауэр ИИ-агентов и казначейств</text>
+  <text x="508" y="394" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Белые списки адресатов (SHA-256 Merkle)</text>
+  <text x="508" y="415" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Лимиты на операцию и скользящие 24 часа</text>
+  <text x="508" y="436" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Запрет setApprovalForAll (0xa22cb465) и Permit2</text>
+  <text x="508" y="457" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2" font-weight="700">• Стоп-кран pauseagent за 1.0 секунду</text>
+  <text x="508" y="479" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2">• 35-полевой Protobuf-провод ИИ (0 строк)</text>
+
+  <line x1="890" y1="225" x2="926" y2="225" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMCRu)"/>
+  <line x1="890" y1="365" x2="926" y2="365" stroke="#d4af37" stroke-width="2.4" marker-end="url(#arrMGRu)"/>
+  <line x1="890" y1="470" x2="926" y2="470" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMCRu)"/>
+
+  <!-- COLUMN 3 -->
+  <rect x="930" y="120" width="430" height="154" rx="14" fill="#0b1320" stroke="#5eead4" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="950" y="146" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">3А. ETHEREUM PRAGUE ERC-4337 v0.7</text>
+  <text x="950" y="170" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="14.5" font-weight="700">Sp8deQuantumSmartAccount.sol</text>
+  <text x="950" y="193" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Замок 1: EIP-7951 (0x0100) анклав P-256 low-S</text>
+  <text x="950" y="213" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Замок 2: EIP-2537 (0x000b..0x0011) 288B BLS QC</text>
+  <text x="950" y="233" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Mode C: Merkle-включение в action_mroot</text>
+  <text x="950" y="255" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Безусловный холодный выход владельца через 30 дн.</text>
+
+  <rect x="930" y="288" width="430" height="140" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="950" y="314" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">3Б. BITCOIN И LITECOIN TAPROOT (spade.l1g)</text>
+  <text x="950" y="338" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="14.5" font-weight="700">Нативные P2TR (bc1p... / ltc1p...) хранилища</text>
+  <text x="950" y="360" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Key-path: 2-нонсовый BIP-327 MuSig2 + FROST</text>
+  <text x="950" y="380" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Залог стража 50,000 SPAX (анбонд 35 дн. &gt; 30 дн.)</text>
+  <text x="950" y="402" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Холодный выход OP_CSV: 4,320 BTC / 17,280 LTC блоков</text>
+
+  <rect x="930" y="442" width="430" height="76" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="950" y="467" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">3В. АТОМАРНЫЕ СВОПЫ 0% (spade.htlc)</text>
+  <text x="950" y="489" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">Прямой обмен SPAX ↔ BTC / LTC / ETH по SHA-256</text>
+  <text x="950" y="506" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">и 33B адаптор-подписям Шнорра · PROTOCOL_FEE_BPS = 0</text>
+</svg>

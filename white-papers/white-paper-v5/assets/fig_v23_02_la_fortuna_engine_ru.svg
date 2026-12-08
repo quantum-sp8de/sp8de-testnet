@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 570" width="1400" height="570" role="img" aria-label="Движок выбора выигрышных чисел La Fortuna: от фотонного шума QCicada через суверенные пулы и смешивание 5 чипов к порогу равных билетов без смещения">
+  <defs>
+    <linearGradient id="bgLFRu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060910"/>
+      <stop offset="50%" stop-color="#0b1320"/>
+      <stop offset="100%" stop-color="#05080e"/>
+    </linearGradient>
+    <marker id="arrLFRu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="570" rx="20" fill="url(#bgLFRu)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="1.8">РИСУНОК 2 · ДВИЖОК ВЫБОРА ЧИСЕЛ LA FORTUNA (ПРОСТЫМИ СЛОВАМИ И В КРИПТОГРАФИИ)</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Как физический квантовый свет превращается в несмещённый исход игры Paradice за 1.0 секунду</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- STEP 1 -->
+  <rect x="40" y="120" width="298" height="314" rx="14" fill="#0b121e" stroke="#334155" stroke-width="1.5"/>
+  <text x="58" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">ШАГ 1 · СБОР КВАНТОВОГО СВЕТА</text>
+  <text x="58" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Чипы QCicada и 4 гейта NIST</text>
+  <rect x="58" y="190" width="262" height="68" rx="9" fill="#070c14" stroke="#1e293b"/>
+  <text x="70" y="213" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12" font-weight="600">Дробовой шум фотонов (правило Борна)</text>
+  <text x="70" y="233" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">72B &lt;HBBI + подпись кадра 0x51</text>
+  <text x="70" y="250" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">OTP-ключ P-256 (неизвлекаемый)</text>
+  <text x="58" y="282" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Гейты 1–2: сертификат + анти-повтор</text>
+  <text x="58" y="302" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Гейт 3: NIST SP 800-90B (H &gt;= 0.75)</text>
+  <text x="58" y="322" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Гейт 4: 15 тестов NIST SP 800-22</text>
+  <rect x="58" y="340" width="262" height="76" rx="9" fill="#09191b" stroke="#5eead4" stroke-opacity="0.4"/>
+  <text x="70" y="362" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2" font-weight="700">Одноразовый пул (qrandom.para)</text>
+  <text x="70" y="381" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">Каждое слово тратится ОДИН раз.</text>
+  <text x="70" y="399" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">&lt;8,000 bps → мгновенный карантин</text>
+
+  <line x1="338" y1="277" x2="366" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLFRu)"/>
+
+  <!-- STEP 2 -->
+  <rect x="370" y="120" width="308" height="314" rx="14" fill="#0b121e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="388" y="148" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">ШАГ 2 · СУВЕРЕННЫЙ ПУЛ СТОЛА</text>
+  <text x="388" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">4 режима пулов (G-UNLINK)</text>
+  <rect x="388" y="190" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="210" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11" font-weight="700">Mode 0 · PUBLIC_REPUTATION_POOL</text>
+  <text x="400" y="228" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">Залог &gt;=100,000 SPAX · &gt;=9,500 bps</text>
+  <rect x="388" y="248" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="268" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11" font-weight="700">Mode 1 · OWN_DEVICES_ONLY</text>
+  <text x="400" y="286" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">1..16 своих :7852 чипов · 0 доп. залога</text>
+  <rect x="388" y="306" width="272" height="54" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="326" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11" font-weight="700">Mode 2 · FRIENDS_AND_FAMILY (82B)</text>
+  <text x="400" y="345" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">k-из-m с солью · вендор чипов слеп!</text>
+  <rect x="388" y="368" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="388" fill="#c4b5fd" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11" font-weight="700">Mode 3 · HYBRID_PUBLIC_XOR_FRIENDS</text>
+  <text x="400" y="406" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">84B микс · честно при 1 честной стороне</text>
+
+  <line x1="678" y1="277" x2="706" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLFRu)"/>
+
+  <!-- STEP 3 -->
+  <rect x="710" y="120" width="312" height="314" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="728" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">ШАГ 3 · СМЕСИТЕЛЬ LA FORTUNA</text>
+  <text x="728" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="800">5 чипов + метка раунда (56B)</text>
+  <rect x="728" y="190" width="276" height="86" rx="9" fill="#071019" stroke="#334155"/>
+  <text x="740" y="212" fill="#f3d678" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12" font-weight="700">А. Смешивание 5 свежих слов</text>
+  <text x="740" y="232" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.5">Хеш каждого слова → 256-бит сумма →</text>
+  <text x="740" y="250" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.5">SHA-256 (или маяк Feldman (t,n) VSS)</text>
+  <text x="740" y="268" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8">1 честный чип побеждает 4 в сговоре!</text>
+  <rect x="728" y="288" width="276" height="128" rx="9" fill="#071019" stroke="#334155"/>
+  <text x="740" y="310" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12" font-weight="700">Б. Привязка к моменту игры (56B)</text>
+  <text x="740" y="331" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2">• Высота и префикс блока (0.5 с)</text>
+  <text x="740" y="350" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2">• Аккаунт игрока + время (мкс)</text>
+  <text x="740" y="369" fill="#cbd5e1" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2">• Доменный тег игры + ID раунда</text>
+  <text x="740" y="395" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2" font-weight="700">→ Билет u32 (0..4,294,967,295)</text>
+
+  <line x1="1022" y1="277" x2="1050" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLFRu)"/>
+
+  <!-- STEP 4 -->
+  <rect x="1054" y="120" width="306" height="314" rx="14" fill="#0b121e" stroke="#d4af37" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="1072" y="148" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.5" font-weight="700">ШАГ 4 · ПОРОГ РАВНЫХ БИЛЕТОВ</text>
+  <text x="1072" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15.5" font-weight="700">0% смещения и выплата за 1.0 с</text>
+  <rect x="1072" y="190" width="270" height="106" rx="9" fill="#141109" stroke="#d4af37" stroke-opacity="0.45"/>
+  <text x="1084" y="212" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11.2" font-weight="700">L_M = floor(2^32 / M) * M</text>
+  <text x="1084" y="233" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Рулетка (M=37): 4,294,967,289</text>
+  <text x="1084" y="252" fill="#94a3b8" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11">  (отбрасывает 7 лишних верхних чисел)</text>
+  <text x="1084" y="272" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Spin &amp; Go (10^6): 4,294,000,000</text>
+  <text x="1084" y="289" fill="#e2e8f0" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Кости (M=6): 4,294,967,292</text>
+  <rect x="1072" y="308" width="270" height="108" rx="9" fill="#071a18" stroke="#5eead4" stroke-opacity="0.45"/>
+  <text x="1084" y="330" fill="#5eead4" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12" font-weight="700">Гарантированный расчёт Paradice</text>
+  <text x="1084" y="350" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">• Пул блокирует выигрыш ДО броска</text>
+  <text x="1084" y="369" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">• Выплата в LIB Savanna за 1.0 с</text>
+  <text x="1084" y="388" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.2">• Проверка на телефоне за &lt;2 мс</text>
+  <text x="1084" y="406" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="10.8">Кредиты QRC → водопад 40/30/20/10</text>
+
+  <!-- CONCRETE EXAMPLE BAR -->
+  <rect x="40" y="454" width="1320" height="86" rx="12" fill="#09131f" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="64" y="480" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12" font-weight="700">ЖИВОЙ ПРИМЕР — АЛИСА СТАВИТ 10 SPAX НА КРАСНОЕ 17 В PARADICE.ROUL (37 ЯЧЕЕК):</text>
+  <text x="64" y="503" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12.5">1. Пул резервирует 350 SPAX приза  →  2. La Fortuna смешивает 5 чипов QCicada + спин Алисы в билет #2,841,905,421 (&lt; порога 4,294,967,289)</text>
+  <text x="64" y="524" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12.5">3. Билет #2,841,905,421 делится на 37 с остатком ровно 17 (Красное 17, 0% перекоса)  →  4. Paradice начисляет Алисе 360 SPAX за 1.0 с.</text>
+</svg>

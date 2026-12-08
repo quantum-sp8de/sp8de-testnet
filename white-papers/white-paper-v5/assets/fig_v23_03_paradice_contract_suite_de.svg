@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 580" width="1400" height="580" role="img" aria-label="Die Paradice Smart-Contract-Suite, Zero-Popup Sitzungsschlüssel und Sub-4ms Zig Native JNI Verifizierer">
+  <defs>
+    <linearGradient id="bgParDE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="55%" stop-color="#0d1422"/>
+      <stop offset="100%" stop-color="#06080f"/>
+    </linearGradient>
+    <marker id="arrPDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="580" rx="20" fill="url(#bgParDE)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1.8">ABBILDUNG 3 · DIE PARADICE SMART-CONTRACT-SUITE &amp; ZERO-POPUP MOBILER BEWEIS-STACK</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Modulare Zero-Float-WASM32-Verträge, @spade.play Hardware-Sessions &amp; &lt; 4 ms Zig-JNI-Beweise</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Card 1: paradice.app -->
+  <rect x="40" y="118" width="430" height="196" rx="14" fill="#0b1320" stroke="#5eead4" stroke-width="1.8"/>
+  <text x="60" y="146" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="800">paradice.app · 910.596 B WASM (106 Aktionen)</text>
+  <text x="60" y="172" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">Sechs-Schlösser Ristretto255 Poker &amp; Tresore</text>
+  <text x="60" y="196" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Voll-Deck Bayer-Groth Shuffle NIZK (18.318 B)</text>
+  <text x="60" y="217" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Pro-Slot rekeyslots 96B DLEQ (C-01) + ewiges Geheimnis</text>
+  <text x="60" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Setup-freier AOS-Ring-Showdown (Ränge 1..7462)</text>
+  <text x="60" y="259" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Spin &amp; Go (2,85x) + Würfel + 4 Quarter-Kelly LPs</text>
+  <text x="60" y="286" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">sha256:677f83e135f9242d16ae438f40512742... · 0 Floats · 0 WASI</text>
+
+  <!-- Card 2: spade.roul -->
+  <rect x="490" y="118" width="420" height="196" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="510" y="146" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="800">spade.roul · 68.930 B WASM</text>
+  <text x="510" y="172" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">Europäisches &amp; La-Partage-Roulette</text>
+  <text x="510" y="196" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• 37 Fächer (0..36) via La Fortuna L_37 = 4.294.967.289</text>
+  <text x="510" y="217" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Multi-Wett-Bitmasken (35:1 Plein .. 1:1 Einfache)</text>
+  <text x="510" y="238" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Optionales La Partage (50 % auf 0 → 1,35 % Vorteil)</text>
+  <text x="510" y="259" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Worst-Case 37-Fächer Quarter-Kelly Solvenzsperre</text>
+  <text x="510" y="286" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">sha256:220daead786ecdd255a0cad52671dfed... · 0 Einheitsleck</text>
+
+  <!-- Card 3: spade.arcade -->
+  <rect x="40" y="330" width="430" height="196" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="60" y="358" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="800">spade.arcade · 101.826 B WASM</text>
+  <text x="60" y="384" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">Photonen-Plinko (16-Bit) &amp; Feldman-VSS-Crash</text>
+  <text x="60" y="408" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Plinko (8R / 12R / 16R): Kugel über b0..b15 gesteuert</text>
+  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Quantum Crash: __uint128_t inverse CDF (9.900 bps RTP)</text>
+  <text x="60" y="450" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Unaufhaltbarer (t, n) VSS-Seed + @spade.play Cashout</text>
+  <text x="60" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Unterstützt alle 4 souveränen EntropyPoolModes (0..3)</text>
+  <text x="60" y="498" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">sha256:03c81e8423fec58b392f6754522a15b9... · 500k+ Fuzzed</text>
+
+  <!-- Card 4: spade.bj21 -->
+  <rect x="490" y="330" width="420" height="196" rx="14" fill="#0b1320" stroke="#c4b5fd" stroke-opacity="0.65" stroke-width="1.5"/>
+  <text x="510" y="358" fill="#c4b5fd" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="800">spade.bj21 · 114.193 B WASM</text>
+  <text x="510" y="384" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">6-Deck-Blackjack 21 (312-Karten-Commitment)</text>
+  <text x="510" y="408" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• La Fortuna Fisher-Yates 312-Karten-Schuh vorab fixiert</text>
+  <text x="510" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• 344B H_shoe = SHA256(schuh_312B || salt_32B) on-chain</text>
+  <text x="510" y="450" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• S17 · 3:2 Blackjack · Hit / Stand / Double / Split / Ins.</text>
+  <text x="510" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Alle 312 Karten beim Cut-Card-Ende voll auditierbar</text>
+  <text x="510" y="498" fill="#c4b5fd" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">sha256:acba44c31b30913039c21e9c5a5f70fa... · 0 Floats</text>
+
+  <line x1="910" y1="322" x2="942" y2="322" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrPDE)"/>
+
+  <!-- RIGHT COLUMN -->
+  <rect x="946" y="118" width="414" height="408" rx="14" fill="#091520" stroke="#5eead4" stroke-width="1.8"/>
+  <text x="968" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">CLIENT-UX &amp; LOKALER KRYPTO-VERIFIZIERER</text>
+  <text x="968" y="176" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="16.5" font-weight="800">Null Popups · &lt; 4 ms Beweisprüfung</text>
+
+  <rect x="968" y="194" width="370" height="102" rx="10" fill="#0d1b2a" stroke="#334155"/>
+  <text x="984" y="218" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">1. Ein-Tipp Anchor esr:// Platzeintritt</text>
+  <text x="984" y="240" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Hardware-Keystore erzeugt PUB_R1_sess</text>
+  <text x="984" y="260" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• authsession (55B, TTL &lt;= 2h) bindet @spade.play</text>
+  <text x="984" y="280" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">&lt; 15 ms Stillsignatur · KEIN Transferrecht!</text>
+
+  <rect x="968" y="308" width="370" height="106" rx="10" fill="#0d1b2a" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="984" y="332" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">2. Zig Native JNI + 75 KB Browser-WASM</text>
+  <text x="984" y="354" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• libparadice_verifier_jni.so (-nostdlib C11)</text>
+  <text x="984" y="374" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• 119,7 s JVM-WASM → 1,4–3,9 ms nativ (&gt; 30.000x)</text>
+  <text x="984" y="394" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">1-Bit-Manipulation in 75 µs abgelehnt!</text>
+
+  <rect x="968" y="426" width="370" height="82" rx="10" fill="#0d1b2a" stroke="#334155"/>
+  <text x="984" y="449" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">3. Entwickler-Werkzeuge (Studio v0.8.0 + CLI)</text>
+  <text x="984" y="470" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• sp8de-create-game Apache-2.0 Agenten-Skill</text>
+  <text x="984" y="490" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• 1-Klick Tischstart &amp; 100k-Ziehungs-Auditor</text>
+
+  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">Hinweis: Aktuelle v2.2-WASM-Dateinamen (sp8de_roulette/arcade/blackjack) wechseln in Spin #4 auf (spade.roul, spade.arcade, spade.bj21).</text>
+</svg>

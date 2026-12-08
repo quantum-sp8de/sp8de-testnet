@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 570" width="1400" height="570" role="img" aria-label="The La Fortuna Winning-Number Engine: Physical QCicada Photons through Sovereign Pools, 5-Chip Mixing, and Equal-Ticket Zero-Bias Selection">
+  <defs>
+    <linearGradient id="bgLF" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060910"/>
+      <stop offset="50%" stop-color="#0b1320"/>
+      <stop offset="100%" stop-color="#05080e"/>
+    </linearGradient>
+    <marker id="arrLF" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="570" rx="20" fill="url(#bgLF)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="700" letter-spacing="2.2">FIGURE 2 · THE LA FORTUNA WINNING-NUMBER ENGINE (PLAIN-ENGLISH &amp; CRYPTOGRAPHIC FLOW)</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="23" font-weight="800">How Physical Quantum Light Becomes an Unbiasable Paradice Game Outcome in 1.0 Second</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- STEP 1 -->
+  <rect x="40" y="120" width="298" height="314" rx="14" fill="#0b121e" stroke="#334155" stroke-width="1.5"/>
+  <text x="58" y="148" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">STEP 1 · SILICON HARVEST</text>
+  <text x="58" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">QCicada Light &amp; 4 Health Gates</text>
+  <rect x="58" y="190" width="262" height="68" rx="9" fill="#070c14" stroke="#1e293b"/>
+  <text x="70" y="213" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Photon Shot Noise (Born Rule)</text>
+  <text x="70" y="233" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11">72B &lt;HBBI Cert + 0x51 Low-S Sig</text>
+  <text x="70" y="250" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11">OTP P-256 Key (Non-Exportable)</text>
+  <text x="58" y="282" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Gate 1–2: Cert + 16,384 anti-replay</text>
+  <text x="58" y="302" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Gate 3: NIST SP 800-90B (H &gt;= 0.75)</text>
+  <text x="58" y="322" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Gate 4: 15-test NIST SP 800-22</text>
+  <rect x="58" y="340" width="262" height="76" rx="9" fill="#09191b" stroke="#5eead4" stroke-opacity="0.4"/>
+  <text x="70" y="362" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Single-Use Shelf (qrandom.para)</text>
+  <text x="70" y="381" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">Each word used ONCE &amp; crossed off.</text>
+  <text x="70" y="399" fill="#fda4af" font-family="JetBrains Mono, Consolas, monospace" font-size="11">&lt;8,000 bps → Instant Quarantine</text>
+
+  <line x1="338" y1="277" x2="366" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLF)"/>
+
+  <!-- STEP 2 -->
+  <rect x="370" y="120" width="308" height="314" rx="14" fill="#0b121e" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="388" y="148" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">STEP 2 · SOVEREIGN POOL POLICY</text>
+  <text x="388" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">4 EntropyPoolModes (G-UNLINK)</text>
+  <rect x="388" y="190" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="210" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Mode 0 · PUBLIC_REPUTATION_POOL</text>
+  <text x="400" y="228" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">&gt;=100,000 SPAX bond · &gt;=9,500 bps</text>
+  <rect x="388" y="248" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="268" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Mode 1 · OWN_DEVICES_ONLY</text>
+  <text x="400" y="286" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">1..16 host :7852 sticks · 0 rebond</text>
+  <rect x="388" y="306" width="272" height="54" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="326" fill="#7dd3fc" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Mode 2 · FRIENDS_AND_FAMILY (82B)</text>
+  <text x="400" y="345" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">k-of-m salted · Chip vendor blind!</text>
+  <rect x="388" y="368" width="272" height="50" rx="8" fill="#070c14" stroke="#1e293b"/>
+  <text x="400" y="388" fill="#c4b5fd" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">Mode 3 · HYBRID_PUBLIC_XOR_FRIENDS</text>
+  <text x="400" y="406" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">84B blend · Fair if EITHER side honest</text>
+
+  <line x1="678" y1="277" x2="706" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLF)"/>
+
+  <!-- STEP 3 -->
+  <rect x="710" y="120" width="312" height="314" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="728" y="148" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">STEP 3 · LA FORTUNA MIXER</text>
+  <text x="728" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="800">5-Chip Blend + Live Spin Stamp</text>
+  <rect x="728" y="190" width="276" height="86" rx="9" fill="#071019" stroke="#334155"/>
+  <text x="740" y="212" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="700">A. Pull 5 Fresh Quantum Words</text>
+  <text x="740" y="232" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">Hash each chip word → 256-bit sum →</text>
+  <text x="740" y="250" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">SHA-256 (or (t,n) Feldman VSS beacon)</text>
+  <text x="740" y="268" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11">1 honest chip defeats 4 colluders!</text>
+  <rect x="728" y="288" width="276" height="128" rx="9" fill="#071019" stroke="#334155"/>
+  <text x="740" y="310" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="700">B. Bind Live Spin Context (56B)</text>
+  <text x="740" y="331" fill="#cbd5e1" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">• Block Number &amp; Block Prefix</text>
+  <text x="740" y="350" fill="#cbd5e1" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">• Player Account + Clock (µs)</text>
+  <text x="740" y="369" fill="#cbd5e1" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">• Game Tag + Round ID</text>
+  <text x="740" y="395" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">→ Master Ticket u32 (0..2^32-1)</text>
+
+  <line x1="1022" y1="277" x2="1050" y2="277" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrLF)"/>
+
+  <!-- STEP 4 -->
+  <rect x="1054" y="120" width="306" height="314" rx="14" fill="#0b121e" stroke="#d4af37" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="1072" y="148" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">STEP 4 · EQUAL-TICKET CUTOFF</text>
+  <text x="1072" y="174" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">Zero Modulo Bias &amp; 1.0s Payout</text>
+  <rect x="1072" y="190" width="270" height="106" rx="9" fill="#141109" stroke="#d4af37" stroke-opacity="0.45"/>
+  <text x="1084" y="212" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">L_M = floor(2^32 / M) * M</text>
+  <text x="1084" y="233" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Roulette (M=37): 4,294,967,289</text>
+  <text x="1084" y="252" fill="#94a3b8" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">  (discards top 7 uneven tickets)</text>
+  <text x="1084" y="272" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Spin &amp; Go (10^6): 4,294,000,000</text>
+  <text x="1084" y="289" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12">• Dice (M=6): 4,294,967,292</text>
+  <rect x="1072" y="308" width="270" height="108" rx="9" fill="#071a18" stroke="#5eead4" stroke-opacity="0.45"/>
+  <text x="1084" y="330" fill="#5eead4" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="700">Pre-Locked Paradice Settlement</text>
+  <text x="1084" y="350" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">• Vault locks max win BEFORE draw</text>
+  <text x="1084" y="369" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">• Pays winner in 1.0s Savanna LIB</text>
+  <text x="1084" y="388" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">• Phone verifies proof in &lt;4 ms</text>
+  <text x="1084" y="406" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11">QRC Credits → 40/30/20/10 Split</text>
+
+  <!-- CONCRETE EXAMPLE BAR -->
+  <rect x="40" y="454" width="1320" height="86" rx="12" fill="#09131f" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="64" y="480" fill="#5eead4" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700">REAL SPIN EXAMPLE — ALICE BETS 10 SPAX ON RED 17 AT PARADICE.ROUL (37 POCKETS):</text>
+  <text x="64" y="503" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="13">1. Vault locks 350 SPAX prize  →  2. La Fortuna blends 5 QCicada chips + Alice's spin into Ticket #2,147,483,661 (&lt; 4,294,967,289 fair cutoff)</text>
+  <text x="64" y="524" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="13">3. Ticket #2,147,483,661 lands cleanly in Bucket #17 (Red 17, zero low-number tilt)  →  4. Paradice pays Alice 360 SPAX with 1.0 s finality.</text>
+</svg>

@@ -1,0 +1,25 @@
+[Unit]
+Description=SP8DE Savanna testnet sync node (nodeos observer)
+Documentation=https://explorer.testnet.sp8de.com
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=SP8DE_SYNC_DATA_DIR=/var/lib/sp8de/sync-node/data
+Environment=SP8DE_SYNC_CONFIG_DIR=/var/lib/sp8de/sync-node/config
+# nodeos path is resolved by deploy script; override if Antelope lives elsewhere.
+ExecStart=/usr/local/bin/sp8de-nodeos-run.sh
+Restart=always
+RestartSec=10
+# nodeos is memory-hungry during sync; give it room but keep it killable.
+LimitNOFILE=65536
+
+# Hardening — the node needs no special privileges.
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/sp8de/sync-node
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

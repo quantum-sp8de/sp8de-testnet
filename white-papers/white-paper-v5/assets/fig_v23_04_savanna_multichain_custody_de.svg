@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 560" width="1400" height="560" role="img" aria-label="Drei-Schlüssel Non-Loss-Verwahrung, Savanna 1,0-s BLS12-381 Finalität und brückenfreie Ethereum- und Bitcoin-Abwicklung">
+  <defs>
+    <linearGradient id="bgMCDE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="55%" stop-color="#0c1422"/>
+      <stop offset="100%" stop-color="#06080e"/>
+    </linearGradient>
+    <marker id="arrMCDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrMGDE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4af37"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="560" rx="20" fill="url(#bgMCDE)" stroke="#1e293b" stroke-width="2"/>
+
+  <text x="44" y="46" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1.8">ABBILDUNG 4 · DREI-SCHLÜSSEL-VERWAHRUNG, SAVANNA 1,0-S-FINALITÄT &amp; BRÜCKENFREIE ABWICKLUNG</text>
+  <text x="44" y="78" fill="#f8fafc" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="22" font-weight="800">Null Brücken-TVL · Native Ethereum Prague (EIP-2537) &amp; Bitcoin Taproot (FROST) Tresore</text>
+  <line x1="44" y1="98" x2="1356" y2="98" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- COLUMN 1: 3-KEY CUSTODY -->
+  <rect x="40" y="120" width="390" height="398" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="62" y="148" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">1. DREI-SCHLÜSSEL NON-LOSS (G-CUSTODY)</text>
+  <text x="62" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">Strikte Gewaltentrennung</text>
+
+  <rect x="62" y="192" width="346" height="94" rx="10" fill="#070d16" stroke="#d4af37" stroke-opacity="0.55"/>
+  <text x="78" y="215" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Schild 1 · Kalter @owner-Tresor</text>
+  <text x="78" y="236" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Greymass Anchor / Ledger / 24-Wort BIP-39</text>
+  <text x="78" y="255" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• 7d Enclave-Rotation + 30d L1-Notausstieg</text>
+  <text x="78" y="274" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">RIPEMD-160 + 3-Wort-Prüfung vor Anlage</text>
+
+  <rect x="62" y="298" width="346" height="98" rx="10" fill="#070d16" stroke="#5eead4" stroke-opacity="0.55"/>
+  <text x="78" y="321" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Schild 2 · Operativ @active &amp; @spade.play</text>
+  <text x="78" y="342" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• :7852 0600 enclave_p256.pem oder StrongBox</text>
+  <text x="78" y="361" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• @spade.play signiert NUR Spielzüge (&lt; 15 ms)</text>
+  <text x="78" y="380" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">SecretFirewall sperrt WIF/PVT/Seed (Exit 2)</text>
+
+  <rect x="62" y="408" width="346" height="92" rx="10" fill="#070d16" stroke="#334155"/>
+  <text x="78" y="431" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Schild 3 · QCicada OTP-Silizium</text>
+  <text x="78" y="452" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Werksversiegelter NIST-P-256-Hardwareschlüssel</text>
+  <text x="78" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Signiert AUSSCHLIESSLICH 0x51-Entropie</text>
+  <text x="78" y="489" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Null Transfer- oder Kontovollmacht</text>
+
+  <line x1="430" y1="318" x2="466" y2="318" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMCDE)"/>
+
+  <!-- COLUMN 2: SAVANNA 1.0S POLICY HUB -->
+  <rect x="470" y="120" width="420" height="398" rx="14" fill="#0c1724" stroke="#5eead4" stroke-width="2"/>
+  <text x="492" y="148" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">2. SAVANNA 1,0 S POLICY-HUB (spade.guard)</text>
+  <text x="492" y="174" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="16" font-weight="800">Antelope Spring 1.0.3 Two-Chain BLS12-381</text>
+
+  <rect x="492" y="192" width="376" height="142" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="508" y="216" fill="#5eead4" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Deterministische 1,0-s-Unwiderruflichkeit (C-04)</text>
+  <text x="508" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• 0,5-s-Blöcke · &gt;= 2/3+1 G2-Aggregatsignaturen</text>
+  <text x="508" y="259" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Prüft parent_block_id == qc1_block_id in</text>
+  <text x="508" y="278" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  120B Spring nativem finality_data_t</text>
+  <text x="508" y="300" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">libsp8de_bls (blst): 6,7 ms QC-Prüfung</text>
+  <text x="508" y="319" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">Ersetzt historische 180-Sekunden-DPoS-Finalität</text>
+
+  <rect x="492" y="348" width="376" height="152" rx="10" fill="#071019" stroke="#334155"/>
+  <text x="508" y="372" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">On-Chain KI- &amp; Tresor-Policy-Firewall</text>
+  <text x="508" y="394" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Sortierte SHA-256-Merkle-Ziel-Allowlists</text>
+  <text x="508" y="415" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Pro-Tx- &amp; rollende 24h-Ausgabenlimits</text>
+  <text x="508" y="436" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Sperrt setApprovalForAll (0xa22cb465) &amp; Permit2</text>
+  <text x="508" y="457" fill="#fda4af" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">• 1,0 s pauseagent globaler Not-Aus-Schalter</text>
+  <text x="508" y="479" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">• 35-Feld-Zero-String-Protobuf-KI-Leitung</text>
+
+  <line x1="890" y1="225" x2="926" y2="225" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMCDE)"/>
+  <line x1="890" y1="365" x2="926" y2="365" stroke="#d4af37" stroke-width="2.4" marker-end="url(#arrMGDE)"/>
+  <line x1="890" y1="470" x2="926" y2="470" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrMCDE)"/>
+
+  <!-- Ethereum -->
+  <rect x="930" y="120" width="430" height="154" rx="14" fill="#0b1320" stroke="#5eead4" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="950" y="146" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">3A. ETHEREUM PRAGUE ERC-4337 v0.7</text>
+  <text x="950" y="170" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="14.5" font-weight="700">Sp8deQuantumSmartAccount.sol</text>
+  <text x="950" y="193" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Schloss 1: EIP-7951 (0x0100) Hardware-P-256</text>
+  <text x="950" y="213" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Schloss 2: EIP-2537 (0x000b..0x0011) 288B BLS-QC</text>
+  <text x="950" y="233" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Modus C: 2-Ketten action_mroot Merkle-Nachweis</text>
+  <text x="950" y="255" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">Bedingungsloser 30-Tage-Cold-Owner-L1-Notausstieg</text>
+
+  <!-- Bitcoin / Litecoin -->
+  <rect x="930" y="288" width="430" height="140" rx="14" fill="#0b1320" stroke="#d4af37" stroke-opacity="0.7" stroke-width="1.6"/>
+  <text x="950" y="314" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">3B. BITCOIN &amp; LITECOIN TAPROOT (spade.l1g)</text>
+  <text x="950" y="338" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="14.5" font-weight="700">Native P2TR (bc1p... / ltc1p...) Tresore</text>
+  <text x="950" y="360" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• Key-Path: 2-Nonce BIP-327 MuSig2 + t-aus-n FROST</text>
+  <text x="950" y="380" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• 50.000 SPAX Wächter-Bond (35d Entsperrfrist)</text>
+  <text x="950" y="402" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">4.320 BTC / 17.280 LTC Block OP_CSV Notausstieg</text>
+
+  <!-- Atomic Swaps -->
+  <rect x="930" y="442" width="430" height="76" rx="14" fill="#0b1320" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="950" y="467" fill="#7dd3fc" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" font-weight="700">3C. GEBÜHRENFREIE ATOMIC SWAPS (spade.htlc)</text>
+  <text x="950" y="489" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">Peer-to-Peer SPAX ↔ BTC / LTC / ETH per SHA-256</text>
+  <text x="950" y="506" fill="#5eead4" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">Hashlocks &amp; 33B Schnorr-Adaptoren · PROTOCOL_FEE_BPS = 0</text>
+</svg>
