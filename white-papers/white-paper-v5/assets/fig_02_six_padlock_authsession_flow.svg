@@ -42,7 +42,7 @@
   <text x="60" y="358" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="800">spade.arcade · 101,826 B WASM</text>
   <text x="60" y="384" fill="#ffffff" font-family="Inter, Segoe UI, sans-serif" font-size="15.5" font-weight="700">Photonic 16-Bit Plinko &amp; Feldman VSS Crash</text>
   <text x="60" y="408" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Plinko (8R / 12R / 16R): ball steered by conditioned bits b0..b15</text>
-  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Quantum Crash: __uint128_t inverse CDF (9,900 bps RTP)</text>
+  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Quantum Crash: 128-bit inverse CDF (9,900 bps RTP)</text>
   <text x="60" y="450" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Non-abortable (t, n) Feldman VSS seed + @spade.play cashout</text>
   <text x="60" y="471" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Supports all 4 Sovereign EntropyPoolModes (0..3)</text>
   <text x="60" y="498" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11">sha256:03c81e8423fec58b392f6754522a15b9... · 250k+ fuzzed</text>
@@ -84,5 +84,5 @@
   <text x="984" y="470" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• sp8de-create-game Apache-2.0 AI Agent Skill</text>
   <text x="984" y="490" fill="#cbd5e1" font-family="Inter, Segoe UI, sans-serif" font-size="12">• 1-Click Keyless Table Launch &amp; 100k Auditor</text>
 
-  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">Note: Current v2.2 WASM filenames (sp8de_roulette/arcade/blackjack) deploy onto legal Antelope Paradice accounts (spade.roul, spade.arcade, spade.bj21) in Spin #4.</text>
+  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5">Note: Current v2.2 WASM filenames (sp8de_roulette/arcade/blackjack) deploy onto legal Antelope Paradice accounts (spade.roul, spade.arcade, spade.bj21) on Savanna.</text>
 </svg>

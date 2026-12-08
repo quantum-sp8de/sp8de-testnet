@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07090d" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>SP8DE White Paper v5.3 — Vol IV · Contract Audit (SP8DE-AUDIT-v5.3)</title>
+  <link rel="stylesheet" href="assets/wp-v53.css" />
+  <link id="wp-print-theme" rel="stylesheet" href="assets/wp-print-carbon.css" media="print" />
+</head>
+<body class="wp-carbon">
+  <header class="topbar">
+    <div class="brand-row">
+      <a href="README.md" class="home-pill">← Suite Index</a>
+      <a href="#top" class="brand">
+        <img
+          src="assets/sp8de-monument.svg"
+          data-src-carbon="assets/sp8de-monument.svg"
+          data-src-ice="assets/sp8de-monument-light.svg"
+          alt="SP8DE Emblem"
+          class="emblem"
+        />
+        <div>
+          <img
+            src="assets/logo_txt_carbon.svg"
+            data-src-carbon="assets/logo_txt_carbon.svg"
+            data-src-ice="assets/logo_txt_light.svg"
+            alt="SP8DE"
+            class="wordmark"
+          />
+          <div class="brand-kicker">WHITE PAPER SUITE v5.3 · SP8DE-AUDIT-v5.3</div>
+        </div>
+      </a>
+    </div>
+
+    <nav class="vol-tabs" aria-label="White Paper v5.3 Volumes">
+      <a href="SP8DE_White_Paper_Human.html" class="vol-tab">White Paper · Human</a><a href="SP8DE_Yellow_Paper_Formal.html" class="vol-tab">Yellow Paper · Formal</a><a href="SP8DE_Smart_Contract_Audit_Dossier_v2.2.html" class="vol-tab">Audit Dossier · v2.2</a><a href="SP8DE_White_Paper_v5.3.html" class="vol-tab">Vol I · Architecture</a><a href="SP8DE_Technical_Yellow_Paper_v5.3.html" class="vol-tab">Vol II · Yellow Paper</a><a href="SP8DE_Bots_and_Agents_Paper_v5.3.html" class="vol-tab">Vol III · Bots &amp; GitHub Schema</a><a href="SP8DE_Smart_Contract_Audit_v5.3.html" class="vol-tab active">Vol IV · Contract Audit</a>
+    </nav>
+
+    <div class="controls">
+      <div class="vol-tabs" role="group" aria-label="Language Switcher">
+        <a href="SP8DE_Smart_Contract_Audit_v5.3.html" class="vol-tab active">EN</a><a href="SP8DE_Smart_Contract_Audit_v5.3_RU.html" class="vol-tab">RU</a><a href="SP8DE_Smart_Contract_Audit_v5.3_DE.html" class="vol-tab">DE</a><a href="SP8DE_White_Paper_v5.3_ZH.html" class="vol-tab">ZH</a>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Theme Switcher">
+        <button type="button" class="theme-btn active" data-wp-theme="carbon">Carbon</button>
+        <button type="button" class="theme-btn" data-wp-theme="iceblue">White-Blue</button>
+      </div>
+      <button type="button" id="btn-print-wp" class="btn-print">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <nav class="toc-strip" aria-label="Section Table of Contents">
+    <a href="#sec-1-deterministic-static-analysis-250-00" class="toc-pill">Deterministic Static Analysis, 2…</a><a href="#sec-2-1-audit-summary-250-000-fuzz-gates-i" class="toc-pill">1. Audit Summary, 250,000+ Fuzz…</a><a href="#sec-3-2-complete-18-contract-security-wasm" class="toc-pill">2. Complete 18-Contract Security…</a><a href="#sec-4-3-code-level-audit-closures-verified" class="toc-pill">3. Code-Level Audit Closures Ver…</a><a href="#sec-5-4-open-operational-external-review-g" class="toc-pill">4. Open Operational &amp; External R…</a><a href="#sec-6-5-independent-reproduction-commands-" class="toc-pill">5. Independent Reproduction Comm…</a>
+  </nav>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div class="eyebrow">Volume IV · 17-Contract Security Audit &amp; WASM32 Digest Matrix · SP8DE-AUDIT-v5.3</div>
+      <h1 class="serif">SP8DE SMART CONTRACT SECURITY AUDIT &amp; VERIFICATION DOSSIER (<code>SP8DE-AUDIT-v5.3</code>)</h1>
+    </section>
+
+    <section class="act" id="sec-1-deterministic-static-analysis-250-00">
+      <h2 class="serif"><em>Deterministic Static Analysis, <code>250,000+</code> Differential Fuzzing, Integer Solvency &amp; 18-Contract Digest Matrix</em></h2>
+      <p><strong>Document ID:</strong> <code>SP8DE-AUDIT-v5.3</code> — Volume IV · Smart Contract Security &amp; Public Testnet Verification (Expanded <code>v2.2</code> Dossier: <code>SP8DE_Smart_Contract_Audit_Dossier_v2.2.md</code>) <strong>Baseline:</strong> Public Savanna Testnet (<code>*.testnet.sp8de.com</code> · <code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code>) <strong>Companion Volumes:</strong> <a href="SP8DE_White_Paper_v5.3.html">Volume I: Architecture (<code>SP8DE_White_Paper_v5.3.md</code>)</a> · <a href="SP8DE_Technical_Yellow_Paper_v5.3.html">Volume II: Yellow Paper (<code>SP8DE_Technical_Yellow_Paper_v5.md</code>)</a> · <a href="SP8DE_Bots_and_Agents_Paper_v5.3.html">Volume III: Bots &amp; GitHub Schema (<code>SP8DE_Bots_and_Agents_Paper_v5.3.md</code>)</a></p>
+    </section>
+
+    <section class="act" id="sec-2-1-audit-summary-250-000-fuzz-gates-i">
+      <h2 class="serif">1. Audit Summary, <code>250,000+</code> Fuzz Gates &amp; Immutable Track-A Boundary</h2>
+      <ul><li><strong>Audited Targets:</strong> <code>18</code> smart contracts (<code>13</code> C++17 Antelope WASM32 contracts + <code>5</code> Solidity <code>0.8.24</code> Prague EVM contracts).</li><li><strong>Static Analyzer Blocking Findings (<code>CRITICAL</code> / <code>HIGH</code>):</strong> <code>0</code> (<code>cpp_static_analyzer --profile paradice</code>).</li><li><strong>Differential, Property &amp; Foundry Fuzzing:</strong> <code>250,000</code> Python property rounds (<code>arcade_property_fuzzer.py</code>, <code>0</code> unit leak) + <code>250,000</code> C++17 host differential rounds (<code>arcade_differential_fuzzer_tests</code>, <code>0</code> unit leak) + <code>39/39</code> Foundry EVM unit/fuzz suites (<code>Sp8deProtocolFuzz.t.sol</code>, <code>256</code> runs/property).</li><li><strong>Track-A Frozen M8 Core (<code>25</code> Files):</strong> <code>25 / 25</code> files bit-exact (<code>sha256:064d89068ac97363...</code>).</li><li><strong>Floating-Point, Secret &amp; Utility Credit Invariant:</strong> <code>0</code> <code>float</code>/<code>double</code> instructions across all <code>13</code> consensus C++17 WASM32 contracts; <code>0</code> hardcoded secrets; <code>quant.random</code> / <code>qrandom.para</code> balances operate strictly as <strong>prepaid non-transferable utility credits</strong> with <strong>stable utility pricing</strong> (<code>HR-04</code>).</li><li><strong>Honest External Audit Status (<code>C-07</code>):</strong> External Third-Party Security Audit remains explicitly <strong><code>OPEN — NOT YET COMPLETED</code></strong>; this dossier records deterministic internal static, formal-property, and differential fuzz verification.</li></ul>
+    </section>
+
+    <section class="act" id="sec-3-2-complete-18-contract-security-wasm">
+      <h2 class="serif">2. Complete 18-Contract Security &amp; WASM32 / EVM Digest Matrix</h2>
+      <div class="table-wrap"><table><thead><tr><th>Contract</th><th>Chain / Account</th><th>Actions</th><th>Tables</th><th>Blocking</th><th>WASM32 / Solidity Build Digest</th><th>Verified Security Invariant</th></tr></thead><tbody><tr><td><strong><code>spxmigrate</code></strong></td><td><code>spade.migr</code></td><td><code>7</code></td><td><code>2</code></td><td><code>0</code></td><td><code>33,919 B</code> (<code>sha256:e489dcb6c3e0...</code>)</td><td>Zero <code>eosio.token::issue</code> permission; domain-separated 52B/64B Keccak-256 Merkle proof + low-S EIP-191</td></tr><tr><td><strong><code>qrandom</code></strong></td><td><code>quant.random</code></td><td><code>18</code></td><td><code>8</code></td><td><code>0</code></td><td><code>61,447 B</code> (<code>sha256:561b80abc64d...</code>)</td><td>Account-bound prepaid non-transferable utility credits with stable utility pricing (<code>HR-04</code>); R1-R7 40/30/20/10</td></tr><tr><td><strong><code>sp8depoker</code></strong></td><td><code>spade.poker</code></td><td><code>26</code></td><td><code>4</code></td><td><code>0</code></td><td><code>358,812 B</code> (<code>sha256:ca82ca942c89...</code>)</td><td>Zero-rake (<code>rake = 0</code>) demo <code>0,CHIP</code> showcase; FisherYates52 + La Fortuna commit-reveal</td></tr><tr><td><strong><code>qrandom_paradice</code></strong></td><td><code>qrandom.para</code></td><td><code>53</code></td><td><code>21</code></td><td><code>0</code></td><td><code>243,492 B</code> (<code>sha256:bc1a3c20f902...</code>)</td><td>2-tier <code>&lt;HBBI</code> + Batch-A Merkle PoP (<code>reggenhw2</code>), 24h cooldown <code>rekeygen</code> (<code>C-02</code>), Feldman VSS tickets</td></tr><tr><td><strong><code>paradice</code></strong></td><td><code>paradice.app</code></td><td><code>107</code></td><td><code>28</code></td><td><code>0</code></td><td><code>968,591 B</code> (<code>sha256:fe0d4d0030a9...</code>)</td><td>Per-slot Ristretto255 Mental Poker (<code>rekeyslots</code> 96B DLEQ <code>C-01</code>), <code>__uint128_t</code> Quarter-Kelly, 2.85x Spin rejection sampling (<code>C-05</code>), &gt;=15% Bot Vaults</td></tr><tr><td><strong><code>agentguard</code></strong></td><td><code>spade.guard</code></td><td><code>14</code></td><td><code>5</code></td><td><code>0</code></td><td><code>51,563 B</code> (<code>sha256:181b35eada43...</code>)</td><td><code>SP8DE_INTENT_V1</code> policy constitution, bans <code>0xa22cb465</code> &amp; <code>0x87517c45</code>, <code>1.0 s</code> <code>pauseagent</code>, 7d <code>@owner</code> recovery</td></tr><tr><td><strong><code>l1guardian</code></strong></td><td><code>spade.l1g / spade.frost</code></td><td><code>15</code></td><td><code>7</code></td><td><code>0</code></td><td><code>101,846 B</code> (<code>sha256:f62ee63aa9d8...</code>)</td><td>BIP-327 2-nonce MuSig2 + RFC 9591 FROST, 50,000 SPX bond (<code>35d</code> unbond &gt; <code>30d</code> escape), pure-C++17 BIP-340 slashing</td></tr><tr><td><strong><code>sp8de_htlc</code></strong></td><td><code>spade.htlc</code></td><td><code>14</code></td><td><code>4</code></td><td><code>0</code></td><td><code>61,764 B</code> (<code>sha256:839aba13a7c1...</code>)</td><td>Immutable <code>protocol_fee_bps == 0</code> (<code>EOS-INV-HTLC-ZERO-FEE</code>), SHA-256 HTLC + 33B Schnorr adaptor swaps</td></tr><tr><td><strong><code>spadegov</code></strong></td><td><code>spade.gov</code></td><td><code>18</code></td><td><code>6</code></td><td><code>0</code></td><td><code>56,254 B</code> (<code>sha256:b8d1e8e721a5...</code>)</td><td><code>__uint128_t</code> quorum/supermajority, <code>govstakes + generators + govproxies</code>, <code>72h</code> anti-vote-hop cooldown, <code>&gt;=48h</code> <code>eosio.msig</code> timelock</td></tr><tr><td><strong><code>sp8de_roulette</code></strong></td><td><code>spade.roul</code></td><td><code>18</code></td><td><code>6</code></td><td><code>0</code></td><td><code>97,574 B</code> (<code>sha256:85ea13753981...</code>)</td><td>Zero-bias 37-pocket wheel (<code>REJECT_LIMIT_37 = 4,294,967,289</code>), French <em>La Partage</em>, Quarter-Kelly 37-pocket pre-lock, <code>EntropyPoolMode</code> <code>0..3</code>, <code>@spade.play</code></td></tr><tr><td><strong><code>sp8de_arcade</code></strong></td><td><code>spade.arcade</code></td><td><code>27</code></td><td><code>8</code></td><td><code>0</code></td><td><code>161,781 B</code> (<code>sha256:195864876528...</code>)</td><td>16-bit photonic Plinko (<code>8R/12R/16R</code> exact <code>9900 bps</code> RTP) + Feldman VSS Crash (<code>__uint128_t</code> inverse-CDF <code>10,100..100,000,000</code> bps), Quarter-Kelly</td></tr><tr><td><strong><code>sp8de_blackjack</code></strong></td><td><code>spade.bj21</code></td><td><code>27</code></td><td><code>6</code></td><td><code>0</code></td><td><code>142,824 B</code> (<code>sha256:58ac532b7d20...</code>)</td><td>Committed 312-card 6-deck shoe (<code>344B</code> <code>H_shoe</code> SHA-256 + cut-card <code>104..260</code> non-equivocation), S17 <code>3:2</code>/Split/Double conservation</td></tr><tr><td><strong><code>spade_cert</code></strong></td><td><code>spade.cert</code></td><td><code>18</code></td><td><code>7</code></td><td><code>0</code></td><td><code>102,266 B</code> (<code>sha256:1817703aa099...</code>)</td><td>Spin #4 <code>2..5</code> rolling multi-family PQ key rings (FIPS 204 ML-DSA-65/87 + pure-SHA-256 WOTS+ + low-S P-256, <code>wots_next_index</code> anti-reuse, <code>1.0 s</code> <code>emergfreeze</code>) + §7.4 Enterprise PKI (<code>100%</code> Victim-First Restitution + <code>50/30/20</code> excess split)</td></tr><tr><td><strong><code>Sp8deAgentPaymaster</code></strong></td><td><code>EVM ERC-4337 Paymaster</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>23,131 B .sol</code> (<code>sha256:e999d5d02fc6...</code>)</td><td><code>ERC-7562</code>-compliant gas sponsorship with bounded deposit accounting</td></tr><tr><td><strong><code>Sp8deAtomicSwap</code></strong></td><td><code>EVM HTLC / Adaptor</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>10,140 B .sol</code> (<code>sha256:679101028c75...</code>)</td><td>Immutable <code>0 bps</code> cross-chain ETH/ERC-20 HTLC with <code>code.length &gt; 0</code> &amp; SafeERC20 balance-delta checks</td></tr><tr><td><strong><code>Sp8deQuantumSmartAccount</code></strong></td><td><code>EVM ERC-4337 v0.7</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>70,848 B .sol</code> (<code>sha256:230755d3344a...</code>)</td><td><code>solc 0.8.24</code> ERC-4337 v0.7 verified via EIP-7951 P-256 (<code>0x0100</code>) + EIP-2537 BLS12-381 (<code>0x000b..0x0011</code>) + <code>C-04</code> parent link + 30d escape</td></tr><tr><td><strong><code>SPXBurnEscrow</code></strong></td><td><code>EVM Track-A Frozen Escrow</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>5,877 B .sol</code> (<code>sha256:83ad2252f228...</code>)</td><td>Frozen Track-A M8 reference escrow (<code>064d8906...</code>)</td></tr><tr><td><strong><code>SPXBurnEscrowV2</code></strong></td><td><code>EVM Migration Escrow v2</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>6,667 B .sol</code> (<code>sha256:fd00cd7b505d...</code>)</td><td>Zero-admin-drain 1:1 ERC-20 burn escrow with replay-protected destination account binding</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-4-3-code-level-audit-closures-verified">
+      <h2 class="serif">3. Code-Level Audit Closures Verified in <code>v5.3</code> / <code>v2.2</code></h2>
+      <div class="table-wrap"><table><thead><tr><th>Closure ID</th><th>Status</th><th>Engineering Resolution</th></tr></thead><tbody><tr><td><strong><code>C-01</code></strong></td><td><code>CLOSED_IN_CODE</code></td><td>paradice::rekeyslots verifies all 52 per-slot 96B Chaum-Pedersen DLEQ proofs on-chain</td></tr><tr><td><strong><code>C-02</code></strong></td><td><code>CLOSED_IN_CODE</code></td><td>qrandom_paradice::submitbatch verifies per-batch P-256 signatures + 24h cooldown rekeygen rotation via genkeyrots</td></tr><tr><td><strong><code>C-04</code></strong></td><td><code>CLOSED_IN_CODE</code></td><td>ShipStreamProcessor &amp; Sp8deQuantumSmartAccount.sol enforce parent_block_id == qc1_block_id continuity</td></tr><tr><td><strong><code>C-05</code></strong></td><td><code>CLOSED_IN_CODE</code></td><td>32-bit zero-bias rejection sampling across Spin (4,294,000,000) &amp; Roulette 37-pocket wheel (4,294,967,289)</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-5-4-open-operational-external-review-g">
+      <h2 class="serif">4. Open Operational &amp; External Review Gates Prior to Mainnet Cutover</h2>
+      <div class="table-wrap"><table><thead><tr><th>Gate ID</th><th>Category</th><th>Status</th><th>Requirement</th></tr></thead><tbody><tr><td><strong><code>C-03</code></strong></td><td><code>ops_decentralization</code></td><td><code>OPEN — OPERATIONAL GATE</code></td><td>Enroll &gt;= 3 independent geographic QCicada operators prior to mainnet</td></tr><tr><td><strong><code>C-06</code></strong></td><td><code>governance_ceremony</code></td><td><code>OPEN — OPERATIONAL GATE</code></td><td>Transition contract authority to 15/21 eosio.prods@active + &gt;= 48h eosio.msig timelock</td></tr><tr><td><strong><code>C-07</code></strong></td><td><code>external_review</code></td><td><code>OPEN — NOT YET COMPLETED</code></td><td>External Third-Party Security Audit (OPEN — NOT YET COMPLETED): independent cryptographic &amp; smart contract sign-off</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-6-5-independent-reproduction-commands-">
+      <h2 class="serif">5. Independent Reproduction Commands (Public Testnet Reviewers)</h2>
+      <p>External auditors and community engineers can reproduce every check locally:</p>
+      <pre class="wire mono"><code># 1. Run static analyzer across all 13 C++17 WASM32 &amp; 5 Solidity EVM contract targets
+python3 -m security.contract_audit.cpp_static_analyzer --root . --profile paradice --json
+
+# 2. Verify audit dossier &amp; Track-A M8 25-file SHA-256 non-mutation
+python3 scripts/run_public_contract_audit.py --check
+
+# 3. Run 250,000-round Python &amp; C++17 differential property fuzzers + Foundry EVM fuzz suite
+python3 -m security.contract_audit.arcade_property_fuzzer --iterations 250000 --json
+ctest --test-dir build_linux/contract_tests --output-on-failure
+(cd contracts_eth &amp;&amp; forge test)
+
+# 4. Verify Zig WASM32 deterministic build &amp; Workspace Hard-Rule Gate Scanner
+python3 scripts/build_contracts_wasm32_zig.py
+python3 security/audits/gate_scanner.py --require-m8-roots --paradice-prod --json</code></pre>
+    </section>
+
+    <footer class="wp-footer">
+      <div>
+        <strong>SP8DE Protocol · White Paper Suite v5.3 (SP8DE-AUDIT-v5.3)</strong> —
+        Zero-CDN Strict-CSP Dual-Theme Edition. Prior archives (<code>White paper V3/</code>, <code>White paper V4/</code>) preserved untouched.
+      </div>
+      <div><code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code> · Apache-2.0</div>
+    </footer>
+  </main>
+
+  <script src="assets/wp-v53.js"></script>
+</body>
+</html>

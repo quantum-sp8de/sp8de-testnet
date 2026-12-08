@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# SP8DE Unified CLI POSIX Root Shim (v2.2.0 — Zero-Key-Visibility)
+# SP8DE Unified CLI POSIX Root Shim (v2.4.0 — Zero-Key-Visibility)
 set -euo pipefail
 set +x
 umask 077

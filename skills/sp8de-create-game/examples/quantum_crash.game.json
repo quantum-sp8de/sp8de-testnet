@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "game_slug": "quantum_crash",
+  "title": "Quantum Non-Abortable Crash",
+  "archetype": "crash",
+  "contract_name": "sp8de_crash",
+  "contract_account": "crash.spade",
+  "token_contract": "eosio.token",
+  "token_symbol": "4,SPX",
+  "modulus": 1000000,
+  "house_edge_bps": 100,
+  "protocol_fee_bps": 0,
+  "max_exposure_bps": 2500,
+  "max_payout_bps": 1000000,
+  "min_wager_units": 1000,
+  "max_wager_units": 5000000,
+  "default_pool_mode": 0,
+  "min_quorum_k": 1,
+  "domain_tag": "SP8DE_CRASH_V1"
+}

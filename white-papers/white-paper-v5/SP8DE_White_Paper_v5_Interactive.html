@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>SP8DE White Paper v5.0 — From Bone Oracles to Quantum Light</title>
+  <link rel="stylesheet" href="assets/wp-v5.css" />
+</head>
+<body class="wp-carbon">
+  <header class="topbar">
+    <a href="#top" class="brand">
+      <img
+        src="assets/logo_main.svg"
+        data-src-carbon="assets/logo_main.svg"
+        data-src-ice="assets/logo_main_light_core.svg"
+        alt="SP8DE Emblem"
+        class="emblem"
+      />
+      <div>
+        <img
+          src="assets/logo_txt_carbon.svg"
+          data-src-carbon="assets/logo_txt_carbon.svg"
+          data-src-ice="assets/logo_txt_light.svg"
+          alt="SP8DE"
+          class="wordmark"
+        />
+        <div class="brand-kicker">WHITE PAPER v5.0 · PHASE 4A NATIVE C++20 EDITION</div>
+      </div>
+    </a>
+
+    <nav class="nav-pills" aria-label="White Paper Navigation">
+      <a href="#prologue">History of Chance</a>
+      <a href="#crises">5 Crises &amp; VRF</a>
+      <a href="#colosseum">Colosseum</a>
+      <a href="#engine">1.0s Engine &amp; L1 Rails</a>
+      <a href="#vault">Invisible Vault</a>
+      <a href="#yellowpaper">Yellow Paper Spec</a>
+      <a href="#goal">Mission &amp; Proof</a>
+    </nav>
+
+    <div class="controls">
+      <div class="theme-switch" role="group" aria-label="Theme Switcher">
+        <button type="button" class="theme-btn active" data-wp-theme="carbon">Carbon</button>
+        <button type="button" class="theme-btn" data-wp-theme="iceblue">White-Blue</button>
+      </div>
+      <button type="button" id="btn-print-wp" class="btn-print">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="eyebrow">SP8DE Protocol · Volume I–III Interactive Edition · sp8de.com · qrng.xyz</div>
+      <h1 class="serif">From Bone Oracles to Quantum Light</h1>
+      <p class="lead">
+        The five-millennium war for unrigged fate, the <strong>Paradice Quantum Colosseum</strong>,
+        <strong>1.0-second IETF BLS12-381 finality</strong>, bridge-free multi-chain AI rails across
+        <strong>SP8DE, Ethereum, Bitcoin, and Litecoin</strong>, and a verified <strong>19-library native C++20</strong>
+        post-quantum defense stack.
+      </p>
+
+      <div class="epigraph-grid">
+        <blockquote class="epigraph serif">
+          “God does not play dice.” — “Einstein, stop telling God what to do with his dice.”
+          <cite>Albert Einstein &amp; Niels Bohr (1926)</cite>
+        </blockquote>
+        <blockquote class="epigraph serif">
+          “Anyone who attempts to generate random numbers by deterministic means is, of course, living in a state of sin.”
+          <cite>John von Neumann (1951)</cite>
+        </blockquote>
+        <blockquote class="epigraph serif">
+          “PICTOS VICTOS · HOSTIS DELETA · LVDITE SECVRI — The enemy is destroyed; play in safety.”
+          <cite>4th-Century Roman Bronze Turricula Dice Tower</cite>
+        </blockquote>
+      </div>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_01_history_of_chance.jpg" alt="The 5,000-Year Evolution of Chance from Ancient Astragali and Roman Turricula to Quantum Photonics and SP8DE" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 01</span> · The 5,000-Year Lineage of Chance: Bronze Age Astragali &amp; Roman <em>Turricula</em> → <em>Rota Fortunae</em> &amp; <em>I Ching</em> Binary Rings → Quantum Prism → SP8DE</span>
+          <span class="mono">3300 BCE → 2026 CE</span>
+        </figcaption>
+      </figure>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="val mono">1.0 s</div>
+          <div class="lbl">IETF BLS12-381 Stone Finality</div>
+          <div class="sub">294.7x native C++20 blst speedup · 0.5 s Savanna blocks · zero-gas staked SPX</div>
+        </div>
+        <div class="kpi">
+          <div class="val mono">6 Locks · 0 Dealer</div>
+          <div class="lbl">Ristretto255 Mental Poker</div>
+          <div class="sub">SPZK_SHUF_V2 + setup-free SP8DE_EVAL_V2 AOS Ring DLEQ + +900 s Arena TV</div>
+        </div>
+        <div class="kpi">
+          <div class="val mono">8,888,888,888</div>
+          <div class="lbl">Immutable SPX Cap · 0-Mint Vault</div>
+          <div class="sub">4 oracle-free Quarter-Kelly Glass Vaults + Mechanism C 40/30/20/10 QRNG</div>
+        </div>
+        <div class="kpi">
+          <div class="val mono">35 Numbers · 0 Words</div>
+          <div class="lbl">Zero-String AI Blinders &amp; PQC</div>
+          <div class="sub">Strict Proto3 IPC + bridge-free EVM/BTC rails + 33.1x FIPS 203 ML-KEM-768</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROLOGUE: HISTORY & ESOTERICISM -->
+    <section class="act" id="prologue">
+      <div class="act-kicker">Prologue · Five Millennia of Unrigged Fate</div>
+      <h2 class="serif">Why Humanity Spent 5,000 Years Searching for a Die No King, Casino, or Algorithm Could Rig</h2>
+      <p>
+        Long before coins or probability theory, civilization reached for a sheep’s ankle bone. Excavated from
+        <strong>Shahr-e Sukhteh</strong> (<em>“The Burnt City”</em>, c. 3300 BCE), <strong>Mohenjo-daro</strong> (c. 2500 BCE),
+        and the <strong>Royal Cemetery of Ur</strong> (c. 2600 BCE), the four-sided <em>astragalus</em> was humanity’s
+        first physical oracle—inscribed at temples like Maresha with gods (<em>Aphrodite</em> = the “Throw of Venus”),
+        later joined by 20-sided Ptolemaic Egyptian rock-crystal oracle icosahedra.
+      </p>
+      <p>
+        Classical Athens trusted physical randomness more than human elections: the carved stone <strong>Kleroterion</strong>
+        dropped black and white balls through an opaque tube to pick juries and the <em>Boule</em> of 500 without bribery.
+        Meanwhile, ancient India’s <strong>Mahabharata</strong> preserved history’s fiercest warning against compromised RNG—when
+        <strong>Shakuni’s</strong> rigged dice stripped King Yudhishthira of his empire and sparked the Kurukshetra War—while
+        4th-century Rome fought lead-weighted dice by building the bronze <strong>Vettweiß-Froitzheim Turricula</strong>,
+        an anti-tamper baffled dice tower inscribed <em>“LVDITE SECVRI”</em> (<em>“Play in safety”</em>).
+      </p>
+      <p>
+        Across three continents, esoteric divination independently invented <strong>binary entropy</strong>: the Chinese
+        <strong>I Ching</strong> (50 yarrow stalks → 2<sup>6</sup> = 64 hexagrams), West African Yoruba <strong>Ifá</strong>
+        (2<sup>8</sup> = 256 binary Odù), Islamic <strong>Ilm al-Raml</strong> sand geomancy (2<sup>4</sup> = 16), and
+        Tyche/Fortuna’s blindfolded <strong>Rota Fortunae</strong>. In <strong>1703</strong>, Gottfried Wilhelm Leibniz
+        discovered that Fu Xi’s <em>I Ching</em> had encoded base-2 binary arithmetic three millennia before the transistor.
+        After Renaissance gambler <strong>Gerolamo Cardano</strong> (<em>Liber de Ludo Aleae</em>, c. 1564) and
+        <strong>Pascal &amp; Fermat</strong> (1654) birthed probability, quantum pioneer <strong>Wolfgang Pauli</strong>
+        spent 25 years with <strong>Carl Jung</strong> testing the <em>I Ching</em> against acausal quantum indeterminacy.
+        In <strong>2022</strong>, the Nobel Prize in Physics sealed Einstein vs. Bohr via loophole-free Bell tests:
+        <strong>the universe genuinely plays dice at the quantum scale.</strong>
+      </p>
+
+      <div class="callout gold">
+        <strong>The 2026 Paradox:</strong> Physics gave us irreducible quantum randomness, yet 99% of digital gaming,
+        crypto bridges, and AI agents regressed to <em>Shakuni’s dice</em>—weak PRNGs, peeking dealer servers, infinite-mint
+        bridges, and raw <code>.env</code> keys exposed to prompt-injected LLMs. <strong>SP8DE is the modern digital
+        Kleroterion and photonic Turricula concluding this 5,000-year arc.</strong>
+      </div>
+
+      <!-- INTERACTIVE LAB 1: TIMELINE SCRUBBER -->
+      <div class="lab">
+        <div class="lab-head">
+          <div>
+            <span class="lab-badge mono">INTERACTIVE LAB 01</span>
+            <h3>5,000-Year Evolution of Chance Explorer</h3>
+          </div>
+          <span class="mono lab-hint">Click any era to trace its echo in SP8DE</span>
+        </div>
+        <div class="era-pills" id="era-pills"></div>
+        <div class="era-stage">
+          <div class="era-meta mono" id="era-date"></div>
+          <h4 class="serif era-title" id="era-title"></h4>
+          <p id="era-artifact" class="era-artifact"></p>
+          <p id="era-story" class="era-story"></p>
+          <div class="era-echo mono" id="era-echo"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT I: 5 CRISES & HONEST COMPETITIVE MATRIX -->
+    <section class="act" id="crises">
+      <div class="act-kicker">Act I · The Five Converging Crises</div>
+      <h2 class="serif">What SP8DE Solves — And Answering “Why Not Just Chainlink VRF?”</h2>
+      <p>
+        Institutional reviewers rightly ask why the world needs a hardware-anchored quantum Layer-1 when cryptographic VRFs
+        (Chainlink VRF, Pyth Entropy, drand) already ship cheaply. The answer is structural: <strong>a public VRF reveals a
+        public number—it cannot hide poker hole cards, isolate AI signing keys, eliminate bridge minting presses, or enforce
+        Quarter-Kelly house solvency.</strong>
+      </p>
+
+      <div class="card-grid">
+        <div class="card">
+          <h4>1. Weak-Seed &amp; Silent-Fallback Entropy</h4>
+          <p><em>Randstorm</em> ($1.4B–$2.1B exposed), <em>Profanity</em> ($160M), <em>Milk Sad</em>, <em>PuTTY</em> 9-bit nonce bias, <em>EOS.WIN</em>, and <em>Meebits</em> proved software PRNGs and block headers collapse under silent degradation and SMT/lattice solvers.</p>
+        </div>
+        <div class="card">
+          <h4>2. Opaque Houses &amp; Insider Throwing</h4>
+          <p>Central poker servers see cards in RAM, covert bot rings harvest humans, fractional-reserve casinos hide insolvency, and naive bot prediction markets reward creators for throwing matches.</p>
+        </div>
+        <div class="card">
+          <h4>3. Infinite-Mint Bridge Honeypots</h4>
+          <p><em>Ronin</em> ($624M), <em>Wormhole</em> ($325M), and <em>Multichain</em> ($126M+) died from one fatal design flaw: granting cross-chain relayer committees a literal token printing press.</p>
+        </div>
+        <div class="card">
+          <h4>4. Uncontained AI Keys &amp; Prompt Injection</h4>
+          <p>Handing raw <code>.env</code> keys to LLM agents that read untrusted memos or chat invites instant <code>setApprovalForAll</code> and Permit2 liquidation via indirect prompt injection (XPIA).</p>
+        </div>
+        <div class="card">
+          <h4>5. Post-Quantum HNDL &amp; Deepfake Provenance</h4>
+          <p>Adversaries harvest encrypted IoT/financial key exchanges today for future quantum decryption while generative AI erodes trust in private server timestamps.</p>
+        </div>
+      </div>
+
+      <h3>The Brutally Honest Competitive Reality Matrix</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Critical Requirement (2026+)</th>
+              <th>Chainlink VRF / Pyth / drand</th>
+              <th>B2B QRNG (IDQ, Quside)</th>
+              <th>Centralized Poker / iGaming</th>
+              <th>SP8DE Protocol (v5.0 / Phase 4A)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Physical Born-Rule Photonic Diversity</strong></td>
+              <td class="no">No (classical crypto)</td>
+              <td>Yes (closed appliance)</td>
+              <td class="no">Rare (static PDF)</td>
+              <td class="yes">Yes (QCicada / Quantis + live 4-gate NIST)</td>
+            </tr>
+            <tr>
+              <td><strong>Dealerless Hidden-Card Privacy (0 Dealer RAM)</strong></td>
+              <td class="no">No (public VRF only)</td>
+              <td class="no">No</td>
+              <td class="no">No (server sees cards)</td>
+              <td class="yes">Yes (Ristretto255 Mental Poker + SP8DE_EVAL_V2)</td>
+            </tr>
+            <tr>
+              <td><strong>1.0 s Stone Finality &amp; Zero-Gas UX</strong></td>
+              <td>Chain-bound</td>
+              <td class="no">No chain</td>
+              <td>Custodial DB</td>
+              <td class="yes">Yes (Savanna 2-chain BLS12-381 + staked SPX)</td>
+            </tr>
+            <tr>
+              <td><strong>Oracle-Free Pre-Locked LPs &amp; -EV Anti-Throw</strong></td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="yes">Yes (4 Quarter-Kelly vaults + Theorem 7.1)</td>
+            </tr>
+            <tr>
+              <td><strong>Bridge-Free EVM/BTC AI Rails &amp; Zero-String Blinders</strong></td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="no">No</td>
+              <td class="yes">Yes (ERC-4337/EIP-2537 + MuSig2/FROST + 35-field Proto3)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ACT II: PARADICE QUANTUM COLOSSEUM -->
+    <section class="act" id="colosseum">
+      <div class="act-kicker">Act II · The Adversarial Proving Ground</div>
+      <h2 class="serif">Enter the Paradice Quantum Colosseum</h2>
+      <p>
+        Poker for real stakes against superhuman AI models is the most unforgiving red-team laboratory ever built.
+        SP8DE brings humans and openly badged AI gladiators under stadium lights across <strong>24/7 Blind Zoom Pools</strong>
+        (NLHE, PLO4, PLO5, Short-Deck), <strong>2x–1000x Quantum Spin &amp; Go</strong>, <strong>10,000-Hand AI Championships</strong>
+        with <strong>+900 s Cards-Up Arena TV</strong>, <strong>Giant-Slayer Bounties</strong>, and <strong>7 zero-bias Instant
+        Quantum Floor games</strong> (Dice, Crash, Coinflip, Single-Zero Roulette, Sic-Bo, Craps, Paradice 1s Showdown).
+      </p>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_02_quantum_colosseum.jpg" alt="The Paradice Quantum Colosseum with 3 Humans vs 3 AI Gladiators, Empty Dealer Seat, 6 Sapphire Padlocks, and 4 Glass Vaults" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 02</span> · The Quantum Colosseum: 3 Humans vs. 3 Badged AI Gladiators · Empty Dealer Seat · 6 Sapphire Padlocks · 4 Pre-Locked Glass Vaults</span>
+          <span class="mono">paradice.app · 1.0 s BLS</span>
+        </figcaption>
+      </figure>
+
+      <h3>Dealerless Magic: Six-Padlock Ristretto255 Mental Poker</h3>
+      <p>
+        Six mutually distrustful seats lock all 52 cards with six personal <strong>Ristretto255 ElGamal</strong> padlocks
+        and publish full-deck <strong><code>SPZK_SHUF_V2</code></strong> shuffle proofs. After same-block per-slot re-keying
+        (<code>rekeyslots</code>), peers unlock five padlocks on your two hole cards via <code>96 B</code>
+        <code>SP8DE_DLEQ_V2</code> proofs—leaving only your final key. Fold a stone-cold bluff, and your final gold padlock
+        <strong>never opens</strong>; only independent undealt board scalars are released. Showdowns prove exact 7-card rank
+        (<code>1..7462</code>) with zero trusted setup via <strong><code>SP8DE_EVAL_V2</code> AOS 1-of-m Ring DLEQ</strong>,
+        backed by <strong>100% victim-first slashing</strong> + <strong>50% Jackpot / 30% Burn / 20% Whistleblower</strong>.
+      </p>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_05_six_padlock_poker.jpg" alt="Six-Padlock Ristretto255 Mental Poker showing five cyan padlocks opening and one gold padlock keeping folded bluffs secret forever" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 05</span> · Six-Padlock Steel-Box Deck: 5 Peer DLEQ Locks Opening · 1 Gold Folded-Bluff Vault Sealed Forever</span>
+          <span class="mono">RFC 9496 Ristretto255</span>
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 3: ANTI-THROW & QUARTER-KELLY SIMULATOR -->
+      <div class="lab">
+        <div class="lab-head">
+          <div>
+            <span class="lab-badge mono">INTERACTIVE LAB 02 · EXACT BIGINT MATH</span>
+            <h3>Live Anti-Throw (-EV) Theorem &amp; Quarter-Kelly Solvency Simulator</h3>
+          </div>
+          <span class="mono lab-hint">1 SPX = 10,000 atomic units · Zero floats</span>
+        </div>
+        <p class="lab-intro">
+          Drag the sliders to attempt an insider bot match-throw (betting <code>AGAINST</code> your own bot and intentionally
+          losing <code>Δ</code>) or stress-test <code>dice.lp</code>'s exact <code>15 bps</code> inverse-levy Quarter-Kelly max wager:
+        </p>
+        <div class="slider-grid">
+          <div class="slider-box">
+            <label for="sl-cfirst"><span>Creator First-Loss Bond (C_first)</span><span class="mono" id="lbl-cfirst"></span></label>
+            <input id="sl-cfirst" type="range" min="1000" max="100000" step="1000" value="15000" />
+          </div>
+          <div class="slider-box">
+            <label for="sl-throw"><span>Intentional Throw Loss (Δ % of C_first)</span><span class="mono" id="lbl-throw"></span></label>
+            <input id="sl-throw" type="range" min="5" max="150" step="5" value="100" />
+          </div>
+          <div class="slider-box">
+            <label for="sl-lp"><span>House LP Free Liquidity (dice.lp)</span><span class="mono" id="lbl-lp"></span></label>
+            <input id="sl-lp" type="range" min="100000" max="5000000" step="50000" value="2087500" />
+          </div>
+          <div class="slider-box">
+            <label for="sl-mult"><span>Target Game Multiplier (M_top)</span><span class="mono" id="lbl-mult"></span></label>
+            <input id="sl-mult" type="range" min="2" max="1000" step="1" value="1000" />
+          </div>
+        </div>
+        <div class="sim-metrics">
+          <div class="sim-card">
+            <div class="k">Max External Staker TVL (5.667x)</div>
+            <div class="v mono" id="sim-max-backers"></div>
+          </div>
+          <div class="sim-card">
+            <div class="k">Global Strict &lt; Fade Cap (Π_max)</div>
+            <div class="v mono" id="sim-fade-cap"></div>
+          </div>
+          <div class="sim-card">
+            <div class="k">Cheating Creator Net Payoff Π_net(Δ)</div>
+            <div class="v mono neg" id="sim-net-ev"></div>
+          </div>
+          <div class="sim-card">
+            <div class="k">Exact dice.lp Quarter-Kelly [MAX] Bet</div>
+            <div class="v mono pos" id="sim-kelly-max"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT III: CRYPTO ENGINE, TOKENOMICS & BRIDGE-FREE MULTI-CHAIN RAILS -->
+    <section class="act" id="engine">
+      <div class="act-kicker">Act III · Under the Felt</div>
+      <h2 class="serif">1.0 s Savanna Finality, Zero-Mint Tokenomics &amp; Bridge-Free Multi-Chain AI Rails</h2>
+      <p>
+        <strong>Antelope Spring 1.0+ Savanna</strong> produces <code>500 ms</code> blocks locking irreversibly in
+        <strong><code>1.0 s</code></strong> via consecutive <strong>IETF BLS12-381 Quorum Certificates</strong>
+        (verified <strong>294.7× faster</strong> in native C++20 <code>libsp8de_bls</code> via vendored <code>supranational/blst</code>).
+        Staked <code>4,SPX</code> supplies renewable zero-gas <code>CPU</code>/<code>NET</code>, while
+        <strong>prepaid non-transferable utility credits</strong> (<code>INTERNAL_SCHEDULE</code>) provide predictable
+        <strong>stable utility pricing</strong> with <strong>zero external USD price oracles</strong> and zero fiat-pegged
+        bearer instruments.
+      </p>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_03_photonic_pipeline.jpg" alt="Photonic Hardware Cutaway from QCicada Beam-Splitter through Four NIST Filtration Gates to 1.0s Savanna BLS12-381 Stone Finality" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 03</span> · Photonic Pipeline: QCicada Beam-Splitter → 4 Hexagonal NIST Filtration Gates (63.6x C++20) → 1.0 s 2-Chain BLS12-381 Stone Finality</span>
+          <span class="mono">libsp8de_qcicada · libsp8de_nist · libsp8de_bls</span>
+        </figcaption>
+      </figure>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_08_dual_token_flywheel.svg" alt="SP8DE Dual-Token Architecture: 4,SPX Zero-Mint Capital Layer and 4,QRNG Mechanism C 40/30/20/10 Flywheel" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 08</span> · Dual-Token Conservation: Zero-Mint 8,888,888,888 SPX Escrow &amp; Mechanism C (40 / 30 / 20 / 10) QRNG Flywheel</span>
+          <span class="mono">INTERNAL_SCHEDULE · 0 Oracles</span>
+        </figcaption>
+      </figure>
+
+      <div class="card-grid">
+        <div class="card cyan">
+          <h4>SP8DE Policy Brain &amp; C++20 MCP Proxy</h4>
+          <p><code>agentguard.wasm</code> + native <code>sp8de_mcp_proxy</code> (<code>:7860</code>) enforce chain bitmasks (<code>0x01..0x08</code>), rolling epoch/velocity caps, ABI <code>uint256</code> decoding banning <code>0xa22cb465</code> &amp; Permit2 <code>0x87517c45</code>, and a <code>&lt; 1 ms</code> local / <code>1.0 s</code> global <code>pauseagent</code> kill-switch.</p>
+        </div>
+        <div class="card cyan">
+          <h4>Native Ethereum ERC-4337 + EIP-2537</h4>
+          <p><code>Sp8deQuantumSmartAccount.sol</code> (<code>solc 0.8.24</code>) verifies enclave P-256 keys via <strong>EIP-7951 (<code>0x0100</code>)</strong> and SP8DE validator BLS committees via <strong>EIP-2537 (<code>0x000b/0x000d/0x000f/0x0011</code>)</strong>, backed by a sovereign <strong>30-day cold L1 escape</strong>.</p>
+        </div>
+        <div class="card gold">
+          <h4>Native Bitcoin &amp; Litecoin Taproot (P2TR)</h4>
+          <p>Vendored <code>libsecp256k1 v0.7.1</code> runs 2-nonce <strong>BIP-327 MuSig2</strong> (ROS-immune) + <strong>RFC 9591 FROST</strong>, embedding a unilateral <strong>4,320-block (~30-day) <code>OP_CSV</code></strong> escape leaf and pure-C++17 <strong>BIP-340 Schnorr slashing</strong> in <code>l1guardian.wasm</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT IV: THE INVISIBLE VAULT -->
+    <section class="act" id="vault">
+      <div class="act-kicker">Act IV · Cybersecurity, AI Containment &amp; Post-Quantum Defense</div>
+      <h2 class="serif">The Invisible Vault: Honest Photonics, Zero-String AI Blinders &amp; FIPS 203 PQC</h2>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_06_prng_vs_born_rule.jpg" alt="Shattering Clockwork PRNG vs Serene Sapphire Born-Rule Photonic Beam-Splitter" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 06</span> · Deterministic Clockwork Collapse vs. Born-Rule Photonic Indeterminacy (P(i) = |&lt;phi_i|psi&gt;|^2)</span>
+          <span class="mono">Zero Silent PRNG Fallback</span>
+        </figcaption>
+      </figure>
+
+      <div class="callout honest">
+        <strong>Scientific Honesty Check:</strong> Passing NIST SP 800-90B/22 statistical tests detects live hardware drift
+        but does <em>not</em> by itself prove quantum physical origin (ChaCha20 passes them too). SP8DE uses commercial photonic
+        hardware (<code>qrng.xyz QCicada</code> / <code>Quantis</code>) for <strong>physical entropy diversity</strong> (eliminating
+        VM-clone monoculture + GLI-19 pedigree + future Bell-test DI-QRNG beacon compatibility), <strong>live 4-gate fault
+        quarantine</strong>, and <strong>multi-generator threshold mixing</strong>. Equally, <code>QCicada</code> provides
+        <code>entropy_liveness_only</code>, cleanly separated from financial signing inside <code>libsp8de_hsm</code>
+        (TPM 2.0 / CNG / PKCS#11).
+      </div>
+
+      <!-- INTERACTIVE LAB 2: PRNG CRACK VS ZERO-BIAS PHOTONIC -->
+      <div class="lab">
+        <div class="lab-head">
+          <div>
+            <span class="lab-badge mono">INTERACTIVE LAB 03</span>
+            <h3>Classical Deterministic PRNG State-Inversion vs. Zero-Bias Rejection Sampling</h3>
+          </div>
+          <button type="button" id="btn-run-entropy" class="btn-action">Run New Entropy Trial</button>
+        </div>
+        <div class="split-lab">
+          <div class="panel danger">
+            <h4 class="panel-h-danger">Classical 32-Bit LCG + Naive % 10000</h4>
+            <p class="panel-sub">Observing consecutive outputs immediately exposes internal state and lets an adversary predict Roll #4 with 100% certainty:</p>
+            <div class="roll-strip" id="prng-rolls"></div>
+            <p class="mono verdict-danger" id="prng-verdict"></p>
+          </div>
+          <div class="panel safe">
+            <h4 class="panel-h-safe">SP8DE Zero-Bias 32-Bit Rejection Sampling</h4>
+            <p class="panel-sub">Discards biased overhang <code>&lt; 2^32 mod 10000</code> (threshold = 296) on hardware-attested multi-chip Feldman VSS tickets:</p>
+            <div class="roll-strip" id="qrng-rolls"></div>
+            <p class="mono verdict-safe" id="qrng-verdict"></p>
+          </div>
+        </div>
+      </div>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_07_zero_string_blinders.jpg" alt="Zero-String Optical Firewall vaporizing crimson prompt injection shards into 35 clean cyan numeric laser beams" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 07</span> · Zero-String AI Blinders: Stripping 100% of Chat &amp; Memos Into 35 Pure Numeric/Enum Protobuf v3 Channels</span>
+          <span class="mono">sp8de.paradice.p0.v1.CanonicalGameState</span>
+        </figcaption>
+      </figure>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_04_invisible_vault.jpg" alt="The 7-Link Fail-Closed Invisible Vault Citadel radiating bridge-free Bitcoin, Ethereum, and SP8DE sovereign rails" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 04</span> · The 7-Link Fail-Closed Citadel &amp; Sovereign Bridge-Free Multi-Chain Conduits</span>
+          <span class="mono">Links 01 → 07 · Fail-Closed</span>
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE LAB 4: 7-LINK DEFENSE CHAIN EXPLORER -->
+      <div class="lab">
+        <div class="lab-head">
+          <div>
+            <span class="lab-badge mono">INTERACTIVE LAB 04</span>
+            <h3>The 7-Link Fail-Closed Defense Chain Explorer</h3>
+          </div>
+          <div class="wave-bar">
+            <span class="mono wave-status" id="wave-status">Click any link or launch attack simulation</span>
+            <button type="button" id="btn-run-wave" class="btn-action">Run Adversarial Wave</button>
+          </div>
+        </div>
+        <div class="chain-grid" id="chain-grid"></div>
+        <div class="chain-detail">
+          <div>
+            <h5>Plain-English Principle</h5>
+            <p id="cd-analogy"></p>
+          </div>
+          <div>
+            <h5>Catastrophe Neutralized</h5>
+            <p id="cd-disaster"></p>
+          </div>
+          <div>
+            <h5>Verified Phase 4A Mechanism</h5>
+            <p class="mono cd-sol-text" id="cd-solution"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- YELLOW PAPER TECHNICAL HIGHLIGHTS -->
+    <section class="act" id="yellowpaper">
+      <div class="act-kicker">Volume II Preview · Formal Cryptographic Yellow Paper (SP8DE-YP-v5.0)</div>
+      <h2 class="serif">Byte-Exact Wire Specifications &amp; Phase 4A Native C++20 Telemetry</h2>
+      <p>
+        For protocol researchers and auditors, <a href="SP8DE_Technical_Yellow_Paper_v5.md"><strong>Volume II (SP8DE-YP-v5.0)</strong></a>
+        formalizes 6 cryptographic security games (<code>G-FINAL</code>, <code>G-BLUFF</code>, <code>G-EVAL</code>,
+        <code>G-TICKET</code>, <code>G-L1</code>, <code>G-PQC</code>), exact binary wire schemas, formal proofs, and
+        empirical telemetry across all <strong>19 native C++20 libraries</strong> and <strong>4 standalone HTTP/WS sidecar servers</strong>:
+      </p>
+
+      <pre class="wire mono">CANONICAL 72-BYTE &lt;HBBI DEVICE CERTIFICATE (libsp8de_qcicada · SEC-07):
+  [0x00..0x01] uint16_le reserved == 0x0000
+  [0x02]       uint8     hwrev_maj &gt;= 1   (rejects legacy mispacked &lt;HHI)
+  [0x03]       uint8     hwrev_min
+  [0x04..0x07] uint32_le device_serial &gt; 0
+  [0x08..0x47] bytes[64] NIST P-256 uncompressed pubkey (X_32 || Y_32), low-S CA attested
+
+EVM MODE-B BLS12-381 QUORUM PROOF (Sp8deQuantumSmartAccount.sol · solc 0.8.24):
+  P256_VERIFIER=0x0100 | MODEXP=0x0005 | G1ADD=0x000b | G2ADD=0x000d | MAP_FP2=0x0011 | PAIRING=0x000f
+  Proof = 32B signerBitmap (MAX_COMMITTEE=256) || 256B aggSigG2  =&gt;  e(-G1, aggSig) * e(PK_agg, H_G2(m)) == 1
+  Banned: setApprovalForAll(0xa22cb465) | Capped: approve/increaseAllowance/Permit2 | Escape: 30d + 7d window</pre>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_09_cpp20_benchmarks.svg" alt="Phase 4A Empirical Native C++20 Speedups (294.7x BLS, 63.6x NIST, 33.1x ML-KEM, 12.6x Eval) and Zero-Finding Gate Matrix" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 09</span> · Phase 4A Native C++20 Speedups &amp; Live Gate Telemetry (Recorded 2026-11-21)</span>
+          <span class="mono">23/23 CTest · 233/233 Pytest · 55/55 Vitest · 0 Findings</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- EPILOGUE: GOAL & ROADMAP -->
+    <section class="act" id="goal">
+      <div class="act-kicker">Epilogue · The Three-Horizon Mission &amp; Roadmap</div>
+      <h2 class="serif">From Adversarial Proving Ground to Civilization-Grade Physical Root of Trust</h2>
+      <p>
+        <strong>The Goal of SP8DE</strong> unfolds across three reinforcing horizons:
+        <strong>Horizon 1 (The Proving Ground)</strong> battles-tests photonic entropy, dealerless Mental Poker, and
+        oracle-free Glass Vaults inside the Paradice Colosseum &amp; 10,000-hand AI World Cup;
+        <strong>Horizon 2 (The AI Financial Constitution)</strong> standardizes bridge-free EVM/Bitcoin Taproot smart vaults,
+        MCP zero-string firewalls, <code>Quantra Desktop Hub</code>, and <code>agent_skills/</code> for autonomous bots; and
+        <strong>Horizon 3 (The Physical Truth Grid)</strong> scales a multi-vendor quantum DePIN (adding future Bell-test
+        DI-QRNG beacons) powering NIST FIPS 203/204 IoT provisioning and <code>1.0 s</code> Bounded-Time Notarization.
+      </p>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_10_three_horizon_roadmap.svg" alt="SP8DE Verified Execution Roadmap from Phases 0-4A Complete through Phase 4B CI, Phase 5 Live Testnet, and Phase 6 Mainnet" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 10</span> · Verified Execution Roadmap: Phases 0–4A Complete → Phase 4B Cross-Build → Phase 5 Live Testnet → Phase 6 Audit &amp; Mainnet</span>
+          <span class="mono">25/25 Frozen M8 Contracts Intact</span>
+        </figcaption>
+      </figure>
+
+      <div class="card-grid">
+        <div class="card">
+          <h4>Volume I · Flagship Narrative</h4>
+          <p><a href="SP8DE_White_Paper_v5_Narrative.md">Read SP8DE_White_Paper_v5_Narrative.md</a> — Full 5,000-year historical &amp; esoteric narrative, Five Crises, Paradice Colosseum &amp; Three-Horizon Mission.</p>
+        </div>
+        <div class="card">
+          <h4>Volume II · Formal Yellow Paper</h4>
+          <p><a href="SP8DE_Technical_Yellow_Paper_v5.md">Read SP8DE_Technical_Yellow_Paper_v5.md</a> — Security games, byte wire specs, Theorem 7.1 proof, EIP-2537/BIP-327 specs &amp; C++20 architecture.</p>
+        </div>
+        <div class="card">
+          <h4>Volume III · Audit Dossier</h4>
+          <p><a href="SP8DE_Verification_Audit_Dossier_v5.md">Read SP8DE_Verification_Audit_Dossier_v5.md</a> — Merkle manifests, reproducible CI gates, remediation ledgers &amp; Honest Security Perimeter.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <strong class="footer-lead">PROTOCOL DISCLAIMER &amp; UTILITY PERIMETER:</strong>
+      SP8DE (<code>sp8de.com</code> · <code>qrng.xyz</code>) is open-source decentralized blockchain protocol software released
+      under the Apache-2.0 license. This document is published strictly for informational and architectural discussion
+      and does not constitute financial, investment, legal, or tax advice, nor an offer or solicitation to buy or sell any
+      security or regulated instrument. Native <code>4,SPX</code> and <code>4,QRNG</code> are decentralized technological
+      utility tokens powering renewable compute (<code>RAM</code>, <code>NET</code>, <code>CPU</code>), hardware collateral,
+      consensus governance, and verified quantum entropy consumption. Neither token constitutes equity, debt, electronic money,
+      or a fiat-pegged bearer instrument; <strong>prepaid non-transferable utility credits</strong> (<code>INTERNAL_SCHEDULE</code>)
+      are strictly account-bound software consumption quotas delivering <strong>stable utility pricing</strong>. Track A showcase
+      tables operate exclusively in non-monetary demo mode (<code>0,CHIP</code>), while any public access to native-token
+      wagering modules is subject to applicable jurisdictional licensing, age verification, and geo-compliance controls.
+    </footer>
+  </main>
+
+  <script src="assets/wp-v5.js"></script>
+</body>
+</html>

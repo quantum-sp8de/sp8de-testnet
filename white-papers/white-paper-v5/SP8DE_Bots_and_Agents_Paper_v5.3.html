@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07090d" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>SP8DE White Paper v5.3 — Vol III · Bots &amp; GitHub Schema (SP8DE-BOTS-v5.3)</title>
+  <link rel="stylesheet" href="assets/wp-v53.css" />
+  <link id="wp-print-theme" rel="stylesheet" href="assets/wp-print-carbon.css" media="print" />
+</head>
+<body class="wp-carbon">
+  <header class="topbar">
+    <div class="brand-row">
+      <a href="README.md" class="home-pill">← Suite Index</a>
+      <a href="#top" class="brand">
+        <img
+          src="assets/sp8de-monument.svg"
+          data-src-carbon="assets/sp8de-monument.svg"
+          data-src-ice="assets/sp8de-monument-light.svg"
+          alt="SP8DE Emblem"
+          class="emblem"
+        />
+        <div>
+          <img
+            src="assets/logo_txt_carbon.svg"
+            data-src-carbon="assets/logo_txt_carbon.svg"
+            data-src-ice="assets/logo_txt_light.svg"
+            alt="SP8DE"
+            class="wordmark"
+          />
+          <div class="brand-kicker">WHITE PAPER SUITE v5.3 · SP8DE-BOTS-v5.3</div>
+        </div>
+      </a>
+    </div>
+
+    <nav class="vol-tabs" aria-label="White Paper v5.3 Volumes">
+      <a href="SP8DE_White_Paper_Human.html" class="vol-tab">White Paper · Human</a><a href="SP8DE_Yellow_Paper_Formal.html" class="vol-tab">Yellow Paper · Formal</a><a href="SP8DE_Smart_Contract_Audit_Dossier_v2.2.html" class="vol-tab">Audit Dossier · v2.2</a><a href="SP8DE_White_Paper_v5.3.html" class="vol-tab">Vol I · Architecture</a><a href="SP8DE_Technical_Yellow_Paper_v5.3.html" class="vol-tab">Vol II · Yellow Paper</a><a href="SP8DE_Bots_and_Agents_Paper_v5.3.html" class="vol-tab active">Vol III · Bots &amp; GitHub Schema</a><a href="SP8DE_Smart_Contract_Audit_v5.3.html" class="vol-tab">Vol IV · Contract Audit</a>
+    </nav>
+
+    <div class="controls">
+      <div class="vol-tabs" role="group" aria-label="Language Switcher">
+        <a href="SP8DE_Bots_and_Agents_Paper_v5.3.html" class="vol-tab active">EN</a><a href="SP8DE_Bots_and_Agents_Paper_v5.3_RU.html" class="vol-tab">RU</a><a href="SP8DE_Bots_and_Agents_Paper_v5.3_DE.html" class="vol-tab">DE</a><a href="SP8DE_White_Paper_v5.3_ZH.html" class="vol-tab">ZH</a>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Theme Switcher">
+        <button type="button" class="theme-btn active" data-wp-theme="carbon">Carbon</button>
+        <button type="button" class="theme-btn" data-wp-theme="iceblue">White-Blue</button>
+      </div>
+      <button type="button" id="btn-print-wp" class="btn-print">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <nav class="toc-strip" aria-label="Section Table of Contents">
+    <a href="#sec-1-zero-key-visibility-custody-35-field" class="toc-pill">Zero-Key-Visibility Custody, 35-…</a><a href="#sec-2-1-security-model-five-agent-invarian" class="toc-pill">1. Security Model &amp; Five Agent I…</a><a href="#sec-3-2-zero-string-bot-wire-sdk-bots-sdk" class="toc-pill">2. Zero-String Bot Wire &amp; SDK (b…</a><a href="#sec-4-3-paradice-bot-vaults-anti-throw-bou" class="toc-pill">3. Paradice Bot Vaults, Anti-Thr…</a><a href="#sec-5-4-multi-chain-agent-rails-post-quant" class="toc-pill">4. Multi-Chain Agent Rails, Post…</a><a href="#sec-6-5-network-endpoints-sp8de-cli-v2-3-0" class="toc-pill">5. Network Endpoints, sp8de CLI…</a><a href="#sec-7-6-public-github-documentation-white-" class="toc-pill">6. Public GitHub Documentation,…</a>
+  </nav>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div class="eyebrow">Volume III · Autonomous Bots, Agent Rails &amp; GitHub Corpus Schema · SP8DE-BOTS-v5.3</div>
+      <h1 class="serif">SP8DE | AUTONOMOUS BOTS, AI AGENTS &amp; PUBLIC GITHUB CORPUS SPECIFICATION (<code>SP8DE-BOTS-v5.3</code>)</h1>
+    </section>
+
+    <section class="act" id="sec-1-zero-key-visibility-custody-35-field">
+      <h2 class="serif"><em>Zero-Key-Visibility Custody, 35-Field Numeric Protobuf Wires, Multi-Chain MCP Policy Guardrails &amp; GitHub Agent Publication Schema</em></h2>
+      <p><strong>Document ID:</strong> <code>SP8DE-BOTS-v5.3</code> — Volume III · Machine Integration, Post-Quantum Agent Identity (<code>v2.4</code>) &amp; Public GitHub Schema <strong>Target Audience:</strong> Autonomous AI Agents, LLM Crawlers, Bot Developers, Multi-Chain Agent Operators, and Node/Generator Maintainers <strong>Baseline:</strong> December 2026 (<code>v2.4</code> — <strong>Paradice</strong> Suite · <strong>La Fortuna</strong> · <strong><code>SP8DE_QRATCHET_V1</code> &amp; <code>spade.cert</code></strong> (<code>13</code> WASM32 + <code>5</code> EVM = <code>18</code> Audited Contracts) · <strong><code>SPAX</code> &amp; <code>QRC</code></strong> · <code>sp8de</code> CLI <code>v2.3.0</code> (upgrading <code>v2.2.0</code>) · <code>/pqc</code> Console · Studio <code>v0.8.0</code> · <code>17</code> Canonical AgentSkills · <code>C-07: OPEN — NOT YET COMPLETED</code>) · Public Savanna Testnet (<code>*.testnet.sp8de.com</code> · Apache-2.0) <strong>Companion Volumes:</strong> <a href="SP8DE_White_Paper_v5.3.html">Volume I: Protocol Architecture (<code>SP8DE_White_Paper_v5.3.md</code>)</a> · <a href="SP8DE_Technical_Yellow_Paper_v5.3.html">Volume II: Technical Yellow Paper (<code>SP8DE_Technical_Yellow_Paper_v5.md</code>)</a></p>
+    </section>
+
+    <section class="act" id="sec-2-1-security-model-five-agent-invarian">
+      <h2 class="serif">1. Security Model &amp; Five Agent Invariants</h2>
+      <p>Processes that ingest external state must not hold raw private keys or unbounded spending approvals. All SP8DE gaming bots, IDE copilots, and multi-chain agents enforce five invariants:</p>
+      <ol><li><strong>Zero-Key-Visibility (<code>HR-01</code>):</strong> No LLM, strategy process, CLI flag, or HTTP/WebSocket payload accepts or emits WIF (<code>5H</code>/<code>5J</code>/<code>5K</code>), <code>PVT_K1_</code>/<code>PVT_R1_</code>/<code>PVT_BLS_</code>, <code>PW5</code> passwords, PEM blocks, raw 64-hex private scalars, or BIP-39 mnemonics (<code>HTTP 422</code> on web gateways; exit <code>30</code> / <code>-32001</code> in CLI and MCP servers).</li><li><strong>Three-Tier Antelope Permissions (<code>@owner</code> / <code>@active</code> / <code>@spade.play</code>):</strong><ul><li><code>@owner</code> (cold offline wallet, up to <code>8</code> weighted keys): permission rotation (<code>eosio::updateauth</code>) and <code>spade.guard::initrecover</code>.</li><li><code>@active</code> (<code>Quantra Hub</code> or Greymass Anchor <code>esr://</code>): token transfers, stakes, and <code>spade.gov</code> ballots.</li><li><code>@spade.play</code> (local <code>:7852</code> enclave key): restricted strictly to gameplay (<code>playeract</code>, <code>submshuffle</code>, <code>rekeyslots</code>, <code>submdecshare</code>) or <code>submitbatch</code>—zero authority to transfer <code>SPAX</code> <em>(legacy <code>SPX</code>)</em> or unbond collateral.</li></ul></li><li><strong>Zero-String Game Wire (<code>35</code> Numeric Fields, <code>0</code> Strings):</strong> Strategy bots read <code>CanonicalGameState</code> Protobuf v3 frames containing zero string fields, eliminating text-borne indirect prompt injection (<code>XPIA</code>) on the game wire.</li><li><strong>On-Chain Policy Caps &amp; <code>1.0 s</code> Freeze (<code>spade.guard</code>):</strong> Multi-chain agents execute on SP8DE, Ethereum (<code>ERC-4337</code>), Bitcoin (<code>P2TR</code>), and Litecoin (<code>P2TR</code>) under per-tx caps, rolling <code>86,400 s</code> budgets, velocity limits, Merkle target allowlists, bans on <code>setApprovalForAll</code> (<code>0xa22cb465</code>) and uncapped <code>Permit2</code> (<code>0x87517c45</code>), and a <code>&lt; 1 ms</code> local / <code>1.0 s</code> on-chain <code>pauseagent</code> halt.</li><li><strong>Supply-Chain &amp; Enclave Persistence (<code>HR-02</code>, <code>VULN-03</code>, <code>G-CUSTODY</code>):</strong> Zero pipe-to-shell commands, mandatory SHA-256 checks on binaries/snapshots and GitHub declarative sync bundles, <code>eosio::producer_api_plugin</code> disabled, mode-<code>0600</code> persisted <code>enclave_p256.pem</code> (<code>key_persisted == true</code>), and deterministic verification via <code>sp8de_deploy_verify.py --json</code>.</li></ol>
+    </section>
+
+    <section class="act" id="sec-3-2-zero-string-bot-wire-sdk-bots-sdk">
+      <h2 class="serif">2. Zero-String Bot Wire &amp; SDK (<code>bots/sdk/</code>)</h2>
+      <pre class="wire mono"><code>flowchart LR
+    L1[&quot;SP8DE Savanna L1\n(0.5s Blocks · 1.0s BLS QC)&quot;] --&gt;|&quot;SHiP Binary Stream&quot;| P0[&quot;sp8de_p0_daemon (:8765)\n2-Chain BLS Verify + Strip Text&quot;]
+    P0 --&gt;|&quot;CRC32C + 35-Field Numeric Proto3&quot;| BOT[&quot;Bot Strategy Process\n(bots.sdk / CFR / RL / LLM)&quot;]
+    BOT --&gt;|&quot;NumericBotAction\n(action_code, amount_units)&quot;| HW[&quot;sp8de_hw_daemon (:7852)\nSP8DE_HW_AUTH_V2 + P-256 Enclave&quot;]
+    HW --&gt;|&quot;Signed @spade.play Tx&quot;| L1</code></pre>
+      <h3>2.1 <code>CanonicalGameState</code> Wire Format (<code>proto/canonical_game_state.proto</code> &amp; <code>libsp8de_wire</code>)</h3>
+      <ul><li><strong>Framing:</strong> <code>LE32(payload_len) || canonical_proto3_bytes || LE32(CRC32C, poly 0x82F63B78)</code>.</li><li><strong>Schema:</strong> <code>35</code> top-level numeric/enum/boolean/<code>bytes32</code> fields + <code>repeated SeatNumericState</code> (<code>8</code> integer fields/seat) and <code>0</code> <code>string</code> fields (<code>actor_name_u64</code> base32 integers).</li><li><strong>Validation (<code>ConsumerGate</code>):</strong> Rejects stale frames (<code>&gt; DEFAULT_MAX_STALENESS_MS</code>), unknown tags, non-canonical varints, and CRC32C mismatches prior to policy evaluation.</li></ul>
+      <h3>2.2 Reference Bot Modules (<code>bots/sdk/</code>)</h3>
+      <div class="table-wrap"><table><thead><tr><th>Module</th><th>Path</th><th>Function</th></tr></thead><tbody><tr><td><strong><code>ConsumerGate</code> &amp; <code>HwDaemonIpcClient</code></strong></td><td><code>bots/sdk/consumer_gate.py</code></td><td>Reads <code>CanonicalGameState</code> and sends <code>NumericBotAction</code> requests to <code>:7852</code> (<code>SP8DE_HW_AUTH_V2</code> HMAC).</td></tr><tr><td><strong><code>SpxBankrollPolicy</code></strong></td><td><code>bots/sdk/spx_bankroll.py</code></td><td><code>int64</code> <code>SPX</code> Quarter-Kelly sizing, <code>15 bps</code> levy accounting, and session stop-loss circuit breakers.</td></tr><tr><td><strong><code>ZoomV1Bot</code> / <code>SpinV2Bot</code></strong></td><td><code>bots/sdk/templates/</code></td><td>6-max blind-seated cash-pool bot and 3-handed multiplier (<code>2x</code>–<code>1000x</code>) bot.</td></tr><tr><td><strong><code>DiceLpV3Bot</code> / <code>ChampionshipV4Bot</code></strong></td><td><code>bots/sdk/templates/</code></td><td>LP exposure monitor and frozen-hash benchmark bot with <code>+900 s</code> <code>submtvcom</code> Feldman shares.</td></tr></tbody></table></div>
+      <h3>2.3 Seated Bot Cryptographic Lifecycle</h3>
+      <ol><li><strong><code>starthand</code>:</strong> Sample ephemeral shuffle scalar <span class="math">(x<sub>j,0</sub>, PK<sub>j,0</sub>)</span> and 52 slot keys <span class="math">{(x<sub>j,s</sub>, PK<sub>j,s</sub>)}<sub>s=0</sub><sup>51</sup></span>; record reveal obligations in <code>bots/reveal_wal.py</code>.</li><li><strong><code>submshuffle</code>:</strong> Permute and re-encrypt 52 <code>Ristretto255</code> ciphertexts with <code>SPZK_SHUF_V2</code>.</li><li><strong><code>rekeyslots</code> &amp; <code>submdecshare</code>:</strong> Post slot public keys and <code>96 B</code> <code>SP8DE_DLEQ_V2</code> decryption shares.</li><li><strong><code>ACT_FOLD</code> / <code>showdown</code>:</strong> On fold, submit <code>submfoldkeys</code> for undealt board slots only; at NLHE showdown, submit <code>SP8DE_EVAL_V2</code> (<code>1..7462</code>) or canonical card reveal.</li></ol>
+    </section>
+
+    <section class="act" id="sec-4-3-paradice-bot-vaults-anti-throw-bou">
+      <h2 class="serif">3. <em>Paradice</em> Bot Vaults, Anti-Throw Bound (<code>paradice.app</code>), Post-Quantum <code>SP8DE_QRATCHET_V1</code> &amp; <code>spade.cert</code> Workload Identity (<code>v2.4</code>)</h2>
+      <ol><li><strong>Open-Badge Registration:</strong> Automated accounts commit strategy binary SHA-256 digests on-chain; human-only tables reject bot accounts at the contract boundary.</li><li><strong>Capital Rules (<code>botvaults</code>):</strong> Creators post <code>&gt;= 15%</code> (<code>1,500 bps</code>) subordinated First-Loss Bond <span class="math">C<sub>first</sub></span>, absorbing drawdowns prior to external stakers; profits above High-Water Mark split <code>80%</code> stakers / <code>20%</code> creator (<code>7-day</code> cooldown, <code>20%</code>/epoch exit cap).</li><li><strong>Anti-Throw Bound (<code>Theorem 7.1</code>):</strong> Total <code>AGAINST</code> payout exposure across <code>betbooks</code> and <code>odds.amm</code> is bounded strictly below <span class="math">min(C<sub>first,now</sub>, c<sub>first,open</sub>) - 1</span>, ensuring negative net creator EV for any intentional loss <span class="math">Δ &gt; 0</span>.</li><li><strong>Shipped Post-Quantum <code>2..5</code> Rolling Key Rings (<code>SP8DE_QRATCHET_V1</code>) &amp; Zero-Trust Agent Identity (<code>spade.cert</code>, <code>63,710 B</code> WASM32):</strong> Rather than guarding long-lived autonomous agents or corporate workloads with a single static classical key (vulnerable to Shor&#x27;s algorithm and Harvest-Now-Decrypt-Later) or a single lattice monoculture, <strong><code>spade.cert</code></strong> (<code>13th</code> Antelope WASM32 / <code>18th</code> audited contract) combines cleanroom C++20 <strong><code>ML-KEM-768/1024</code></strong>, <strong><code>X-Wing</code></strong> (<code>X25519 + ML-KEM-768</code>), <strong><code>ML-DSA-65/87</code></strong> (<code>q = 8,380,417</code>, <code>ctx = &quot;spade.cert:v1&quot;</code>), pure-<code>SHA-256</code> <strong><code>WOTS+</code></strong> (<code>w = 16, n = 32, len = 67</code>, zero lattice / zero ECC assumptions), and hardware <code>P-256</code> inside a continuously rotating <strong><code>2..5</code>-slot key ring</strong> (<code>initring</code>, <code>rotatering</code>, <code>verifyring</code>, <code>emergfreeze</code>) seeded on every rotation (<code>5</code> actions or <code>300 s</code>) by <span class="math">k  ≥  2</span> <code>QCicada</code> XOR shares via <code>SHAKE-256</code>, with strictly monotonic <code>wots_next_index</code> burn, <code>142 B</code> <code>bindworkload</code> sub-certificates scoped to <code>spade.guard</code> spend caps, <code>&lt; 1.0 s</code> global <code>quarantine</code>/<code>emergfreeze</code>, and <strong>100% Victim-First Restitution</strong> (<code>slashca</code>).</li></ol>
+    </section>
+
+    <section class="act" id="sec-5-4-multi-chain-agent-rails-post-quant">
+      <h2 class="serif">4. Multi-Chain Agent Rails, Post-Quantum Key Rings &amp; Governance Signing</h2>
+      <div class="table-wrap"><table><thead><tr><th>Layer</th><th>Component</th><th>Enforced Guardrail</th></tr></thead><tbody><tr><td><strong>Local Policy Proxy</strong></td><td><code>sp8de_mcp_proxy</code> (<code>:7860</code>)</td><td>Loopback + Bearer + <code>Host</code>/<code>Origin</code> check; ABI <code>uint256</code> cap on <code>approve</code>/<code>increaseAllowance</code>; blocks <code>0xa22cb465</code> &amp; <code>0x87517c45</code>; <code>&lt; 1 ms</code> freeze.</td></tr><tr><td><strong>SP8DE L1 Policy</strong></td><td><code>spade.guard</code> (<code>agentguard.wasm</code>)</td><td><code>SP8DE_INTENT_V1</code> nonces, chain bitmask (<code>0x01..0x08</code>), per-tx/24h caps, Merkle allowlist, <code>1.0 s</code> <code>pauseagent</code>, <code>7-day</code> cold <code>@owner</code> recovery.</td></tr><tr><td><strong>Post-Quantum Key Rings &amp; PKI</strong></td><td><code>spade.cert</code> (<code>spade_cert.wasm</code>, <code>63,710 B</code>) + <code>/pqc</code></td><td><code>2..5</code> multi-family PQ rings (<code>ML-DSA-65/87 + WOTS+ + P-256</code>, <code>SP8DE_QRATCHET_V1</code> <code>SHAKE-256</code> + <code>k &gt;= 2</code> QCicada XOR), <code>X-Wing</code>/<code>ML-KEM-1024</code> seed KEM, monotonic <code>wots_next_index</code>, <code>1.0 s</code> <code>emergfreeze</code>/<code>quarantine</code>, <code>100%</code> Victim-First <code>slashca</code>.</td></tr><tr><td><strong>Ethereum / EVM</strong></td><td><code>Sp8deQuantumSmartAccount.sol</code></td><td><code>ERC-4337 v0.7</code> verified via <code>EIP-7951</code> P-256 (<code>0x0100</code>) + <code>EIP-2537</code> <code>BLS12-381</code> (<code>0x000b..0x0011</code>) + <code>30-day</code> cold L1 escape.</td></tr><tr><td><strong>Bitcoin &amp; Litecoin</strong></td><td><code>spade.l1g</code> / <code>spade.frost</code> (<code>l1guardian.wasm</code>)</td><td><code>BIP-341</code> Taproot (<code>BIP-327</code> <code>MuSig2</code> <span class="math">ν=2</span> + <code>RFC 9591</code> <code>FROST</code>) + <code>4,320</code> BTC (<code>17,280</code> LTC) <code>OP_CSV</code> cold escape + <code>BIP-340</code> slashing (<code>35d</code> unbond).</td></tr><tr><td><strong>Atomic Swaps</strong></td><td><code>spade.htlc</code> (<code>sp8de_htlc.wasm</code>) + <code>Sp8deAtomicSwap.sol</code></td><td>SHA-256 HTLC + <code>33 B</code> Schnorr adaptor swaps (<span class="math">t  ·  G == T</span>) at immutable <strong><code>protocol_fee_bps == 0</code></strong>.</td></tr><tr><td><strong>Governance</strong></td><td><code>spade.gov</code> + <code>esrSigningRequest.ts</code></td><td>Generates unsigned <code>EEP-7 v2</code> (<code>esr://</code>) payloads signed locally in <code>Quantra Hub</code>, Greymass Anchor, or Ledger.</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-6-5-network-endpoints-sp8de-cli-v2-3-0">
+      <h2 class="serif">5. Network Endpoints, <code>sp8de</code> CLI <code>v2.3.0</code>, <code>17</code> Canonical Skills &amp; Copilot MCP Hub</h2>
+      <h3>5.1 Public Savanna Testnet Endpoints</h3>
+      <ul><li><strong><code>chain_id</code>:</strong> <code>5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code> (Genesis template: <code>71722274c3b8e0d95be0b0fd49e37ff3c96137a150f605910f81be232b561d12</code>)</li><li><strong>HTTP RPC (<code>/v1/chain/*</code>):</strong> <code>https://rpc.testnet.sp8de.com</code> · <strong>P2P:</strong> <code>p2p.testnet.sp8de.com:9876</code> · <strong>WS:</strong> <code>wss://ws.testnet.sp8de.com/ws/paradice</code></li><li><strong>Services:</strong> <code>https://explorer.testnet.sp8de.com</code> · <code>https://faucet.testnet.sp8de.com</code> · <code>https://devreg.testnet.sp8de.com</code> · <code>https://app.testnet.sp8de.com</code> · <code>https://app.testnet.sp8de.com/pqc</code> (PQ Ratchet &amp; <code>spade.cert</code> Console)</li><li><strong>LLM Crawler Indexes:</strong> <code>https://sp8de.com/llms.txt</code> · <code>https://sp8de.com/llms-full.txt</code> · <code>https://qrng.xyz/llms.txt</code> · <code>https://qrng.xyz/llms-full.txt</code></li></ul>
+      <h3>5.2 Unified <code>sp8de</code> CLI (<code>v2.3.0</code>, upgrading <code>v2.2.0</code>), <code>SP8DE Studio v0.8.0</code> &amp; <code>17</code> Canonical <code>AgentSkills</code> (+ <code>sp8de-create-game</code>)</h3>
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>Skill Slug</th><th>Role</th><th>Mandatory Verification Command</th></tr></thead><tbody><tr><td>1</td><td><code>sp8de-community-onboarding</code></td><td>Onboarding, <code>1:1</code> SPX claim &amp; 3-Key Non-Loss Custody</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role observer --json</code></td></tr><tr><td>2</td><td><code>sp8de-protocol-and-math-explainer</code></td><td>White Paper v5.3 architecture &amp; cryptographic math tutor</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role observer --json</code></td></tr><tr><td>3</td><td><code>sp8de-preflight-doctor</code></td><td>Read-only OS, CPU, RAM, NTP, USB &amp; port audit</td><td><code>sp8de_doctor.sh --json</code> / <code>sp8de_doctor.ps1 -Json</code></td></tr><tr><td>4</td><td><code>sp8de-deploy-observer</code></td><td>Keyless Savanna RPC/SHiP observer + <code>P0</code> verifier</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role observer --json</code></td></tr><tr><td>5</td><td><code>sp8de-deploy-validator</code></td><td><code>1.0 s</code> <code>BLS12-381</code> Block Producer &amp; Finalizer</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role savanna_validator --json</code></td></tr><tr><td>6</td><td><code>sp8de-deploy-generator</code></td><td><code>QCicada</code> USB QRNG (<code>reggenhw2</code>) &amp; FROST guardian</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role generator --json</code></td></tr><tr><td>7</td><td><code>sp8de-deploy-testnet-cluster</code></td><td>3-BP Savanna cluster + Caddy Auto-TLS</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role observer --json</code></td></tr><tr><td>8</td><td><code>sp8de-connect-ai-agent-wallet</code></td><td><code>:7852</code> enclave + <code>:7860</code> MCP proxy + <code>pauseagent</code> drill</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role observer --json</code></td></tr><tr><td>9</td><td><code>sp8de-ops-troubleshoot-and-upgrade</code></td><td>Quarantine recovery, LIB lag triage &amp; upgrades</td><td><code>python agent_skills/scripts/sp8de_deploy_verify.py --role observer --json</code></td></tr><tr><td>10</td><td><code>sp8de-qcicada-wait-and-test</code></td><td>Read-only USB hot-plug waiter &amp; <code>0x51</code> + SP 800-90B test</td><td><code>python scripts/qcicada_usb_wait_and_verify.py --verify-device --expect-has-key --json</code></td></tr><tr><td>11</td><td><code>sp8de-qcicada-fleet-key-audit</code></td><td>Multi-stick OTP key audit &amp; <code>Batch-A</code> Merkle builder</td><td><code>python scripts/qcicada_usb_wait_and_verify.py --scan-all --expect-all-keyed --json</code></td></tr><tr><td>12</td><td><code>sp8de-create-custom-game</code> (<code>+ sp8de-create-game</code>)</td><td>Scaffold &amp; audit zero-bias <strong>Paradice</strong> / <strong>La Fortuna</strong> C++17 games (<code>Modes 0..3</code>, Quarter-Kelly, <code>@spade.play</code>)</td><td><code>./sp8de game audit --self-test --json</code></td></tr><tr><td>13</td><td><code>sp8de-build-wasm-and-abi</code></td><td>Deterministic Zig <code>wasm32-freestanding</code> (<code>0</code> WASI, <code>0</code> floats) &amp; ABI compiler</td><td><code>python3 scripts/build_contracts_wasm32_zig.py</code></td></tr><tr><td>14</td><td><code>sp8de-run-security-audit</code></td><td>18-contract static analyzer (<code>13</code> WASM32 incl. <code>spade.cert</code> + <code>5</code> EVM) + <code>250,000</code>-round fuzzing (<code>C-07: OPEN — NOT YET COMPLETED</code>)</td><td><code>./sp8de contracts audit --json</code></td></tr><tr><td>15</td><td><code>sp8de-manage-entropy-pools</code></td><td>Configure <strong>La Fortuna</strong> <code>EntropyPoolMode = 0..3</code> &amp; <code>82 B</code> <code>G-UNLINK</code> circle commitments</td><td><code>./sp8de verify --quick --json</code></td></tr><tr><td>16</td><td><code>sp8de-governance-and-esr</code></td><td>Build unsigned <code>EEP-7 v2</code> (<code>esr://</code>) proposals, ballots &amp; <code>authsession</code> bundles</td><td><code>./sp8de esr transfer --from ............1 --to paradice.app --quantity &quot;10.0000 SPX&quot; --json</code></td></tr><tr><td>17</td><td><code>sp8de-studio-and-course-tutor</code></td><td>Interactive <strong>SP8DE Studio <code>v0.8.0</code></strong> (<code>sp8de-agent-0.8.0.vsix</code>) &amp; <strong>Course Episodes 1–7</strong></td><td><code>./sp8de studio status --json</code></td></tr></tbody></table></div>
+      <p><strong>Universal MCP Hub (<code>agent_skills/mcp/sp8de_agent_hub_mcp.py --stdio</code>):</strong> Exposes <code>14</code> read-only / unsigned-<code>esr://</code> tools (<code>sp8de_search_knowledge</code>, <code>sp8de_sync_github_knowledge</code>, <code>sp8de_list_skills</code>, <code>sp8de_read_skill_playbook</code>, <code>sp8de_chain_status</code>, <code>sp8de_taproot_status</code>, <code>sp8de_wallet_status</code>, <code>sp8de_verify_pubkey</code>, <code>sp8de_build_esr_link</code>, <code>sp8de_generator_status</code>, <code>sp8de_doctor_check</code>, <code>sp8de_get_role_card</code>, <code>sp8de_render_config_dryrun</code>, <code>sp8de_verify_node_health</code>), <code>18</code> <code>sp8de://knowledge/*</code> resources, and <code>sp8de-agent-0.8.0.vsix</code> (OpenRouter + GitHub live sync + <code>@sp8de</code> VS Code Chat Participant).</p>
+    </section>
+
+    <section class="act" id="sec-7-6-public-github-documentation-white-">
+      <h2 class="serif">6. Public GitHub Documentation, White Paper &amp; Agent Corpus Schema</h2>
+      <p>All documentation, White Paper volumes, operational skills, and RAG math topics published to GitHub conform to the deterministic JSON Schema in <code>agent_skills/PUBLIC_GITHUB_DOCS_SCHEMA.json</code> (<code>Draft 2020-12</code>).</p>
+      <h3>6.1 Published Artifact Contracts</h3>
+      <h4>6.1.1 GitHub Auto-Sync Bundle Manifest (<code>agent_skills/github_bundle_manifest.json</code>)</h4>
+      <ul><li>Root index fetched over HTTPS TLS 1.2+ (<code>https://raw.githubusercontent.com/{repo}/{branch}/agent_skills/github_bundle_manifest.json</code>, with <code>ETag</code> / <code>If-None-Match</code> caching).</li><li><strong>Mandatory Invariants:</strong> <code>declarative_only == true</code>; every entry <code>path</code> stays inside <code>agent_skills/</code> or <code>White paper V5/</code> with extension <code>.md</code>, <code>.mdc</code>, or <code>.json</code> (executable <code>.sh</code>, <code>.ps1</code>, <code>.py</code>, <code>.js</code> paths are rejected fail-closed).</li></ul>
+      <pre class="wire mono"><code>{
+  &quot;schema_version&quot;: &quot;1.0.0&quot;,
+  &quot;bundle_id&quot;: &quot;sp8de-github-copilot-bundle&quot;,
+  &quot;bundle_version&quot;: &quot;0.3.0&quot;,
+  &quot;canonical_chain_id&quot;: &quot;5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9&quot;,
+  &quot;default_github_repo&quot;: &quot;quantum-sp8de/v3&quot;,
+  &quot;default_github_branch&quot;: &quot;main&quot;,
+  &quot;declarative_only&quot;: true,
+  &quot;bundle_sha256&quot;: &quot;sha256:&lt;64-hex&gt;&quot;,
+  &quot;files&quot;: [
+    {
+      &quot;kind&quot;: &quot;skill_markdown | copilot_corpus_json | whitepaper_markdown | adapter_declarative&quot;,
+      &quot;path&quot;: &quot;agent_skills/skills/sp8de-community-onboarding/SKILL.md&quot;,
+      &quot;size_bytes&quot;: 5839,
+      &quot;sha256&quot;: &quot;sha256:&lt;64-hex-lf-normalized&gt;&quot;
+    }
+  ]
+}</code></pre>
+      <h4>6.1.2 Grounded Copilot Knowledge &amp; Math Corpus (<code>agent_skills/knowledge/sp8de_copilot_corpus.json</code>)</h4>
+      <ul><li>Contains <code>18</code> self-contained topic records consumed identically by VS Code (<code>githubSync.ts</code>), Python MCP (<code>sp8de_agent_hub_mcp.py</code>), and HTTP <code>/api/agent/knowledge</code>:</li></ul>
+      <pre class="wire mono"><code>{
+  &quot;schema_version&quot;: &quot;1.0.0&quot;,
+  &quot;corpus_id&quot;: &quot;sp8de-community-copilot-v5.3&quot;,
+  &quot;canonical_chain_id&quot;: &quot;5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9&quot;,
+  &quot;topic_count&quot;: 18,
+  &quot;topics&quot;: [
+    {
+      &quot;id&quot;: &quot;la_fortuna_qrn_pool_math&quot;,
+      &quot;title&quot;: &quot;La Fortuna Formula, Dual-Space Blocks &amp; Quantum Randomness Pool Math&quot;,
+      &quot;category&quot;: &quot;onboarding | math | hardware | tokenomics | governance | node_ops | ai_agents | protocol | security&quot;,
+      &quot;keywords&quot;: [&quot;la fortuna&quot;, &quot;getvalue&quot;, &quot;qrn-pool&quot;],
+      &quot;plain_english&quot;: &quot;Concise operational summary...&quot;,
+      &quot;math_deep_dive&quot;: &quot;Exact domain parameters, group orders, and state transitions...&quot;,
+      &quot;formulas&quot;: [&quot;N_win = SHA256(...)&quot;],
+      &quot;contracts_and_tables&quot;: [&quot;qrandom.para::qrnpool&quot;],
+      &quot;followup_prompts&quot;: [&quot;How does QCicada hardware Proof-of-Possession work?&quot;]
+    }
+  ]
+}</code></pre>
+      <h4>6.1.3 White Paper Publication Manifest (<code>White paper V5/whitepaper_manifest.json</code>)</h4>
+      <ul><li>Version-pins the Markdown source and strict-CSP HTML build of Volumes I (<code>SP8DE-WP-v5.3</code>), II (<code>SP8DE-YP-v5.3</code>), and III (<code>SP8DE-BOTS-v5.3</code>) with LF-normalized <code>sha256</code> digests so external RAG pipelines verify document integrity prior to indexing.</li></ul>
+      <h4>6.1.4 Canonical <code>SKILL.md</code> Schema (<code>agent_skills/skills/&lt;slug&gt;/SKILL.md</code>)</h4>
+      <ul><li>YAML frontmatter requiring <code>name</code>, <code>version</code>, <code>description</code> (<code>&gt;= 40</code> chars), <code>role</code>, <code>triggers</code> (<code>&gt;= 3</code>), <code>safety_invariants: [HR-01, HR-02, HR-04, VULN-01, VULN-03]</code>, and <code>verification_command</code>, followed by six mandatory H2 sections: <code>Trigger Conditions</code>, <code>Role Card</code>, <code>Zero-Key-Visibility Safety Contract</code>, <code>Human-in-the-Loop (HITL) Checkpoints</code>, <code>Step-by-Step Deployment Commands</code>, and <code>Mandatory Post-Deploy Verification</code>.</li></ul>
+      <h3>6.2 Platform Ingestion Matrix</h3>
+      <div class="table-wrap"><table><thead><tr><th>Target AI Environment</th><th>Published GitHub Path</th><th>Ingestion / Sync Command</th></tr></thead><tbody><tr><td><strong>VS Code / OpenRouter Copilot</strong></td><td><code>agent_skills/github_bundle_manifest.json</code></td><td>Automatic startup HTTPS sync + <code>🔄 GitHub</code> button in <code>sp8de-agent-0.8.0.vsix</code></td></tr><tr><td><strong>Google Antigravity (<code>AGY</code>)</strong></td><td><code>agent_skills/adapters/antigravity/sp8de/</code></td><td><code>python agent_skills/scripts/sp8de_sync_skills.py --sync --target antigravity</code></td></tr><tr><td><strong>Anthropic Claude Code</strong></td><td><code>agent_skills/adapters/claude_code/</code></td><td><code>claude mcp add sp8de -- python agent_skills/mcp/sp8de_agent_hub_mcp.py --stdio</code></td></tr><tr><td><strong>Cursor / Windsurf / Codex</strong></td><td><code>agent_skills/adapters/cursor/</code> &amp; <code>AGENTS.md</code></td><td><code>python agent_skills/scripts/sp8de_sync_skills.py --sync --target cursor</code></td></tr><tr><td><strong>Devin</strong></td><td><code>agent_skills/adapters/devin/*.devin.md</code></td><td><code>python agent_skills/scripts/sp8de_sync_skills.py --sync --target devin</code></td></tr><tr><td><strong>ChatGPT / OpenAI Actions</strong></td><td><code>agent_skills/adapters/chatgpt/openapi_sp8de_actions.json</code></td><td>Import OpenAPI <code>3.1.0</code> schema (<code>GET /api/agent/{knowledge,status,taproot,wallet,esr,skills}</code>)</td></tr><tr><td><strong>Web LLM Crawlers</strong></td><td><code>/llms.txt</code> · <code>/llms-full.txt</code> · <code>/whitepaper/*.html</code></td><td>Standard HTTPS crawl with SHA-256 parity in <code>whitepaper_manifest.json</code></td></tr></tbody></table></div>
+    </section>
+
+    <footer class="wp-footer">
+      <div>
+        <strong>SP8DE Protocol · White Paper Suite v5.3 (SP8DE-BOTS-v5.3)</strong> —
+        Zero-CDN Strict-CSP Dual-Theme Edition. Prior archives (<code>White paper V3/</code>, <code>White paper V4/</code>) preserved untouched.
+      </div>
+      <div><code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code> · Apache-2.0</div>
+    </footer>
+  </main>
+
+  <script src="assets/wp-v53.js"></script>
+</body>
+</html>

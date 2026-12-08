@@ -36,13 +36,13 @@ flowchart LR
 
 ## 12.3 Legal Disclaimer, Regulatory Classification & Policies
 
-### 12.3.1 Token Classification & Dual-Posture Jurisdictional Scope
-1. **Utility Token Perimeter (UK FCA `PS19/22`):** Native **`SPX`** (`4,SPX` network compute `RAM`/`NET`/`CPU`, consensus governance, and protocol collateral) and **`QRNG`** (`4,QRNG` hardware entropy supply reward and randomness draw fuel) are decentralized technological utility tokens. Neither token constitutes electronic money (e-money), a fiat-pegged bearer instrument, or an equity/debt security. **Prepaid non-transferable utility credits** inside `quant.random` / `qrandom_paradice` are strictly account-bound software consumption quotas (`0` secondary transferability) providing **stable utility pricing**.
+### 12.3.1 Token Classification & Dual-Posture Scope
+1. **Utility Token Perimeter:** Native **`SPX`** (`4,SPX` network compute `RAM`/`NET`/`CPU`, consensus governance, and protocol collateral) and **`QRNG`** (`4,QRNG` hardware entropy supply reward and randomness draw fuel) are decentralized technological utility tokens. Neither token constitutes electronic money (e-money), a fiat-pegged bearer instrument, or an equity/debt security. **Prepaid non-transferable utility credits** inside `quant.random` / `qrandom_paradice` are strictly account-bound software consumption quotas (`0` secondary transferability) providing **stable utility pricing**.
 2. **Dual-Posture Deployment Boundary:**
    - **Track A (`spade.poker` M8 Reference Deployment):** Operates strictly as a **non-monetary technology showcase** (`0,CHIP` non-redeemable demo units, `rake_bps == 0`) with zero real-money wagering, deposits, or cash-outs.
    - **Track B (`paradice.app` Protocol Software):** Open-source smart-contract architecture for on-chain native `4,SPX` liquidity underwriting, autonomous agent competition, and verifiable quantum gaming. Any live public deployment or user access to native-token wagering modules is strictly subject to applicable jurisdictional licensing, geo-compliance, and age/eligibility restrictions; nothing in this white paper constitutes an offer, solicitation, or financial, legal, or investment advice. Digital assets carry substantial technical and market volatility risks, including potential total loss of committed tokens.
 
-### 12.3.2 Corporate, Governing Law & Zero-Secret Privacy Notice
+### 12.3.2 Open-Source License & Zero-Secret Privacy Notice
 - **Network Governance:** Decentralized SP8DE Protocol (`sp8de.com` · `qrng.xyz`).
-- **Governing Law:** Governed by and construed in accordance with the **laws of England and Wales**.
-- **Non-Custodial & Zero-Secret Privacy Commitment (UK GDPR):** SP8DE software is strictly non-custodial. All onboarding (`sp8de ask`), migration (`/claim/`), and web gateway endpoints enforce client-side and server-side 4-layer `SecretFirewall` interception (`0` private keys or seed phrases stored or logged), while public blockchain transactions on Ethereum and SP8DE are immutable by cryptographic design.
+- **Open-Source Software License:** Open-source decentralized protocol software released under the **Apache-2.0** license.
+- **Non-Custodial & Zero-Secret Privacy Commitment:** SP8DE software is strictly non-custodial. All onboarding (`sp8de ask`), migration (`/claim/`), and web gateway endpoints enforce client-side and server-side 4-layer `SecretFirewall` interception (`0` private keys or seed phrases stored or logged), while public blockchain transactions on Ethereum and SP8DE are immutable by cryptographic design.

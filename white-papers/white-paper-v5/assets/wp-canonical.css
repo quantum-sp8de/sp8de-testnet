@@ -1,0 +1,872 @@
+/* ==========================================================================
+   SP8DE 2026 INTERACTIVE MONOGRAPH & PRINT ENGINE (wp-canonical.css)
+   Benchmark: Stripe Press × Distill.pub × Linear × Leica Optical Engineering
+   Strict CSP ('self') · Zero External Assets · Dual Carbon & Daylight Editions
+   ========================================================================== */
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 15mm 15mm 15mm;
+}
+
+:root,
+html.wp-carbon,
+html:has(body.wp-carbon),
+body.wp-carbon {
+  --m-bg: #050608;
+  --m-surface: #0b0f17;
+  --m-surface-2: #101622;
+  --m-topbar: rgba(5, 6, 8, 0.88);
+  --m-fg: #f8fafc;
+  --m-body: #d1d9e6;
+  --m-muted: #8594a8;
+  --m-accent: #c2ede9;
+  --m-accent-ink: #05070a;
+  --m-accent-soft: rgba(194, 237, 233, 0.09);
+  --m-border: rgba(255, 255, 255, 0.09);
+  --m-border-hi: rgba(194, 237, 233, 0.32);
+  --m-code-bg: #080b11;
+  --m-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+html.wp-iceblue,
+html:has(body.wp-iceblue),
+body.wp-iceblue {
+  --m-bg: #f8fafa;
+  --m-surface: #ffffff;
+  --m-surface-2: #eef5f4;
+  --m-topbar: rgba(255, 255, 255, 0.90);
+  --m-fg: #07090d;
+  --m-body: #243042;
+  --m-muted: #5b6b80;
+  --m-accent: #0f3d39;
+  --m-accent-ink: #ffffff;
+  --m-accent-soft: rgba(194, 237, 233, 0.40);
+  --m-border: rgba(10, 15, 25, 0.10);
+  --m-border-hi: rgba(15, 61, 57, 0.30);
+  --m-code-bg: #f1f6f7;
+  --m-shadow: 0 18px 46px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--m-bg);
+  color: var(--m-body);
+  font-family: "Segoe UI Variable Text", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 16.2px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[lang="ja"] body {
+  font-family: "Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
+}
+
+html[lang="he"] body {
+  font-family: "Segoe UI", "Arial Hebrew", "David", "Noto Sans Hebrew", Arial, sans-serif;
+}
+
+html[lang="ar"] body {
+  font-family: "Segoe UI", "Tahoma", "Noto Sans Arabic", "Geeza Pro", Arial, sans-serif;
+}
+
+html[dir="rtl"] .mono-toc-link {
+  border-left: none;
+  border-right: 2px solid transparent;
+}
+html[dir="rtl"] .mono-toc-link.is-active {
+  border-left-color: transparent;
+  border-right-color: var(--m-accent);
+}
+html[dir="rtl"] section.abstract,
+html[dir="rtl"] blockquote {
+  border-left: 1px solid var(--m-border);
+  border-right: 3px solid var(--m-accent);
+}
+html[dir="rtl"] ol,
+html[dir="rtl"] ul {
+  padding-left: 0;
+  padding-right: 22px;
+}
+html[dir="rtl"] thead th,
+html[dir="rtl"] tbody td {
+  text-align: right;
+}
+html[dir="rtl"] code,
+html[dir="rtl"] .math,
+html[dir="rtl"] .eq-row,
+html[dir="rtl"] .mono-lab-readout,
+html[dir="rtl"] .mono-lab-input {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+body.wp-carbon {
+  background-image:
+    radial-gradient(ellipse 68% 32% at 50% 0%, rgba(194, 237, 233, 0.06), transparent 70%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 2px, rgba(0,0,0,0.28) 2px, rgba(0,0,0,0.28) 6px);
+}
+
+body.wp-iceblue {
+  background-image:
+    radial-gradient(ellipse 60% 36% at 94% 0%, rgba(194, 237, 233, 0.55), transparent 70%);
+}
+
+/* Sticky 2026 Optical Command Topbar + Progress Hairline */
+.mono-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  background: var(--m-topbar);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-bottom: 1px solid var(--m-border);
+}
+
+.mono-topbar-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 9px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mono-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mono-home-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border-hi);
+  background: var(--m-surface);
+  color: var(--m-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mono-home-pill:hover {
+  background: var(--m-accent-soft);
+}
+
+.mono-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--m-fg);
+}
+.mono-brand img.emblem { height: 26px; width: auto; }
+.mono-brand img.wordmark { height: 12px; width: auto; display: block; }
+.mono-brand-sub {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--m-muted);
+  display: block;
+  margin-top: 2px;
+}
+
+.mono-edition-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 16px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border);
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.mono-tab {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--m-muted);
+  text-decoration: none;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.mono-tab:hover {
+  color: var(--m-fg);
+}
+.mono-tab.active {
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+  font-weight: 700;
+}
+
+.mono-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mono-lens-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border-hi);
+  gap: 2px;
+}
+
+.mono-lens-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--m-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mono-lens-btn.active {
+  background: var(--m-fg);
+  color: var(--m-bg);
+}
+
+.mono-print-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border-hi);
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mono-progress-track {
+  height: 2px;
+  width: 100%;
+  background: transparent;
+}
+.mono-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--m-accent);
+  box-shadow: 0 0 10px var(--m-accent);
+  transition: width 0.08s linear;
+}
+
+/* 3-Zone 2026 Interactive Monograph Shell */
+.mono-shell {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 32px 22px 96px;
+  display: grid;
+  grid-template-columns: 244px minmax(0, 740px) 288px;
+  gap: 34px;
+  justify-content: space-between;
+  align-items: start;
+}
+
+@media (max-width: 1220px) {
+  .mono-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .mono-lab-rail {
+    grid-column: 1 / -1;
+    position: static !important;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 880px) {
+  .mono-shell {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 16px 72px;
+  }
+  .mono-toc-rail {
+    position: static !important;
+    max-height: none !important;
+  }
+}
+
+/* Zone 1: Sticky Scroll-Spy Section Rail */
+.mono-toc-rail {
+  position: sticky;
+  top: 76px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border);
+  box-shadow: var(--m-shadow);
+}
+
+.mono-rail-kicker {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--m-accent);
+  margin-bottom: 10px;
+  display: block;
+}
+
+.mono-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mono-toc-link {
+  display: block;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--m-muted);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  transition: all 0.15s ease;
+}
+.mono-toc-link:hover {
+  color: var(--m-fg);
+  background: var(--m-surface-2);
+}
+.mono-toc-link.is-active {
+  color: var(--m-fg);
+  font-weight: 700;
+  border-left-color: var(--m-accent);
+  background: var(--m-accent-soft);
+}
+
+.mono-pdf-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--m-border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mono-pdf-btn {
+  display: block;
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid var(--m-border-hi);
+  background: var(--m-surface-2);
+  color: var(--m-fg);
+}
+.mono-pdf-btn:hover {
+  background: var(--m-accent-soft);
+}
+
+/* Zone 2: Editorial Monograph Column */
+main.paper {
+  min-width: 0;
+}
+
+header.paper-header {
+  padding: 34px 36px 30px;
+  border-radius: 22px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border-hi);
+  box-shadow: var(--m-shadow);
+  margin-bottom: 26px;
+}
+
+.paper-kicker {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--m-accent-soft);
+  border: 1px solid var(--m-border-hi);
+  color: var(--m-accent);
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+header.paper-header h1 {
+  font-family: "Georgia Pro", "Sitka Display", "Palatino Linotype", Georgia, serif;
+  font-size: clamp(27px, 3.4vw, 40px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--m-fg);
+  margin: 0 0 14px 0;
+}
+
+header.paper-header .authors {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--m-muted);
+  margin: 0;
+}
+
+section.abstract {
+  padding: 22px 26px;
+  border-radius: 18px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border);
+  border-left: 3px solid var(--m-accent);
+  margin: 0 0 28px 0;
+  font-size: 15.2px;
+  line-height: 1.68;
+  color: var(--m-fg);
+  box-shadow: var(--m-shadow);
+}
+
+section.abstract .abstract-label {
+  display: block;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--m-accent);
+  margin-bottom: 8px;
+}
+
+h2 {
+  font-family: "Georgia Pro", "Sitka Display", "Palatino Linotype", Georgia, serif;
+  font-size: clamp(22px, 2.5vw, 29px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--m-fg);
+  margin: 44px 0 16px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--m-border);
+  scroll-margin-top: 80px;
+}
+
+h3 {
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+  color: var(--m-fg);
+  margin: 28px 0 10px 0;
+  scroll-margin-top: 80px;
+}
+
+p {
+  margin: 0 0 15px 0;
+}
+
+strong {
+  color: var(--m-fg);
+  font-weight: 700;
+}
+
+blockquote {
+  margin: 20px 0;
+  padding: 16px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--m-border);
+  border-left: 3px solid var(--m-accent);
+  background: var(--m-surface);
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--m-fg);
+}
+
+blockquote p {
+  margin: 0;
+}
+
+ol, ul {
+  margin: 8px 0 18px 0;
+  padding-left: 22px;
+}
+
+li {
+  margin-bottom: 9px;
+}
+
+code {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 0.86em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--m-code-bg);
+  border: 1px solid var(--m-border);
+  color: var(--m-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sculptural Higgsfield Plates & Dual-Theme Vector Schematics */
+figure.plate-showcase,
+figure.schematic {
+  margin: 24px 0 26px 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border-hi);
+  box-shadow: var(--m-shadow);
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+figure.plate-showcase img,
+figure.schematic img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+figure.plate-showcase figcaption,
+figure.schematic figcaption {
+  padding: 11px 18px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--m-muted);
+  background: var(--m-surface-2);
+  border-top: 1px solid var(--m-border);
+}
+
+/* Numbered Display Equation Cards */
+.eq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 18px 0 20px 0;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border-hi);
+  overflow-x: auto;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.eq-body {
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: 16.5px;
+  line-height: 1.45;
+  color: var(--m-fg);
+}
+
+.eq-num {
+  flex: 0 0 auto;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--m-accent);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border);
+  text-decoration: none;
+}
+
+.math {
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  color: var(--m-fg);
+  white-space: nowrap;
+}
+.eq-body .math {
+  white-space: normal;
+}
+.math-rm { font-style: normal; }
+.math-tt {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 0.86em;
+  font-style: normal;
+  color: var(--m-accent);
+}
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 4px;
+  font-size: 0.92em;
+  line-height: 1.12;
+}
+.math-frac > .num {
+  display: block;
+  padding: 0 4px 2px;
+  border-bottom: 1.2px solid currentColor;
+  text-align: center;
+}
+.math-frac > .den {
+  display: block;
+  padding: 2px 4px 0;
+  text-align: center;
+}
+.math-bigop {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  line-height: 1.0;
+}
+.math-bigop > .op-sup { font-size: 0.68em; margin-bottom: 1px; }
+.math-bigop > .op-sym { font-size: 1.32em; line-height: 1.0; }
+.math-bigop > .op-sub { font-size: 0.68em; margin-top: 1px; }
+
+/* Tables */
+.mono-table-wrap {
+  overflow-x: auto;
+  margin: 20px 0 24px 0;
+  border-radius: 14px;
+  border: 1px solid var(--m-border);
+  background: var(--m-surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+thead th {
+  background: var(--m-surface-2);
+  color: var(--m-fg);
+  padding: 11px 14px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--m-border-hi);
+}
+
+tbody td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--m-border);
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+ol.references {
+  font-size: 13.8px;
+  line-height: 1.55;
+  color: var(--m-muted);
+}
+
+footer.companion-note {
+  margin-top: 38px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border);
+  font-size: 13.2px;
+  line-height: 1.6;
+  color: var(--m-muted);
+}
+
+/* Zone 3: Interactive Proof Micro-Labs */
+.mono-lab-rail {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mono-lab-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border-hi);
+  box-shadow: var(--m-shadow);
+}
+
+.mono-lab-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--m-fg);
+  margin: 4px 0 6px 0;
+}
+
+.mono-lab-desc {
+  font-size: 11.8px;
+  line-height: 1.45;
+  color: var(--m-muted);
+  margin: 0 0 10px 0;
+}
+
+.mono-lab-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.mono-lab-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border);
+  background: var(--m-surface-2);
+  color: var(--m-body);
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mono-lab-pill.active,
+.mono-lab-pill:hover {
+  border-color: var(--m-accent);
+  color: var(--m-fg);
+  background: var(--m-accent-soft);
+}
+
+.mono-lab-input {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--m-border);
+  background: var(--m-code-bg);
+  color: var(--m-fg);
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.mono-lab-readout {
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--m-code-bg);
+  border: 1px solid var(--m-border);
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--m-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-lab-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mono-lab-row span:first-child {
+  color: var(--m-muted);
+}
+.mono-lab-ok {
+  color: var(--m-accent);
+  font-weight: 700;
+}
+
+/* Archival & Studio Print Rules */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .mono-topbar,
+  .mono-toc-rail,
+  .mono-lab-rail {
+    display: none !important;
+  }
+  .mono-shell {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  html, body {
+    font-size: 9.8pt !important;
+    line-height: 1.52 !important;
+    background-image: none !important;
+  }
+  html.wp-iceblue,
+  html:has(body.wp-iceblue),
+  body.wp-iceblue {
+    --m-bg: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+  }
+  html.wp-carbon,
+  html:has(body.wp-carbon),
+  body.wp-carbon {
+    --m-bg: #07090d !important;
+    background-color: #07090d !important;
+    color: #d5dce6 !important;
+  }
+  header.paper-header,
+  section.abstract,
+  figure.plate-showcase,
+  figure.schematic,
+  .eq-row,
+  blockquote,
+  .mono-table-wrap,
+  footer.companion-note {
+    box-shadow: none !important;
+  }
+  header.paper-header {
+    padding: 16pt 18pt !important;
+    margin-bottom: 14pt !important;
+  }
+  header.paper-header h1 {
+    font-size: 18.5pt !important;
+  }
+  h2 {
+    font-size: 14pt !important;
+    margin: 18pt 0 8pt 0 !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  h3 {
+    font-size: 11.2pt !important;
+    margin: 12pt 0 5pt 0 !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  figure.plate-showcase {
+    max-width: 470px !important;
+    margin: 12pt auto 14pt auto !important;
+  }
+  figure.plate-showcase img {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    object-fit: contain !important;
+  }
+  figure.schematic img {
+    max-height: 200px !important;
+    object-fit: contain !important;
+  }
+  table {
+    font-size: 8.2pt !important;
+  }
+  thead {
+    display: table-header-group !important;
+  }
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

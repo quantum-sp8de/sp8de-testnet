@@ -3,7 +3,7 @@
 
 **Dokument-ID:** `SP8DE-BOTS-v5.3-DE` — Band III · Maschinenintegration, Post-Quanten-Agentenidentität (`v2.4`) & Öffentliches GitHub-Schema  
 **Zielgruppe:** Autonome KI-Agenten, LLM-Crawler, Bot-Entwickler, Multi-Chain-Agenten-Betreiber und Node-/Generator-Betreuer  
-**Baseline:** Dezember 2026 (`v2.4` Spin #4 — **Paradice**-Suite · **La Fortuna** · **`SP8DE_QRATCHET_V1` & `spade.cert`** (`13` WASM32 + `5` EVM = `18` Verträge) · **`SPAX` & `QRC`** · `sp8de`-CLI `v2.3.0` · `/pqc`-Konsole · Studio `v0.8.0` · `17` Kanonische AgentSkills · `C-07: OPEN — NOT YET COMPLETED`) · Öffentliches Savanna-Testnet (`*.testnet.sp8de.com` · Apache-2.0)  
+**Baseline:** Dezember 2026 (`v2.4` — **Paradice**-Suite · **La Fortuna** · **`SP8DE_QRATCHET_V1` & `spade.cert`** (`13` WASM32 + `5` EVM = `18` Verträge) · **`SPAX` & `QRC`** · `sp8de`-CLI `v2.3.0` · `/pqc`-Konsole · Studio `v0.8.0` · `17` Kanonische AgentSkills · `C-07: OPEN — NOT YET COMPLETED`) · Öffentliches Savanna-Testnet (`*.testnet.sp8de.com` · Apache-2.0)  
 **Begleitbände:** [Band I: Protokollarchitektur (`SP8DE_White_Paper_v5.3_DE.md`)](SP8DE_White_Paper_v5.3_DE.md) · [Band II: Technisches Yellow Paper (`SP8DE_Technical_Yellow_Paper_v5.3_DE.md`)](SP8DE_Technical_Yellow_Paper_v5.3_DE.md)
 
 ---
@@ -16,7 +16,7 @@ Prozesse, die externe Zustände verarbeiten, dürfen weder rohe private Schlüss
 2. **Dreistufige Antelope-Berechtigungen (`@owner` / `@active` / `@spade.play`):**
    - `@owner` (kalte Offline-Wallet, bis zu `8` gewichtete Schlüssel): Berechtigungsrotation (`eosio::updateauth`) und `spade.guard::initrecover`.
    - `@active` (`Quantra Hub` oder Greymass Anchor `esr://`): Token-Transfers, Staking und `spade.gov`-Abstimmungen.
-   - `@spade.play` (lokaler `:7852`-Enklavenschlüssel): strikt beschränkt auf Spielzüge (`playeract`, `submshuffle`, `rekeyslots`, `submdecshare`) oder `submitbatch` — null Vollmacht zum Übertragen von `SPAX` *(Pre-Spin-4 C++ `SPX`)* oder Lösen von Sicherheiten.
+   - `@spade.play` (lokaler `:7852`-Enklavenschlüssel): strikt beschränkt auf Spielzüge (`playeract`, `submshuffle`, `rekeyslots`, `submdecshare`) oder `submitbatch` — null Vollmacht zum Übertragen von `SPAX` *(legacy `SPX`)* oder Lösen von Sicherheiten.
 3. **Zero-String Spielleitung (`35` numerische Felder, `0` Strings):** Strategie-Bots lesen `CanonicalGameState`-Protobuf-v3-Frames mit exakt `0` Textfeldern, wodurch textbasierte indirekte Prompt-Injection (`XPIA`) auf der Spielleitung unmöglich wird.
 4. **On-Chain Ausgaben-Limits & `1,0 s` Stopp (`spade.guard`):** Multi-Chain-Agenten agieren auf SP8DE, Ethereum (`ERC-4337`), Bitcoin (`P2TR`) und Litecoin (`P2TR`) innerhalb von Pro-Transaktions-Obergrenzen, rollenden `86.400-s`-Budgets, Geschwindigkeitslimits, Merkle-Ziel-Allowlists, Verboten von `setApprovalForAll` (`0xa22cb465`) sowie ungedeckeltem `Permit2` (`0x87517c45`) und einem globalen `< 1 ms` lokalen / `1,0 s` On-Chain-Not-Aus (`pauseagent`).
 5. **Lieferketten- & Enklavenpersistenz (`HR-02`, `VULN-03`, `G-CUSTODY`):** Verbot von Pipe-to-Shell-Kommandos, zwingende SHA-256-Prüfungen für Binärdateien/Snapshots und deklarative GitHub-Sync-Pakete, `eosio::producer_api_plugin` dauerhaft deaktiviert, mit Modus `0600` persistierte `enclave_p256.pem` (`key_persisted == true`) sowie deterministische Verifizierung via `sp8de_deploy_verify.py --json`.
@@ -43,7 +43,7 @@ flowchart LR
 | Modul | Pfad | Funktion |
 | :--- | :--- | :--- |
 | **`ConsumerGate` & `HwDaemonIpcClient`** | `bots/sdk/consumer_gate.py` | Liest `CanonicalGameState` und sendet `NumericBotAction`-Anfragen an `:7852` (`SP8DE_HW_AUTH_V2` HMAC). |
-| **`SpxBankrollPolicy`** | `bots/sdk/spx_bankroll.py` | `int64` `4,SPX` Quarter-Kelly-Bemessung, `15 bps`-Abgabenbuchung und Sitzungs-Stop-Loss-Schutzschalter. |
+| **`SpxBankrollPolicy`** | `bots/sdk/spx_bankroll.py` | `int64` `SPX` Quarter-Kelly-Bemessung, `15 bps`-Abgabenbuchung und Sitzungs-Stop-Loss-Schutzschalter. |
 | **`ZoomV1Bot` / `SpinV2Bot`** | `bots/sdk/templates/` | 6-Max Blind-Seat Cash-Pool-Bot und 3-Handed-Multiplikator-(`2x`–`1000x`)-Bot. |
 | **`DiceLpV3Bot` / `ChampionshipV4Bot`** | `bots/sdk/templates/` | LP-Risiko-Monitor und eingefrorener Hash-Benchmark-Bot mit `+900 s` `submtvcom` Feldman-Shares. |
 
@@ -60,7 +60,7 @@ flowchart LR
 1. **Offene Ausweis-Registrierung:** Automatisierte Konten hinterlegen den SHA-256-Digest ihrer Strategie-Binärdatei on-chain; reine Human-Tische weisen Bot-Konten an der Vertragsgrenze ab.
 2. **Kapitalregeln (`botvaults`):** Ersteller stellen `>= 15 %` (`1.500 bps`) nachrangiges Erstverlustkapital ($C_{\text{first}}$), das Drawdowns vor externen Stakern auffängt; Gewinne über der High-Water-Mark teilen sich `80 %` Staker / `20 %` Ersteller (`7-Tage` Abkühlzeit, `20 %`/Epoche Ausstiegslimit).
 3. **Anti-Throw-Schranke (`Theorem 7.1`):** Die gesamte `AGAINST`-Auszahlungsverpflichtung über `betbooks` und `odds.amm` bleibt strikt kleiner als $\min(C_{\text{first,now}}, c_{\text{first,open}}) - 1$, sodass jeder absichtliche Verlust $\Delta > 0$ einen negativen Nettowert für den Ersteller ergibt.
-4. **Ausgelieferte Spin #4 Post-Quanten `2..5` rollende Schlüsselringe (`SP8DE_QRATCHET_V1`) & Zero-Trust Workload-Identität (`spade.cert`, `63.710 B` WASM32):** Statt langlebige KI-Agenten mit einem einzelnen statischen klassischen Schlüssel (anfällig für Shor) oder einer einzelnen Gitter-Monokultur zu schützen, vereint **`spade.cert`** (`13.` Antelope WASM32 / `18.` geprüfter Vertrag) Cleanroom-C++20 **`ML-KEM-768/1024`**, **`X-Wing`**, **`ML-DSA-65/87`**, reines **`SHA-256` `WOTS+`** (`w = 16, n = 32, len = 67`) und Hardware-`P-256` in einem kontinuierlich rotierenden `2..5`-Schlüsselring (`initring`, `rotatering`, `verifyring`, `emergfreeze`) aus $k \ge 2$ `QCicada`-XOR-Anteilen via `SHAKE-256` alle `5` Aktionen / `300 s`, mit monotonem `wots_next_index`-Burn, `142 B` `bindworkload`-Subzertifikaten für `spade.guard`, `< 1,0 s` globalem `quarantine`/`emergfreeze` und `100 %` Opfer-Zuerst `slashca`.
+4. **Ausgelieferte Post-Quanten `2..5` rollende Schlüsselringe (`SP8DE_QRATCHET_V1`) & Zero-Trust Workload-Identität (`spade.cert`, `63.710 B` WASM32):** Statt langlebige KI-Agenten mit einem einzelnen statischen klassischen Schlüssel (anfällig für Shor) oder einer einzelnen Gitter-Monokultur zu schützen, vereint **`spade.cert`** (`13.` Antelope WASM32 / `18.` geprüfter Vertrag) Cleanroom-C++20 **`ML-KEM-768/1024`**, **`X-Wing`**, **`ML-DSA-65/87`**, reines **`SHA-256` `WOTS+`** (`w = 16, n = 32, len = 67`) und Hardware-`P-256` in einem kontinuierlich rotierenden `2..5`-Schlüsselring (`initring`, `rotatering`, `verifyring`, `emergfreeze`) aus $k \ge 2$ `QCicada`-XOR-Anteilen via `SHAKE-256` alle `5` Aktionen / `300 s`, mit monotonem `wots_next_index`-Burn, `142 B` `bindworkload`-Subzertifikaten für `spade.guard`, `< 1,0 s` globalem `quarantine`/`emergfreeze` und `100 %` Opfer-Zuerst `slashca`.
 
 ---
 

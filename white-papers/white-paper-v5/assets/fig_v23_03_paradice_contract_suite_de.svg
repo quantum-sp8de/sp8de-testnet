@@ -41,7 +41,7 @@
   <text x="60" y="358" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12.5" font-weight="800">spade.arcade · 101.826 B WASM</text>
   <text x="60" y="384" fill="#ffffff" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">Photonen-Plinko (16-Bit) &amp; Feldman-VSS-Crash</text>
   <text x="60" y="408" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Plinko (8R / 12R / 16R): Kugel über b0..b15 gesteuert</text>
-  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Quantum Crash: __uint128_t inverse CDF (9.900 bps RTP)</text>
+  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Quantum Crash: 128-bit inverse CDF (9.900 bps RTP)</text>
   <text x="60" y="450" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Unaufhaltbarer (t, n) VSS-Seed + @spade.play Cashout</text>
   <text x="60" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Unterstützt alle 4 souveränen EntropyPoolModes (0..3)</text>
   <text x="60" y="498" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="10.5">sha256:03c81e8423fec58b392f6754522a15b9... · 500k+ Fuzzed</text>
@@ -80,5 +80,5 @@
   <text x="984" y="470" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• sp8de-create-game Apache-2.0 Agenten-Skill</text>
   <text x="984" y="490" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">• 1-Klick Tischstart &amp; 100k-Ziehungs-Auditor</text>
 
-  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">Hinweis: Aktuelle v2.2-WASM-Dateinamen (sp8de_roulette/arcade/blackjack) wechseln in Spin #4 auf (spade.roul, spade.arcade, spade.bj21).</text>
+  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11">Hinweis: Aktuelle v2.2-WASM-Dateinamen (sp8de_roulette/arcade/blackjack) wechseln on Savanna auf (spade.roul, spade.arcade, spade.bj21).</text>
 </svg>

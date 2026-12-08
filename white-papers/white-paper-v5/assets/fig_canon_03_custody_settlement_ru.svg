@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 268" width="820" height="268" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arr03" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#5EC2BA"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="820" height="268" rx="14" fill="#070A10" stroke="#263248" stroke-width="1.2"/>
+  <text x="122" y="22" text-anchor="middle" font-weight="700" font-size="10.8" fill="#C2EDE9">3 контура полномочий</text>
+  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="10.8" fill="#C2EDE9">Кворум Savanna + spade.guard</text>
+  <text x="696" y="22" text-anchor="middle" font-weight="700" font-size="10.8" fill="#C2EDE9">Нативные L1-счета (0 в мостах)</text>
+
+  <rect x="20" y="34" width="204" height="50" rx="8" fill="#0D121C" stroke="#263248"/>
+  <text x="122" y="54" text-anchor="middle" font-weight="700" font-size="10.8" fill="#F8FAFC">1. Холодный @owner (офлайн)</text>
+  <text x="122" y="71" text-anchor="middle" font-size="9.6" fill="#94A3B8">Anchor / Ledger / 24 слова BIP-39</text>
+
+  <rect x="20" y="96" width="204" height="50" rx="8" fill="#121927" stroke="#5EC2BA"/>
+  <text x="122" y="116" text-anchor="middle" font-weight="700" font-size="10.8" fill="#F8FAFC">2. Сеансовый @spade.play</text>
+  <text x="122" y="133" text-anchor="middle" font-size="9.6" fill="#C2EDE9">Анклав P-256 · ≤ 7 200 с · 0 переводов</text>
+
+  <rect x="20" y="158" width="204" height="50" rx="8" fill="#0D121C" stroke="#263248"/>
+  <text x="122" y="178" text-anchor="middle" font-weight="700" font-size="10.8" fill="#F8FAFC">3. Автономный ИИ-агент</text>
+  <text x="122" y="195" text-anchor="middle" font-size="9.6" fill="#94A3B8">0 строк текста · 0 ключей в ОЗУ</text>
+
+  <path d="M224 121 L282 121" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr03)"/>
+  <path d="M224 183 L282 152" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr03)"/>
+
+  <rect x="286" y="34" width="248" height="174" rx="10" fill="#121927" stroke="#5EC2BA" stroke-width="1.5"/>
+  <rect x="286" y="34" width="248" height="28" rx="10" fill="#151E2E"/>
+  <text x="410" y="52" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">Ончейн-экран ограничений</text>
+  <text x="300" y="80" font-size="10.2" fill="#F8FAFC">• Блоки 0.5 с · 1.0 с 2-цепной BLS QC</text>
+  <text x="300" y="101" font-size="10.2" fill="#F8FAFC">• Разовые и суточные лимиты трат</text>
+  <text x="300" y="122" font-size="10.2" fill="#F8FAFC">• Белые списки получателей Меркла</text>
+  <text x="300" y="143" font-size="10.2" fill="#F87171">• Запрет безлимитных одобрений</text>
+  <text x="300" y="164" font-size="10.2" fill="#C2EDE9">• 1.0 с стоп-кран (pauseagent)</text>
+  <text x="410" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="#F8FAFC">Подпись только проверенных кодов</text>
+
+  <path d="M534 82 L588 59" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr03)"/>
+  <path d="M534 121 L588 121" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr03)"/>
+  <path d="M534 160 L588 183" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr03)"/>
+
+  <rect x="592" y="34" width="208" height="50" rx="8" fill="#0D121C" stroke="#263248"/>
+  <text x="696" y="54" text-anchor="middle" font-weight="700" font-size="10.8" fill="#F8FAFC">Ethereum ERC-4337 Account</text>
+  <text x="696" y="71" text-anchor="middle" font-size="9.4" fill="#94A3B8">EIP-7951 P-256 + EIP-2537 BLS QC</text>
+
+  <rect x="592" y="96" width="208" height="50" rx="8" fill="#0D121C" stroke="#263248"/>
+  <text x="696" y="116" text-anchor="middle" font-weight="700" font-size="10.8" fill="#F8FAFC">Bitcoin / Litecoin Taproot</text>
+  <text x="696" y="133" text-anchor="middle" font-size="9.4" fill="#94A3B8">BIP-327 MuSig2 + FROST</text>
+
+  <rect x="592" y="158" width="208" height="50" rx="8" fill="#0D121C" stroke="#5EC2BA"/>
+  <text x="696" y="178" text-anchor="middle" font-weight="700" font-size="10.8" fill="#F8FAFC">Обмены без комиссии (spade.htlc)</text>
+  <text x="696" y="195" text-anchor="middle" font-size="9.4" fill="#C2EDE9">SHA-256 HTLC / Schnorr · 0 bps</text>
+
+  <polyline points="20,59 10,59 10,242 696,242 696,210" fill="none" stroke="#5EC2BA" stroke-width="1.3" stroke-dasharray="5,3" marker-end="url(#arr03)"/>
+  <rect x="195" y="228" width="430" height="24" rx="6" fill="#121927" stroke="#263248"/>
+  <text x="410" y="244" text-anchor="middle" font-size="9.6" font-weight="600" fill="#F8FAFC">Безусловный L1-возврат @owner (30 дн. EVM / 4 320 блоков BTC OP_CSV)</text>
+</svg>

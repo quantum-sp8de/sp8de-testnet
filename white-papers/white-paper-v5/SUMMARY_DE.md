@@ -5,6 +5,9 @@
 
 ## Flaggschiff- & Institutionelle Mehrbändige Publikationssuite
 
+* [Kanonisches Protokoll-Whitepaper — Monographie 2026 DE / EN / RU (Bitcoin-2008-Stil)](SP8DE_Whitepaper_DE.md) ([DE HTML](SP8DE_Whitepaper_DE.html) · [Daylight PDF](SP8DE_Whitepaper_DE.pdf) · [Carbon PDF](SP8DE_Whitepaper_DE_Carbon.pdf))
+* [Kanonische Narrativ-Ausgabe — Von heiligen Knöchelchen zum Quantenlicht (DE / EN / RU)](SP8DE_Whitepaper_Narrative_DE.md) ([DE HTML](SP8DE_Whitepaper_Narrative_DE.html) · [DE PDF](SP8DE_Whitepaper_Narrative_DE.pdf) · [DE Carbon PDF](SP8DE_Whitepaper_Narrative_DE_Carbon.pdf) · [EN MD](SP8DE_Whitepaper_Narrative.md) · [EN PDF](SP8DE_Whitepaper_Narrative.pdf) · [RU MD](SP8DE_Whitepaper_Narrative_RU.md) · [RU PDF](SP8DE_Whitepaper_Narrative_RU.pdf))
+
 * [Flaggschiff I: SP8DE Cypherpunk Engineering Whitepaper — Post-Quanten `SP8DE_QRATCHET_V1` & `spade.cert` (SP8DE-WP-HUMAN-DE)](SP8DE_White_Paper_Human_DE.md)
 * [Flaggschiff II: SP8DE Formales Kryptographie- & Protokoll-Yellow-Paper (SP8DE-YP-FORMAL-DE)](SP8DE_Yellow_Paper_Formal_DE.md)
 * [Flaggschiff III: 18-Verträge-Sicherheitsaudit & 500k+ Fuzzing-Dossier (SP8DE-AUDIT-DOSSIER-v2.2-DE)](SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE.md)

@@ -91,6 +91,16 @@ BUILTIN_GAME_TEMPLATES: Tuple[Dict[str, Any], ...] = (
         "default_pool_mode": 0,
         "summary": "Configurable M in 2..1,000,000 win-under game with exact REJECT_LIMIT guard",
     },
+    {
+        "template_id": "chess",
+        "spec_file": "grandmaster_chess.game.json",
+        "title": "Grandmaster Quantum Chess (Per-Move Spin)",
+        "archetype": "custom_modulo",
+        "contract_account": "chess.spade",
+        "modulus": 6,
+        "default_pool_mode": 0,
+        "summary": "AI-ready stochastic chess with bet stakes where zero-bias Quantum Spin decides piece class & step mode each move",
+    },
 )
 
 TWELVE_WASM_CONTRACTS: Tuple[Tuple[str, str, str, bool], ...] = (
@@ -414,7 +424,7 @@ def run_contracts_list(args: Any, *, json_mode: bool) -> int:
                 (
                     c["contract"],
                     c["account"],
-                    "M8 FROZEN" if c["frozen_m8"] else "Active v2.2",
+                    "M8 FROZEN" if c["frozen_m8"] else "Active v2.4",
                     st.badge(c["sources_and_abi_present"]),
                     w_cell,
                 )

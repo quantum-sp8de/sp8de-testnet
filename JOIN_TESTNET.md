@@ -32,8 +32,10 @@ you control a key without revealing it.
 | Explorer | `https://explorer.testnet.sp8de.com` | blocks, accounts, QRN pool, migration |
 | DevReg | `https://devreg.testnet.sp8de.com` | device enrollment CA (`/api/devreg/*`) |
 | Faucet | `https://faucet.testnet.sp8de.com` | testnet SPX/QRNG drip |
-| App | `https://app.testnet.sp8de.com` | game frontend |
+| App | `https://app.testnet.sp8de.com` | 5-game frontend (`/colosseum`, `/arcade`, `/build`, `/apk`, `/pqc`, `/studio`) |
 | Chain ID | `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9` | — |
+
+> **CLI & Client Tooling (`v2.4.0`):** Use `./sp8de` (Linux/macOS) or `.\launcher\sp8de.cmd` (Windows) for read-only `doctor`, `hw status`, `hw test`, and `chain status` checks (`docs/CLI_REFERENCE.md`), Android Casino APK `v2.4.0` (`/apk`), and SP8DE Studio VSIX `v0.8.0` (`ide/vscode-sp8de-agent/sp8de-agent-0.8.0.vsix`). Note: external pre-mainnet audit `C-07` remains `OPEN — NOT YET COMPLETED`.
 
 ---
 
@@ -187,15 +189,15 @@ is admin-signed, binding *your pubkey* to *your account*.
 
 ### Step 6 — Stream entropy
 
-`qrng_stream.py` (reference implementation, runs on the operator host):
+`infra/testnet/qrng_streamer.py` (reference implementation, runs on the operator host; pairs with `infra/testnet/paradice_dealer_daemon.py` for 24/7 Crash/Blackjack/Poker dealer automation):
 
 ```
 loop:
-  frame, sig = stick.read_signed_32b()        # fresh quantum entropy
+  frame, sig = stick.read_signed_32b()        # fresh quantum entropy (0x51)
   values = frame -> 16 x uint16
-  digest = SHA256("SP8DE_QCICADA_SUBMISSION_V1" || seq || n || values || sha256(frame||sig))
+  digest = SHA256("SP8DE_QCICADA_SUBMISSION_V2" || chain_id || LE64(self) || LE64(generator) || LE64(chip_id) || LE64(seq) || LE32(n) || values || frame_digest)
   hw_sig_r1 = enclave_sign(digest)            # local enclave key
-  -> submitbatch {generator, seq_num, values, frame_digest, hw_sig_r1}
+  -> submitbatch2 {generator, seq_num, values, qc51_frame_32b, qc51_stick_sig_r1, hw_sig_r1}
      signed by YOUR EOS account key (stays on your machine / your keosd)
 ```
 

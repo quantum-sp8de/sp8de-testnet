@@ -1,0 +1,2493 @@
+{
+  "____comment": "SP8DE Paradice v2 QRN-Pool, Prepaid Non-Transferable Utility Credits, Two-Tier QCicada Hardware Registry & Multi-Generator Entropy Beacons ABI (quant.random / qrandom_paradice)",
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "gen_quality_input",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "quality_raw_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "hard_fault",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "qrandom_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "verifier_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "faucet_account",
+          "type": "name"
+        },
+        {
+          "name": "token_contract",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "paradice_contract",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "random_price",
+          "type": "asset"
+        },
+        {
+          "name": "gen_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "val_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "treasury_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "burn_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "mech_c_burn_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        },
+        {
+          "name": "daily_mint_cap_units",
+          "type": "int64"
+        },
+        {
+          "name": "val_base_epoch_units",
+          "type": "int64"
+        },
+        {
+          "name": "minted_utc_today",
+          "type": "int64"
+        },
+        {
+          "name": "current_utc_day",
+          "type": "uint32"
+        },
+        {
+          "name": "current_epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "epoch_fee_pool_units",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_burned_units",
+          "type": "int64"
+        },
+        {
+          "name": "mech_c_burned_units",
+          "type": "int64"
+        },
+        {
+          "name": "next_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "consume_cursor",
+          "type": "uint64"
+        },
+        {
+          "name": "unconsumed_count",
+          "type": "uint64"
+        },
+        {
+          "name": "active_pool_rows",
+          "type": "uint32"
+        },
+        {
+          "name": "active_result_rows",
+          "type": "uint32"
+        },
+        {
+          "name": "next_ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_beacon_id",
+          "type": "uint64"
+        },
+        {
+          "name": "oracle_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "price_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "oracle_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "base_schedule_price",
+          "type": "asset"
+        },
+        {
+          "name": "target_pool_depth",
+          "type": "uint32"
+        },
+        {
+          "name": "max_staleness_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_step_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_price_units",
+          "type": "int64"
+        },
+        {
+          "name": "max_price_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_price_update",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "authorized_oracles",
+          "type": "name[]"
+        }
+      ]
+    },
+    {
+      "name": "oracle_feed",
+      "base": "",
+      "fields": [
+        {
+          "name": "oracle",
+          "type": "name"
+        },
+        {
+          "name": "qrng_per_1000_credits",
+          "type": "uint64"
+        },
+        {
+          "name": "updated_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "hw_batch_info",
+      "base": "",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "tier",
+          "type": "uint8"
+        },
+        {
+          "name": "merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "ca_v2_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_count",
+          "type": "uint32"
+        },
+        {
+          "name": "registered_count",
+          "type": "uint32"
+        },
+        {
+          "name": "last_bind_nonce",
+          "type": "uint64"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        },
+        {
+          "name": "published_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "batch_label",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "generator_info",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "staked_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "accepted_in_epoch",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_accepted",
+          "type": "uint64"
+        },
+        {
+          "name": "quality_raw_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "quality_eff_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "recovery_streak",
+          "type": "uint8"
+        },
+        {
+          "name": "quarantined",
+          "type": "bool"
+        },
+        {
+          "name": "last_quality_epoch",
+          "type": "uint64"
+        },
+        {
+          "name": "last_report_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "unclaimed_rewards",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "validator_info",
+      "base": "",
+      "fields": [
+        {
+          "name": "producer",
+          "type": "name"
+        },
+        {
+          "name": "blocks_in_epoch",
+          "type": "uint32"
+        },
+        {
+          "name": "unclaimed_rewards",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "randpool_entry",
+      "base": "",
+      "fields": [
+        {
+          "name": "pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "generator_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "qvalue",
+          "type": "uint16"
+        },
+        {
+          "name": "digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "submitted_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "consumed",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "credit_account",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "balance_credits",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_issued",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_redeemed",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_expired",
+          "type": "uint64"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "frozen",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "rand_delivery",
+      "base": "",
+      "fields": [
+        {
+          "name": "request_id",
+          "type": "uint64"
+        },
+        {
+          "name": "consumer",
+          "type": "name"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "values",
+          "type": "uint16[]"
+        },
+        {
+          "name": "delivered_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "memo",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "entropytickets",
+      "base": "",
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "generator_account",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "revealed_qvalues",
+          "type": "uint16[]"
+        },
+        {
+          "name": "revealed_ticket_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "acked_guardians",
+          "type": "name[]"
+        },
+        {
+          "name": "ack_count",
+          "type": "uint8"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "committed_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "beacon_consumed",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "beacon_entry",
+      "base": "",
+      "fields": [
+        {
+          "name": "beacon_id",
+          "type": "uint64"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "generator_accounts",
+          "type": "name[]"
+        },
+        {
+          "name": "context_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "beacon_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "drawn_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "generator_escrow",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "available_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "locked_spx_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "dev_bind_info",
+      "base": "",
+      "fields": [
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "last_bind_nonce",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "used_qc51_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "frame_id",
+          "type": "uint64"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "used_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "pending_beacon_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "context_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "assigned_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "drawn",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "qrandom_pending_gov",
+      "base": "",
+      "fields": [
+        {
+          "name": "pending_id",
+          "type": "uint64"
+        },
+        {
+          "name": "proposal_type",
+          "type": "uint8"
+        },
+        {
+          "name": "queued_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "faucet_account",
+          "type": "name"
+        },
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "verifier_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "paradice_contract",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "gen_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "val_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "treasury_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "burn_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "mech_c_burn_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "oracle_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "base_schedule_price",
+          "type": "asset"
+        },
+        {
+          "name": "target_pool_depth",
+          "type": "uint32"
+        },
+        {
+          "name": "spx_credit_price",
+          "type": "asset"
+        },
+        {
+          "name": "daily_faucet_credit_cap",
+          "type": "uint64"
+        },
+        {
+          "name": "pool_unconsumed_ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "setchainid",
+      "base": "",
+      "fields": [
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "setfaucet",
+      "base": "",
+      "fields": [
+        {
+          "name": "faucet_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "assignbeacon",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "context_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "initconfig",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "verifier_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "token_contract",
+          "type": "name"
+        },
+        {
+          "name": "paradice_contract",
+          "type": "name"
+        },
+        {
+          "name": "oracle_mode",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "setfeesplit",
+      "base": "",
+      "fields": [
+        {
+          "name": "gen_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "val_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "treasury_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "burn_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "mech_c_burn_bps",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "setpricecfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "oracle_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "base_schedule_price",
+          "type": "asset"
+        },
+        {
+          "name": "target_pool_depth",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuefaucet",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "faucet_account",
+          "type": "name"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuefeespl",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "gen_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "val_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "treasury_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "burn_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "mech_c_burn_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuepricecfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "oracle_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "base_schedule_price",
+          "type": "asset"
+        },
+        {
+          "name": "target_pool_depth",
+          "type": "uint32"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queueadmin",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "new_admin",
+          "type": "name"
+        },
+        {
+          "name": "new_verifier",
+          "type": "name"
+        },
+        {
+          "name": "new_treasury",
+          "type": "name"
+        },
+        {
+          "name": "new_paradice_contract",
+          "type": "name"
+        },
+        {
+          "name": "new_chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "execgov",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "pending_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "cancelgov",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "pending_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "prunetickets",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "prunebeacons",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "setprice",
+      "base": "",
+      "fields": [
+        {
+          "name": "oracle",
+          "type": "name"
+        },
+        {
+          "name": "qrng_per_1000_credits",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "syncschedprc",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "pubhwbatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "tier",
+          "type": "uint8"
+        },
+        {
+          "name": "merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "ca_v2_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_count",
+          "type": "uint32"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        },
+        {
+          "name": "batch_label",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "reggenhw",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "raw_pubkey_64b",
+          "type": "bytes"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "hw_major",
+          "type": "uint8"
+        },
+        {
+          "name": "hw_minor",
+          "type": "uint8"
+        },
+        {
+          "name": "staked_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "nonce_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "merkle_proof",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "ca_cert_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "live_bind_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "reggenhw2",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "enclave_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "stick_raw_pubkey_64b",
+          "type": "bytes"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "hw_major",
+          "type": "uint8"
+        },
+        {
+          "name": "hw_minor",
+          "type": "uint8"
+        },
+        {
+          "name": "staked_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "nonce_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "merkle_proof",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "ca_cert_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "qc51_frame_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_stick_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "devreg_voucher_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "enclave_bind_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "reggenerator",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "staked_spx_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "regvalidator",
+      "base": "",
+      "fields": [
+        {
+          "name": "producer",
+          "type": "name"
+        },
+        {
+          "name": "blocks_in_epoch",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "setrandom",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "values",
+          "type": "uint16[]"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "submitbatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "values",
+          "type": "uint16[]"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "prunepool",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "pruneresults",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "issuecred",
+      "base": "",
+      "fields": [
+        {
+          "name": "to",
+          "type": "name"
+        },
+        {
+          "name": "credits_amount",
+          "type": "uint64"
+        },
+        {
+          "name": "ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "memo",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "redeemcred",
+      "base": "",
+      "fields": [
+        {
+          "name": "consumer",
+          "type": "name"
+        },
+        {
+          "name": "credits_amount",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "expirecred",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "draw5",
+      "base": "",
+      "fields": [
+        {
+          "name": "consumer",
+          "type": "name"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "buyrandom",
+      "base": "",
+      "fields": [
+        {
+          "name": "buyer",
+          "type": "name"
+        },
+        {
+          "name": "count",
+          "type": "uint32"
+        },
+        {
+          "name": "memo",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "reportqual",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "quality_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "report_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "reportbatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "scores",
+          "type": "gen_quality_input[]"
+        },
+        {
+          "name": "report_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "auditqrng",
+      "base": "",
+      "fields": [
+        {
+          "name": "validator",
+          "type": "name"
+        },
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "quality_raw_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "hard_fault",
+          "type": "bool"
+        },
+        {
+          "name": "report_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "committicket",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "ackticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian",
+          "type": "name"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "revealticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_seed_a0",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "recovticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "submitter",
+          "type": "name"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "threshold_shares",
+          "type": "bytes[]"
+        }
+      ]
+    },
+    {
+      "name": "drawbeacon",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "context_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "distribute",
+      "base": "",
+      "fields": [
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimreward",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "evdraw5",
+      "base": "",
+      "fields": [
+        {
+          "name": "consumer",
+          "type": "name"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "values",
+          "type": "uint16[]"
+        },
+        {
+          "name": "fee_charged",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "evbeacon",
+      "base": "",
+      "fields": [
+        {
+          "name": "beacon_id",
+          "type": "uint64"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        },
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "generator_accounts",
+          "type": "name[]"
+        },
+        {
+          "name": "beacon_digest",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "gen_key_rotation_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "last_rekey_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "rotation_count",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "credit_ledger_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "available_qrng_escrow_units",
+          "type": "int64"
+        },
+        {
+          "name": "available_spx_escrow_units",
+          "type": "int64"
+        },
+        {
+          "name": "backed_qrng_units",
+          "type": "int64"
+        },
+        {
+          "name": "backed_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "burned_qrng_on_use_units",
+          "type": "int64"
+        },
+        {
+          "name": "burned_spx_on_use_units",
+          "type": "int64"
+        },
+        {
+          "name": "purchased_credits",
+          "type": "uint64"
+        },
+        {
+          "name": "consumed_paid_credits",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "buycred",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "beneficiary",
+          "type": "name"
+        },
+        {
+          "name": "credits_amount",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "consumecred",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "consumer",
+          "type": "name"
+        },
+        {
+          "name": "credits_amount",
+          "type": "uint64"
+        },
+        {
+          "name": "context_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "rekeygen",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "new_enclave_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "nonce_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "qc51_frame_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_stick_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "devreg_voucher_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "new_enclave_pop_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "spx_price_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "spx_credit_price",
+          "type": "asset"
+        },
+        {
+          "name": "daily_faucet_credit_cap",
+          "type": "uint64"
+        },
+        {
+          "name": "faucet_issued_utc_today",
+          "type": "uint64"
+        },
+        {
+          "name": "faucet_utc_day",
+          "type": "uint32"
+        },
+        {
+          "name": "pool_unconsumed_ttl_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "gen_stick_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "stick_pubkey_r1",
+          "type": "public_key"
+        },
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "stick_attest_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "promo_credit_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "promo_balance_credits",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_promo_issued",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_promo_redeemed",
+          "type": "uint64"
+        },
+        {
+          "name": "lifetime_promo_expired",
+          "type": "uint64"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "queuespxprc",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "spx_credit_price",
+          "type": "asset"
+        },
+        {
+          "name": "daily_faucet_credit_cap",
+          "type": "uint64"
+        },
+        {
+          "name": "pool_unconsumed_ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuebftqrm",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "submitbatch2",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "values",
+          "type": "uint16[]"
+        },
+        {
+          "name": "qc51_frame_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_stick_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "committkt2",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_frame_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_stick_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "wdgenescrow",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "wdcredescrow",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "pruneqc51",
+      "base": "",
+      "fields": [
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "initconfig",
+      "type": "initconfig",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setchainid",
+      "type": "setchainid",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setfaucet",
+      "type": "setfaucet",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setfeesplit",
+      "type": "setfeesplit",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpricecfg",
+      "type": "setpricecfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuefaucet",
+      "type": "queuefaucet",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuefeespl",
+      "type": "queuefeespl",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuepricecfg",
+      "type": "queuepricecfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queueadmin",
+      "type": "queueadmin",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "execgov",
+      "type": "execgov",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "cancelgov",
+      "type": "cancelgov",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setprice",
+      "type": "setprice",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "syncschedprc",
+      "type": "syncschedprc",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pubhwbatch",
+      "type": "pubhwbatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reggenhw",
+      "type": "reggenhw",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reggenhw2",
+      "type": "reggenhw2",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reggenerator",
+      "type": "reggenerator",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "rekeygen",
+      "type": "rekeygen",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regvalidator",
+      "type": "regvalidator",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setrandom",
+      "type": "setrandom",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submitbatch",
+      "type": "submitbatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunepool",
+      "type": "prunepool",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pruneresults",
+      "type": "pruneresults",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunetickets",
+      "type": "prunetickets",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunebeacons",
+      "type": "prunebeacons",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "issuecred",
+      "type": "issuecred",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "buycred",
+      "type": "buycred",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "consumecred",
+      "type": "consumecred",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "redeemcred",
+      "type": "redeemcred",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "expirecred",
+      "type": "expirecred",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "draw5",
+      "type": "draw5",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "buyrandom",
+      "type": "buyrandom",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reportqual",
+      "type": "reportqual",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reportbatch",
+      "type": "reportbatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "auditqrng",
+      "type": "auditqrng",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "committicket",
+      "type": "committicket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "ackticket",
+      "type": "ackticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revealticket",
+      "type": "revealticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "recovticket",
+      "type": "recovticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "assignbeacon",
+      "type": "assignbeacon",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "drawbeacon",
+      "type": "drawbeacon",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "distribute",
+      "type": "distribute",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimreward",
+      "type": "claimreward",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evdraw5",
+      "type": "evdraw5",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evbeacon",
+      "type": "evbeacon",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuespxprc",
+      "type": "queuespxprc",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuebftqrm",
+      "type": "queuebftqrm",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submitbatch2",
+      "type": "submitbatch2",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "committkt2",
+      "type": "committkt2",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "wdgenescrow",
+      "type": "wdgenescrow",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "wdcredescrow",
+      "type": "wdcredescrow",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pruneqc51",
+      "type": "pruneqc51",
+      "ricardian_contract": ""
+    }
+  ],
+  "tables": [
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "qrandom_config"
+    },
+    {
+      "name": "pricecfg",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "price_config"
+    },
+    {
+      "name": "oracles",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "oracle_feed"
+    },
+    {
+      "name": "hwbatches",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "hw_batch_info"
+    },
+    {
+      "name": "generators",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "generator_info"
+    },
+    {
+      "name": "validators",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "validator_info"
+    },
+    {
+      "name": "randpool",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "randpool_entry"
+    },
+    {
+      "name": "credits",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "credit_account"
+    },
+    {
+      "name": "randresults",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "rand_delivery"
+    },
+    {
+      "name": "tickets",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "entropytickets"
+    },
+    {
+      "name": "beacons",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "beacon_entry"
+    },
+    {
+      "name": "genescrow",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "generator_escrow"
+    },
+    {
+      "name": "devbind",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "dev_bind_info"
+    },
+    {
+      "name": "usedqc51",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "used_qc51_row"
+    },
+    {
+      "name": "pendbeacons",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "pending_beacon_row"
+    },
+    {
+      "name": "pendinggov",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "qrandom_pending_gov"
+    },
+    {
+      "name": "genkeyrots",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gen_key_rotation_row"
+    },
+    {
+      "name": "credledger",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "credit_ledger_row"
+    },
+    {
+      "name": "spxpricecfg",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "spx_price_config"
+    },
+    {
+      "name": "gensticks",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gen_stick_row"
+    },
+    {
+      "name": "promocreds",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "promo_credit_row"
+    }
+  ],
+  "ricardian_clauses": [],
+  "error_messages": [],
+  "abi_extensions": [],
+  "variants": []
+}

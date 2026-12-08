@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="SP8DE Architectural Lineage 2017 to 2026: Cardano Concept to Ethereum ERC-20 to Antelope Spring Savanna 1.0s L1 and Spin 4 spade.cert">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="SP8DE Architectural Lineage 2017 to 2026: Cardano Concept to Ethereum ERC-20 to Antelope Spring Savanna 1.0s L1 and spade.cert">
   <defs>
     <linearGradient id="bgLin" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#070a11"/>
@@ -73,14 +73,14 @@
   <!-- ERA 4 -->
   <rect x="1054" y="122" width="306" height="292" rx="14" fill="#12141f" stroke="#d4af37" stroke-opacity="0.75" stroke-width="1.6"/>
   <rect x="1072" y="140" width="198" height="26" rx="13" fill="#d4af37" fill-opacity="0.18" stroke="#d4af37" stroke-opacity="0.65"/>
-  <text x="1171" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">SPIN #4 · NEXT SPRINT</text>
+  <text x="1171" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700">ERA IV · POST-QUANTUM</text>
   <text x="1072" y="192" fill="#f3d678" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="700">spade.cert &amp; Live Cutover</text>
   <text x="1072" y="218" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• spade.cert Corporate PKI, 2^32</text>
   <text x="1072" y="238" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  Merkle certs &amp; 1.0s revocation</text>
   <text x="1072" y="262" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Live RPC push_transaction in</text>
   <text x="1072" y="282" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  Casino APK &amp; Web /arcade/</text>
   <text x="1072" y="306" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">• Standalone PyPI sp8de wheel &amp;</text>
-  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  4,SPAX + 4,QRC symbol cutover</text>
+  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">  SPAX + QRC symbol cutover</text>
   <rect x="1072" y="352" width="270" height="44" rx="8" fill="#1c170b" stroke="#d4af37" stroke-opacity="0.55"/>
   <text x="1084" y="371" fill="#f3d678" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">Pre-Mainnet Hard Gate:</text>
   <text x="1084" y="388" fill="#f8fafc" font-family="Inter, Segoe UI, sans-serif" font-size="11.5">C-07 External Audit + 15/21 Lock</text>

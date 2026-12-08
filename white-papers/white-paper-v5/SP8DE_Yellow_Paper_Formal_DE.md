@@ -61,8 +61,8 @@ $$1 \le r < N_{\text{P256}}, \qquad 1 \le s \le \lfloor N_{\text{P256}} / 2 \rfl
     142 B = "SP8DE_ENCLAVE_VOUCHER_V1" (24B) || chain_id (32B) || LE64(self) || LE64(owner) || LE32(serial) || stick_comp33 (33B) || enclave_comp33 (33B)
 [4] 183-Byte Host-Enklavenbindung (`reggenhw2`):
     183 B = "SP8DE_QRNG_ENCLAVE_BIND_V1" (26B) || chain_id (32B) || LE64(self) || LE64(owner) || LE64(chip) || LE32(serial) || stick_comp33 (33B) || nonce_32b (32B) || qc51_digest (32B)
-[5] 101-Byte Schlüsselrotation (`C-02` `rekeygen`, 86.400 s Abkühlzeit):
-    101 B = "SP8DE_REKEYGEN_V1" (17B) || chain_id (32B) || LE64(self) || LE64(owner) || LE32(serial) || nonce_32b (32B)
+[5] 166-Byte Schlüsselrotation (`C-02` `rekeygen`, 86.400 s Abkühlzeit):
+    166 B = "SP8DE_REKEYGEN_V2" (17B) || chain_id (32B) || LE64(self) || LE64(owner) || LE32(serial) || stick_comp33 (33B) || nonce_32b (32B) || qc51_digest_32b (32B)
 ```
 
 ### 3.2 Vier-Tore-NIST-Automat, *La Fortuna*, Feldman VSS, `buycred` & `REJECT_LIMIT` (`C-05`)
@@ -115,7 +115,7 @@ $$\pi_{\text{DLEQ}}\!\left(G,\; PK_{j,s} - PK_{j,0},\; C^{(n)}_{1,s},\; W_{j,s}\
   - **Zwei unabhängige PQ-Signaturfamilien:** NIST FIPS 204 `ML-DSA-65` (`pk=1.952 B, sig=3.309 B`, `0,351 ms`) & `ML-DSA-87` (`pk=2.592 B, sig=4.627 B`, `0,574 ms`, $q = 8.380.417$, `ctx = "spade.cert:v1"`) sowie reines **`SHA-256` `WOTS+`** (`w=16, n=32, len=67`, `pk=32 B, sig=2.144 B`, `0,333 ms`; `83 B` `SP8DE_WOTS_SK1` / `SP8DE_WOTS_F1`, `2.196 B` `SP8DE_WOTS_PK_V1` — null Gitter- und null ECC-Annahmen).
   - **Epochen-Ratchet (`SHAKE-256`, Rate `136 B`, Pad `0x1F`):**
     $$CK_{e+1} \parallel \text{seed}_0 \parallel \dots \parallel \text{seed}_{n-1} = \operatorname{SHAKE256}\!\Big(\texttt{"SP8DE\_QRATCHET\_V1"} \parallel CK_e \parallel Q_{\text{mix}} \parallel \text{chain\_id} \parallel \operatorname{LE64}(e) \parallel n \parallel |\text{acct}| \parallel \text{acct}\Big)$$
-    über $n \in [2, 5]$ Slots (`62 B` `SP8DE_QRING_SLOT_V1`, `83 B` `SP8DE_QRING_NODE_V1` -> `32 B` `ring_merkle_root`, `133 B` `SP8DE_QRING_ROTATE_V1`, Auslöser `5` Aktionen / `300 s`, monotones `wots_next_index`, `1,0 s` `emergfreeze`), `6` Tabellen (`config`, `keyrings`, `corpcas`, `certbatches`, `workloads`, `notarylog`), `12` Aktionen (`init`, `setpaused`, `initring`, `rotatering`, `verifyring`, `emergfreeze`, `regcorpca`, `pubcertbatch`, `bindworkload`, `notarize`, `quarantine`, `slashca` mit **100 % Opfer-Zuerst** $R_{\text{victim}} = \min(B, L)$ + `50/30/20` in `__uint128_t`), sowie `Ristretto255` Konstantzeit-Härtung (`point_scalarmult_ct`) & *fail-closed* `zk-bls.worker.js`.
+    über $n \in [2, 5]$ Slots (`62 B` `SP8DE_QRING_SLOT_V1`, `83 B` `SP8DE_QRING_NODE_V1` -> `32 B` `ring_merkle_root`, `113 B` `SP8DE_QRING_VERIFY_V1`, `141 B` `SP8DE_QRING_ROTATE_V1`, Auslöser `5` Aktionen / `300 s`, monotones `wots_next_index`, `1,0 s` `emergfreeze`), `7` Tabellen (`config`, `keyrings`, `caescrow`, `corpcas`, `certbatches`, `workloads`, `notarylog`), `18` Aktionen (`init`, `setsymbol`, `setpaused`, `initring`, `rotatering`, `verifyring`, `emergfreeze`, `regcorpca`, `pubcertbatch`, `revokebatch`, `cascaderev`, `checkbatch`, `withdrawesc`, `bindworkload`, `notarize`, `quarantine`, `unquarantine`, `slashca` mit **100 % Opfer-Zuerst** $R_{\text{victim}} = \min(B, L)$ + `50/30/20` in `__uint128_t`), sowie `Ristretto255` Konstantzeit-Härtung (`point_scalarmult_ct`) & *fail-closed* `zk-bls.worker.js`.
   - **Theorem 8.1 (`G-QRATCHET`):** Bei verpflichtendem `WOTS+` und streng monotonem `wots_next_index` reduziert sich Fälschung selbst bei gleichzeitigem Bruch von ECC & Gittern auf `SHA-256`-Invertierung ($\le O(q_{\text{QRO}}^2 / 2^{256})$), während $\ge 1$ ehrlicher `QCicada` in $Q_{\text{mix}}$ nach einer Rotation volle Post-Compromise Forward Secrecy wiederherstellt ($\le O(q_{\text{QRO}} / 2^{\lambda/2})$). $\blacksquare$
 
 ---
@@ -125,17 +125,17 @@ $$\pi_{\text{DLEQ}}\!\left(G,\; PK_{j,s} - PK_{j,0},\; C^{(n)}_{1,s},\; W_{j,s}\
 | Artefakt (`wasm32-freestanding` / ABI) | Konto / Ziel | Bytes | Fixierter SHA-256 Digest |
 | :--- | :--- | :--- | :--- |
 | **`paradice.wasm`** (`106` Aktionen, CT `Ristretto255`) | `paradice.app` | `910.596 B` | `sha256:677f83e1f40e898ed7222b569f9d5cf27634d238d40ea702da8de8642c390657` |
-| **`paradice.abi`** | `paradice.app` | `135.019 B` | `sha256:2b70a5267e80f4ff4c030f85aee7ea273dc4848ac1e3383f93a117d4fd12aa48` |
+| **`paradice.abi`** | `paradice.app` | `132.649 B` | `sha256:b1ecb2bca38d665c0ae18d2d140075f4e4f8fc42f9cf92c28d66304cd8a41f7b` |
 | **`qrandom_paradice.wasm`** (`46` Aktionen, CT `Ristretto255`) | `qrandom.para` | `222.288 B` | `sha256:ec627f1e639f57e2e9de89c715266bc6beacd2fffa566267158d952aca501b93` |
-| **`qrandom_paradice.abi`** | `qrandom.para` | `31.052 B` | `sha256:a87e1c36f09e1740118a063a9a63caa4362aa8d5ef0172c21c122b0d3f5d6b0c` |
+| **`qrandom_paradice.abi`** | `qrandom.para` | `48.473 B` | `sha256:3388bbc051a90a0ff8c8967b7084f6381811d619e1a4a3d860c45bdb566ddf6c` |
 | **`sp8de_roulette.wasm`** (`13` Aktionen) | `spade.roul` | `68.930 B` | `sha256:220daead786ecdd255a0cad52671dfed0d4020534ee571611cb1c8437eee92d3` |
-| **`sp8de_roulette.abi`** | `spade.roul` | `10.652 B` | `sha256:58ba85f367166da443fc3e222f1b1575bc89b11df81ad4fce91f0291d912b8c6` |
+| **`sp8de_roulette.abi`** | `spade.roul` | `18.789 B` | `sha256:0728064407567d2a5fd3b5e061cb68784b87bb96fd8b27c25d25282cd03da46e` |
 | **`sp8de_arcade.wasm`** (`20` Aktionen) | `spade.arcade` | `101.826 B` | `sha256:03c81e84bf0c9c04bdd3d3c7c6a56e278d03216f2a05d9a88a6857ebb56a065a` |
-| **`sp8de_arcade.abi`** | `spade.arcade` | `15.654 B` | `sha256:c7715aa6bf7134f40211a13a9615bd441fb0e88d7a58364e1a4b2c6911b7cf36` |
+| **`sp8de_arcade.abi`** | `spade.arcade` | `27.692 B` | `sha256:ae4bdd1b3380b00a71c7f8b950544ce52077d6661d802f5bfb3c557f1961c191` |
 | **`sp8de_blackjack.wasm`** (`21` Aktionen) | `spade.bj21` | `114.193 B` | `sha256:acba44c3d6695e080d2ab98d60ee89b305479345c58f1a44e9074ad926601cdc` |
-| **`sp8de_blackjack.abi`** | `spade.bj21` | `14.553 B` | `sha256:02e00281d1f72017efa85beea87138f3bbe8024c73ba44ec5d7960f0ab273ba2` |
-| **`spade_cert.wasm`** (`12` Aktionen, Spin #4 PQ + PKI) | `spade.cert` | `63.710 B` | `sha256:787c0ce66a42d8c323f042443b890bd61588c1634a3335ab60db56300092ee80` |
-| **`spade_cert.abi`** | `spade.cert` | `9.892 B` | `sha256:e505c75e23e70dd76887ad05715a57e6b0217f354210ef1d5aa7fd472947e78f` |
+| **`sp8de_blackjack.abi`** | `spade.bj21` | `23.341 B` | `sha256:acd7adc97997e4f554506323099a24eb835c62e6a78c701f2cc907f2562662b1` |
+| **`spade_cert.wasm`** (`18` Aktionen, Spin #4 PQ + PKI) | `spade.cert` | `63.710 B` | `sha256:787c0ce66a42d8c323f042443b890bd61588c1634a3335ab60db56300092ee80` |
+| **`spade_cert.abi`** | `spade.cert` | `17.328 B` | `sha256:f8ce2322596183ae90da3b6a57100cc41bcc7a34c1e3cbbc38c60bd9a9d39212` |
 | **`paradice_verifier_full.wasm`** (`14` Exporte) | Browser & Android | `74.968 B` | `sha256:b2bb51080d8e559a1ac40eb1269a8851bc74f48dc8ce83ab63b924d43cd5c4e1` |
 | **`agentguard.wasm`** (`14` Aktionen) | `spade.guard` | `48.548 B` | `sha256:0ae84616e32c27f5d384d3a98689c45f116ee95413810ce9fbe7990bd4be73a2` |
 | **`l1guardian.wasm`** (`15` Aktionen) | `spade.l1g` / `spade.frost` | `81.678 B` | `sha256:a15d030c57b3ae60d82fa280b254808955e7edad6baf0c6d656f39db2de21e1a` |

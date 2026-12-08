@@ -103,8 +103,8 @@ $$N_{\text{P256}} / 2 = \texttt{0x7FFFFFFF\_80000000\_7FFFFFFF\_FFFFFFFF\_DE737D
   183 B = "SP8DE_QRNG_ENCLAVE_BIND_V1" (26B) || chain_id (32B) || LE64(self) (8B) || LE64(owner) (8B) ||
           LE64(chip_id) (8B) || LE32(serial) (4B) || stick_comp33 (33B) || nonce_32b (32B) || qc51_digest_32b (32B)
 
-[5] 101-байтный прообраз ротации ключа анклава (`qrandom_paradice.cpp:981-1005`, закрытие `C-02` `rekeygen`)
-  101 B = "SP8DE_REKEYGEN_V1" (17B) || chain_id (32B) || LE64(self) (8B) || LE64(owner) (8B) || LE32(serial) (4B) || nonce_32b (32B)
+[5] 166-байтный прообраз ротации ключа анклава (`qrandom_paradice.hpp:497-526`, закрытие `C-02` `rekeygen`)
+  166 B = "SP8DE_REKEYGEN_V2" (17B) || chain_id (32B) || LE64(self) (8B) || LE64(owner) (8B) || LE32(serial) (4B) || stick_comp33 (33B) || nonce_32b (32B) || qc51_digest_32b (32B)
   Проверяет `!quarantined`, уникальность `bypubkey` и `now >= last_rekey_at + MIN_REKEYGEN_COOLDOWN_SEC` (`86,400 с` = 24 ч) в `genkeyrots`.
 ```
 
@@ -153,7 +153,7 @@ $$N_{\text{P256}} / 2 = \texttt{0x7FFFFFFF\_80000000\_7FFFFFFF\_FFFFFFFF\_DE737D
 - **`96-байтный` Chaum–Pedersen DLEQ (`SP8DE_DLEQ_V2`):** Раскладка `R_1 (32B) || R_2 (32B) || z (32B)` ($z < \ell$, все точки неединичные канонические), вызов Фиата–Шамира $c = \operatorname{HashToScalar}(\texttt{"SP8DE\_DLEQ\_V2"}, G_1 \parallel Y_1 \parallel G_2 \parallel Y_2 \parallel R_1 \parallel R_2 \parallel \operatorname{LE32}(|\text{ctx}|) \parallel \text{ctx})$, проверка:
   $$z \cdot G_1 == R_1 + c \cdot Y_1 \quad \land \quad z \cdot G_2 == R_2 + c \cdot Y_2$$
 - **Полное NIZK перемешивания колоды (`SPZK_SHUF_V2`):** Длина $14 + (11D - 1)\cdot 32\text{ байт}$ (**`18,318 байт`** при $D = 52$): проверяет открытия Педерсена, цепочку большого произведения Байера–Грота $(t \cdot z_{u,s} + z_{w,s} - e \cdot z) P_{s-1} + z_{\xi,s-1} H == T_{P,s-1} + e P_s$ и линейную связь шифротекстов Эль-Гамаля.
-- **Послотовое выравнивание ключей (`rekeyslots`, закрытие `C-01`) и `SP8DE_EVAL_V2`:** Игрок $j$ подаёт `5,024 байта` (`32B` `seat_pk_shuf || 52 × 96B` DLEQ под `24 B` контекстом `"SP8DE_REKEY_V2"`), доказывая $\pi_{\text{DLEQ}}(G, PK_{j,s} - PK_{j,0}, C^{(n)}_{1,s}, W_{j,s}) = 1$, после чего сумма сдвигов алгебраически сокращает все ключи тасовки $x_{j,0}$:
+- **Послотовое выравнивание ключей (`rekeyslots`, закрытие `C-01`) и `SP8DE_EVAL_V2`:** Игрок $j$ подаёт `5,024 байта` (`32B` `seat_pk_shuf || 52 × 96B` DLEQ под `72 B` контекстом `"SP8DE_REKEY_V2"`), доказывая $\pi_{\text{DLEQ}}(G, PK_{j,s} - PK_{j,0}, C^{(n)}_{1,s}, W_{j,s}) = 1$, после чего сумма сдвигов алгебраически сокращает все ключи тасовки $x_{j,0}$:
   $$\tilde{C}_{2,s} = M_{\pi(s)} + \sum_{j} x_{j,0} C^{(n)}_{1,s} + \sum_{j} (x_{j,s} - x_{j,0}) C^{(n)}_{1,s} = M_{\pi(s)} + \left(\sum_{j} x_{j,s}\right) C^{(n)}_{1,s}$$
   Шоудаун `SP8DE_EVAL_V2` (`20B` заголовок + `32B` $c_0$ + $m \times 64\text{ B}$ ответов, $1 \le \text{score} \le 7462$, $m \le 2,162$) замыкает кольцо AOS `1-из-m` при $c_m == c_0$.
 
@@ -203,11 +203,11 @@ $$e\!\left(\sum_{i \in S} PK_i,\;\; H_{\mathbb{G}_2}(m)\right) \cdot e\!\left(-G
 2. **Автономный C++20 постквантовый стек (`cpp/libsp8de_pqc`, Spin #4):**
    - **KEM:** `ML-KEM-768` (`ek=1,184 B, ct=1,088 B`, `0.341 мс`), CNSA 2.0 Level 5 `ML-KEM-1024` (`ek=1,568 B, dk=3,168 B, ct=1,568 B`, `0.489 мс`), гибридный `X-Wing` (`X25519 + ML-KEM-768`, `pk=1,216 B, sk=32 B, ct=1,120 B`, `3.935 мс`, `134 B` комбинатор $\text{ss} = \operatorname{SHA3-256}(\text{ss}_M \parallel \text{ss}_X \parallel \text{ct}_X \parallel \text{pk}_X \parallel \texttt{0x5c2e2f2f5e5c})$).
    - **Два независимых семейства PQ-подписей:** NIST FIPS 204 `ML-DSA-65` (`pk=1,952 B, sig=3,309 B`, `0.351 мс`) и `ML-DSA-87` (`pk=2,592 B, sig=4,627 B`, `0.574 мс`, $q = 8,380,417$, `ctx = "spade.cert:v1"`), а также чистый хешевый `WOTS+` (`w = 16, n = 32, len = 67`, `pk = 32 B`, `sig = 2,144 B`, `0.333 мс`; `83 B` `SP8DE_WOTS_SK1` / `SP8DE_WOTS_F1`, `2,196 B` `SP8DE_WOTS_PK_V1` — ноль допущений на решётки и кривые).
-3. **Побайтовый рэтчет `SP8DE_QRATCHET_V1` и контракт `spade.cert` (`63,710 B` WASM32, `12` действий, `6` таблиц):**
+3. **Побайтовый рэтчет `SP8DE_QRATCHET_V1` и контракт `spade.cert` (`63,710 B` WASM32, `18` действий, `7` таблиц):**
    - **Вывод эпохи (`SHAKE-256`, rate `136 B`, pad `0x1F`):**
      $$CK_{e+1} \parallel \text{seed}_0 \parallel \dots \parallel \text{seed}_{n-1} = \operatorname{SHAKE256}\!\Big(\texttt{"SP8DE\_QRATCHET\_V1"} \parallel CK_e \parallel Q_{\text{mix}} \parallel \text{chain\_id} \parallel \operatorname{LE64}(e) \parallel n \parallel |\text{acct}| \parallel \text{acct}\Big)$$
-     где $Q_{\text{mix}} = \bigoplus_{r=1}^m q_r$ ($m \ge 2$ независимых стиков `QCicada`), $n \in [2, 5]$, `62 B` лист `"SP8DE_QRING_SLOT_V1"`, `83 B` узел `"SP8DE_QRING_NODE_V1"` -> `32 B` `ring_merkle_root`, `133 B` дайджест ротации `"SP8DE_QRING_ROTATE_V1"` (триггер `5` действий / `300 с`, монотонный `wots_next_index`, стоп-кран `emergfreeze` за `1.0 с`).
-   - **Таблицы (`6`) и действия (`12`):** `config`, `keyrings`, `corpcas`, `certbatches` (глубина 32 до $2^{32}$ сертификатов), `workloads`, `notarylog`; действия `init`, `setpaused`, `initring`, `rotatering`, `verifyring`, `emergfreeze`, `regcorpca`, `pubcertbatch`, `bindworkload`, `notarize` (`SP8DE_SPACETIME_STAMP_V1`), `quarantine` (`1.0 с`) и `slashca` (`100%` Victim-First $R_{\text{victim}} = \min(B, L)$, остаток `50/30/20` в `__uint128_t`).
+     где $Q_{\text{mix}} = \bigoplus_{r=1}^m q_r$ ($m \ge 2$ независимых стиков `QCicada`), $n \in [2, 5]$, `62 B` лист `"SP8DE_QRING_SLOT_V1"`, `83 B` узел `"SP8DE_QRING_NODE_V1"` -> `32 B` `ring_merkle_root`, `113 B` дайджест проверки `"SP8DE_QRING_VERIFY_V1"`, `141 B` дайджест ротации `"SP8DE_QRING_ROTATE_V1"` (триггер `5` действий / `300 с`, монотонный `wots_next_index`, стоп-кран `emergfreeze` за `1.0 с`).
+   - **Таблицы (`7`) и действия (`18`):** `config`, `keyrings`, `caescrow`, `corpcas`, `certbatches` (глубина 32 до $2^{32}$ сертификатов), `workloads`, `notarylog`; действия `init`, `setsymbol`, `setpaused`, `initring`, `rotatering`, `verifyring`, `emergfreeze`, `regcorpca`, `pubcertbatch`, `revokebatch`, `cascaderev`, `checkbatch`, `withdrawesc`, `bindworkload`, `notarize` (`SP8DE_SPACETIME_STAMP_V1`), `quarantine`, `unquarantine` и `slashca` (`100%` Victim-First $R_{\text{victim}} = \min(B, L)$, остаток `50/30/20` в `__uint128_t`).
    - **Усиление `Ristretto255`:** Скалярное умножение постоянного времени (`point_scalarmult_ct` в `ristretto255_dleq.hpp`) и отказобезопасный верификатор ABI v3 (`zk-bls.worker.js`).
    - **Теорема 8.1 (`G-QRATCHET`):** При обязательном `WOTS+` (`wots_next_index` строго монотонен) подделка даже при одновременном взломе ECC и решёток сводится к обращению `SHA-256` ($\le O(q_{\text{QRO}}^2 / 2^{256})$), а при $\ge 1$ честном `QCicada` в $Q_{\text{mix}}$ после одной ротации `rotatering` восстанавливается посткомпромиссная прямая секретность ($\le O(q_{\text{QRO}} / 2^{\lambda/2})$). $\blacksquare$
 
@@ -220,17 +220,17 @@ $$e\!\left(\sum_{i \in S} PK_i,\;\; H_{\mathbb{G}_2}(m)\right) \cdot e\!\left(-G
 | Артефакт (`wasm32-freestanding` / ABI) | Целевой аккаунт | Размер | Зафиксированный хеш SHA-256 |
 | :--- | :--- | :--- | :--- |
 | **`paradice.wasm`** (`106` действий, CT `Ristretto255`) | `paradice.app` | `910,596 B` | `sha256:677f83e1f40e898ed7222b569f9d5cf27634d238d40ea702da8de8642c390657` |
-| **`paradice.abi`** | `paradice.app` | `135,019 B` | `sha256:2b70a5267e80f4ff4c030f85aee7ea273dc4848ac1e3383f93a117d4fd12aa48` |
+| **`paradice.abi`** | `paradice.app` | `132,649 B` | `sha256:b1ecb2bca38d665c0ae18d2d140075f4e4f8fc42f9cf92c28d66304cd8a41f7b` |
 | **`qrandom_paradice.wasm`** (`46` действий, CT `Ristretto255`) | `qrandom.para` | `222,288 B` | `sha256:ec627f1e639f57e2e9de89c715266bc6beacd2fffa566267158d952aca501b93` |
-| **`qrandom_paradice.abi`** | `qrandom.para` | `31,052 B` | `sha256:a87e1c36f09e1740118a063a9a63caa4362aa8d5ef0172c21c122b0d3f5d6b0c` |
+| **`qrandom_paradice.abi`** | `qrandom.para` | `48,473 B` | `sha256:3388bbc051a90a0ff8c8967b7084f6381811d619e1a4a3d860c45bdb566ddf6c` |
 | **`sp8de_roulette.wasm`** (`13` действий) | `spade.roul` | `68,930 B` | `sha256:220daead786ecdd255a0cad52671dfed0d4020534ee571611cb1c8437eee92d3` |
-| **`sp8de_roulette.abi`** | `spade.roul` | `10,652 B` | `sha256:58ba85f367166da443fc3e222f1b1575bc89b11df81ad4fce91f0291d912b8c6` |
+| **`sp8de_roulette.abi`** | `spade.roul` | `18,789 B` | `sha256:0728064407567d2a5fd3b5e061cb68784b87bb96fd8b27c25d25282cd03da46e` |
 | **`sp8de_arcade.wasm`** (`20` действий) | `spade.arcade` | `101,826 B` | `sha256:03c81e84bf0c9c04bdd3d3c7c6a56e278d03216f2a05d9a88a6857ebb56a065a` |
-| **`sp8de_arcade.abi`** | `spade.arcade` | `15,654 B` | `sha256:c7715aa6bf7134f40211a13a9615bd441fb0e88d7a58364e1a4b2c6911b7cf36` |
+| **`sp8de_arcade.abi`** | `spade.arcade` | `27,692 B` | `sha256:ae4bdd1b3380b00a71c7f8b950544ce52077d6661d802f5bfb3c557f1961c191` |
 | **`sp8de_blackjack.wasm`** (`21` действие) | `spade.bj21` | `114,193 B` | `sha256:acba44c3d6695e080d2ab98d60ee89b305479345c58f1a44e9074ad926601cdc` |
-| **`sp8de_blackjack.abi`** | `spade.bj21` | `14,553 B` | `sha256:02e00281d1f72017efa85beea87138f3bbe8024c73ba44ec5d7960f0ab273ba2` |
-| **`spade_cert.wasm`** (`12` действий, Spin #4 PQ + PKI) | `spade.cert` | `63,710 B` | `sha256:787c0ce66a42d8c323f042443b890bd61588c1634a3335ab60db56300092ee80` |
-| **`spade_cert.abi`** | `spade.cert` | `9,892 B` | `sha256:e505c75e23e70dd76887ad05715a57e6b0217f354210ef1d5aa7fd472947e78f` |
+| **`sp8de_blackjack.abi`** | `spade.bj21` | `23,341 B` | `sha256:acd7adc97997e4f554506323099a24eb835c62e6a78c701f2cc907f2562662b1` |
+| **`spade_cert.wasm`** (`18` действий, Spin #4 PQ + PKI) | `spade.cert` | `63,710 B` | `sha256:787c0ce66a42d8c323f042443b890bd61588c1634a3335ab60db56300092ee80` |
+| **`spade_cert.abi`** | `spade.cert` | `17,328 B` | `sha256:f8ce2322596183ae90da3b6a57100cc41bcc7a34c1e3cbbc38c60bd9a9d39212` |
 | **`paradice_verifier_full.wasm`** (`14` экспортов) | Браузер и Android APK | `74,968 B` | `sha256:b2bb51080d8e559a1ac40eb1269a8851bc74f48dc8ce83ab63b924d43cd5c4e1` |
 | **`agentguard.wasm`** (`14` действий) | `spade.guard` | `48,548 B` | `sha256:0ae84616e32c27f5d384d3a98689c45f116ee95413810ce9fbe7990bd4be73a2` |
 | **`l1guardian.wasm`** (`15` действий) | `spade.l1g` / `spade.frost` | `81,678 B` | `sha256:a15d030c57b3ae60d82fa280b254808955e7edad6baf0c6d656f39db2de21e1a` |
@@ -245,7 +245,7 @@ $$e\!\left(\sum_{i \in S} PK_i,\;\; H_{\mathbb{G}_2}(m)\right) \cdot e\!\left(-G
 | ID | Подсистема и инвариант | Статус верификации (Декабрь 2026) | Оставшееся требование перед мейннетом |
 | :--- | :--- | :--- | :--- |
 | **`C-01`** | `paradice.cpp::rekeyslots` послотовый `96B` DLEQ (`5,024B`) и `SP8DE_EVAL_V2` | **ЗАКРЫТО В КОДЕ И ПРОВЕРЕНО:** C++17 (CT `point_scalarmult_ct`), C++20, Python и `74,968 B` WASM / `< 2 мс` Zig JNI зелёные (`0` заглушек). | Включить в контур внешнего аудита (`C-07`). |
-| **`C-02`** | Подписи пачек P-256 + охлаждение `24 ч` (`86,400 с`) `rekeygen` (`genkeyrots`) | **ЗАКРЫТО В КОДЕ И ПРОВЕРЕНО:** `MIN_REKEYGEN_COOLDOWN_SEC = 86400U` и `"SP8DE_REKEYGEN_V1"` проверены в CTest. | Нагрузочный прогон на многохостовых эпохах тестнета. |
+| **`C-02`** | Подписи пачек P-256 + охлаждение `24 ч` (`86,400 с`) `rekeygen` (`genkeyrots`) | **ЗАКРЫТО В КОДЕ И ПРОВЕРЕНО:** `MIN_REKEYGEN_COOLDOWN_SEC = 86400U`, `"SP8DE_REKEYGEN_V2"` (`166 B`) и `"SP8DE_QCICADA_SUBMISSION_V2"` проверены в CTest. | Нагрузочный прогон на многохостовых эпохах тестнета. |
 | **`C-03`** | Географическое разнообразие генераторов `QCicada` (`>= 3` операторов) | **В ПРОЦЕССЕ (ТЕСТНЕТ):** Активна передача между `sp8de-savanna-testnet-01` и `quantra`. | Подключить $\ge 3$ независимых внешних операторов до генезиса мейннета. |
 | **`C-04`** | Связность 2-Chain QC (`parent_block_id == qc1_block_id` в `finality_data_t`) | **ЗАКРЫТО В КОДЕ И ПРОВЕРЕНО:** Исполняется в `ship_ws_client.py` и `Sp8deQuantumSmartAccount.sol` (`forge test` зелёный). | Развернуть верификатор Prague в публичном Sepolia и мейннете. |
 | **`C-05`** | Пороги **La Fortuna** `4,294,000,000` Spin и `4,294,967,289` Roulette + `buycred` | **ЗАКРЫТО В КОДЕ И ПРОВЕРЕНО:** `0` смещения по модулю и списание кредитов подтверждены на `500,000+` раундах. | Мониторинг живой телеметрии `epoch_fee_pool_units` и `spin.lp`. |

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "game_slug": "quantum_lottery",
+  "title": "Custom Quantum 4-Digit Power Lottery",
+  "archetype": "lottery",
+  "contract_name": "sp8de_lotto",
+  "contract_account": "lotto.spade",
+  "token_contract": "eosio.token",
+  "token_symbol": "4,SPX",
+  "modulus": 10000,
+  "house_edge_bps": 230,
+  "protocol_fee_bps": 0,
+  "max_exposure_bps": 2000,
+  "max_payout_bps": 50000000,
+  "min_wager_units": 1000,
+  "max_wager_units": 1000000,
+  "default_pool_mode": 1,
+  "min_quorum_k": 1,
+  "domain_tag": "SP8DE_LOTTERY_V1"
+}

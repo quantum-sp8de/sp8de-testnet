@@ -195,6 +195,21 @@ def run_builtin_arcade_property_fuzzer(*, iterations: int = 2500, seed: int = 20
                 violations.append({"invariant": "SPADE_PLAY_FIREWALL", "round": idx})
                 break
 
+            # G. Grandmaster Quantum Chess (SP8DE_CHESS_SPIN_V1) rejection limit & payout cap conservation
+            chess_mod = (idx % 5) + 2  # M in 2..6 piece classes
+            chess_rl = reject_limit_u32(chess_mod)
+            if chess_rl % chess_mod != 0 or (0x100000000 - chess_rl) >= chess_mod:
+                violations.append({"invariant": "CHESS_SPIN_REJECT_LIMIT", "round": idx, "modulus": chess_mod})
+                break
+            chess_stake = rng.randint(1000, 1_000_000)
+            blitz_hits = rng.randint(0, 12)
+            chess_bps = min(25_000, 19_800 + blitz_hits * 500)
+            chess_outcome_bps = rng.choice((0, 10_000, chess_bps))
+            chess_paid = (chess_stake * chess_outcome_bps) // 10_000
+            sum_wagered += chess_stake
+            sum_paid += chess_paid
+            vault_balance = vault_balance + chess_stake - chess_paid
+
     vault_delta = vault_balance - vault_initial
     conservation_delta = sum_wagered - (sum_paid + vault_delta)
     if conservation_delta != 0:
@@ -216,6 +231,7 @@ def run_builtin_arcade_property_fuzzer(*, iterations: int = 2500, seed: int = 20
             "sp8de_roulette",
             "sp8de_arcade",
             "sp8de_blackjack",
+            "sp8de_chess",
         ],
         "invariants_verified": [
             "reject_limit_u32_m37_and_general",
@@ -224,6 +240,7 @@ def run_builtin_arcade_property_fuzzer(*, iterations: int = 2500, seed: int = 20
             "crash_inverse_cdf_and_plinko_schedules",
             "blackjack_312_shoe_sha256_commitment",
             "entropy_pool_modes_82b_84b_and_spade_play_firewall",
+            "grandmaster_chess_spin_v1_and_cap_conservation",
         ],
         "sum_wagered_units": sum_wagered,
         "sum_paid_units": sum_paid,

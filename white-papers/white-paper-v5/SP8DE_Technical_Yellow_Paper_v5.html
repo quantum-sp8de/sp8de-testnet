@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>SP8DE Formal Technical Yellow Paper (SP8DE-YP-v5.0)</title>
+  <link rel="stylesheet" href="assets/wp-v5.css" />
+</head>
+<body class="wp-iceblue">
+  <header class="topbar">
+    <a href="#top" class="brand">
+      <img
+        src="assets/logo_main_light_core.svg"
+        data-src-carbon="assets/logo_main.svg"
+        data-src-ice="assets/logo_main_light_core.svg"
+        alt="SP8DE Emblem"
+        class="emblem"
+      />
+      <div>
+        <img
+          src="assets/logo_txt_light.svg"
+          data-src-carbon="assets/logo_txt_carbon.svg"
+          data-src-ice="assets/logo_txt_light.svg"
+          alt="SP8DE"
+          class="wordmark"
+        />
+        <div class="brand-kicker">FORMAL TECHNICAL YELLOW PAPER · SP8DE-YP-v5.0</div>
+      </div>
+    </a>
+
+    <nav class="nav-pills" aria-label="Yellow Paper Navigation">
+      <a href="#sec1">§1 Model</a>
+      <a href="#sec2">§2 Security Games</a>
+      <a href="#sec3">§3 Photonics &amp; NIST</a>
+      <a href="#sec4">§4 Savanna BLS</a>
+      <a href="#sec5">§5 Mental Poker</a>
+      <a href="#sec6">§6 Solvency &amp; Anti-Throw</a>
+      <a href="#sec7">§7 Multi-Chain &amp; PQC</a>
+      <a href="#sec8">§8 C++20 Telemetry</a>
+    </nav>
+
+    <div class="controls">
+      <div class="theme-switch" role="group" aria-label="Theme Switcher">
+        <button type="button" class="theme-btn" data-wp-theme="carbon">Carbon</button>
+        <button type="button" class="theme-btn active" data-wp-theme="iceblue">White-Blue</button>
+      </div>
+      <button type="button" id="btn-print-wp" class="btn-print">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div class="eyebrow">Volume II · Formal Cryptographic &amp; Systems Specification · SP8DE-YP-v5.0</div>
+      <h1 class="serif">SP8DE Formal Technical Yellow Paper</h1>
+      <p class="lead">
+        Cryptographic security games, byte-exact wire protocols, formal integer solvency &amp; Anti-Throw proofs,
+        bridge-free EVM (<code>ERC-4337 v0.7</code> / <code>EIP-7951</code> / <code>EIP-2537</code>) &amp; Bitcoin Taproot
+        (<code>BIP-327 MuSig2</code> / <code>RFC 9591 FROST</code>) rails, NIST FIPS 203 <code>ML-KEM-768</code> IoT
+        provisioning, and verified <strong>Phase 4A native C++20</strong> telemetry.
+      </p>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="val mono">064d8906...</div>
+          <div class="lbl">Track A Frozen M8 Bundle</div>
+          <div class="sub">25/25 frozen smart-contract files unmodified · 0 drift</div>
+        </div>
+        <div class="kpi">
+          <div class="val mono">294.7×</div>
+          <div class="lbl">Native C++20 BLS12-381</div>
+          <div class="sub">supranational/blst (6.7 ms vs 1,971.6 ms py_ecc)</div>
+        </div>
+        <div class="kpi">
+          <div class="val mono">0 Floats</div>
+          <div class="lbl">Exact 128-Bit Accounting</div>
+          <div class="sub">int64_t / __uint128_t atomic units (1 SPX = 10,000)</div>
+        </div>
+        <div class="kpi">
+          <div class="val mono">23/23 · 233/233</div>
+          <div class="lbl">CTest &amp; 21-File Pytest Gate</div>
+          <div class="sub">55/55 Vitest · 0 security findings across 854 scanned files</div>
+        </div>
+      </div>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_03_photonic_pipeline.jpg" alt="Photonic Quantum Pipeline: QCicada Optical Core to 4 NIST Filtration Gates to 1.0s Savanna BLS12-381 Finality" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 03</span> · End-to-End Physical Entropy &amp; Consensus Pipeline (Born-Rule Shot Noise → 4-Gate NIST → 2-Chain BLS12-381 QC)</span>
+          <span class="mono">SP8DE-YP-v5.0 · Phase 4A</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="act" id="sec1">
+      <div class="act-kicker">Section 1 · Formal System Model &amp; State-Transition Algebra</div>
+      <h2 class="serif">Deterministic Single-Threaded Execution &amp; Dual-Posture Isolation</h2>
+      <p>
+        SP8DE executes as a deterministic, zero-floating-point state transition machine over exact integer state
+        <code>σ_h</code> at Antelope Spring 1.0+ Savanna block height <code>h</code> (<code>Δ_b = 500 ms</code>):
+      </p>
+      <pre class="wire mono">σ_{h+1} = Υ(σ_h, T_h, E_h)
+  where σ_h = (σ_tok, σ_qrng, σ_para, σ_guard, σ_l1, σ_migr)
+  contracts: eosio.token | qrandom_paradice | paradice.app | agentguard | l1guardian | spade.migr
+  Track A M8 Freeze Invariant: SHA256(B_M8_25) == 064d89068ac97363fae6d737f4cafbcb8506c09955c53cca271579480f552120</pre>
+    </section>
+
+    <section class="act" id="sec2">
+      <div class="act-kicker">Section 2 · Adversary Model &amp; Cryptographic Security Games</div>
+      <h2 class="serif">Explicit Trust Bounds &amp; Formal Security Matrix</h2>
+      <p>
+        Security holds against any PPT adversary <code>A</code> (and QPT adversary <code>Q</code> for §7 PQC provisioning)
+        under five bounded assumptions: (1) <code>&lt; 1/3</code> Byzantine Savanna finalizer voting weight;
+        (2) up to <code>n - 1</code> colluding poker seats + block producers; (3) <code>&lt; t</code> corrupt
+        <code>tvguardians</code> with <code>2 &lt;= t &lt; q_ack &lt; n_comm</code>; (4) at least one honest hardware QRNG
+        chip across <code>k &gt;= t</code> (or <code>k &gt;= 2</code> PQC) devices; and (5) hostile AI strategy sandboxes
+        isolated from <code>libsp8de_hsm</code> signing custody.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Game ID</th>
+              <th>Subsystem</th>
+              <th>Primitive / Curve</th>
+              <th>Hardness Assumption</th>
+              <th>Formal Guarantee</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono"><strong>G-FINAL</strong></td>
+              <td>Savanna 2-Chain QC</td>
+              <td>IETF BLS12-381 (48B G1 / 96B G2, PoP)</td>
+              <td>co-CDH + RFC 9380 RO</td>
+              <td>Rogue-key immunity (<code>PopVerify</code>) + no conflicting finality without <code>&gt;= 1/3</code> slashable equivocation.</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>G-BLUFF</strong></td>
+              <td>Per-Slot Mental Poker</td>
+              <td>RFC 9496 Ristretto255 (prime order L)</td>
+              <td>DDH in G_Ristretto</td>
+              <td><code>IND-CPA</code> permanent folded-bluff secrecy against <code>n - 1</code> colluding seats (<code>ACT_FOLD</code> opens undealt board slots only).</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>G-EVAL</strong></td>
+              <td>Setup-Free Showdown</td>
+              <td>AOS 1-of-m Ring Chaum-Pedersen DLEQ</td>
+              <td>DL + Fiat-Shamir (SHA-512)</td>
+              <td>Zero-setup Soundness &amp; HVZK proving exact <code>eval_7cards</code> score (<code>1..7462</code>) without leaking equivalent cards pre-+900 s.</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>G-TICKET</strong></td>
+              <td>Anti-Withholding Tickets</td>
+              <td>Feldman (t, n_comm) Shamir VSS</td>
+              <td>DL + &lt; t corrupt guardians</td>
+              <td>Canonical unique <code>0 &lt;= a_0 &lt; L</code> satisfying <code>a_0 * G == C_0</code>; <code>recovticket</code> reconstructs identical words &amp; slashes withholdings.</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>G-L1</strong></td>
+              <td>Bridge-Free EVM &amp; BTC</td>
+              <td>EIP-7951/2537 · BIP-327 (nu=2) + FROST</td>
+              <td>ECDLP + OMDL + Anti-ROS</td>
+              <td>Single-nonce MuSig2 fails closed; unauthorized BTC sig triggers C++17 BIP-340 slashing; 30d EVM &amp; 4,320-block <code>OP_CSV</code> cold escapes.</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>G-PQC</strong></td>
+              <td>IoT Seed Provisioning</td>
+              <td>NIST FIPS 203 ML-KEM-768 + k&gt;=2 XOR</td>
+              <td>Module-LWE (Quantum RO)</td>
+              <td><code>IND-CCA2</code> FO implicit rejection (<code>ek=1184B, ct=1088B, K=32B</code>) defeats HNDL + single-chip compromise.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="act" id="sec3">
+      <div class="act-kicker">Section 3 · Physical Entropy, &lt;HBBI Wire Spec &amp; 4-Gate NIST Immune System</div>
+      <h2 class="serif">Canonical Hardware Attestation &amp; Continuous Drift Quarantine</h2>
+      <pre class="wire mono">72-BYTE &lt;HBBI HARDWARE CERTIFICATE (libsp8de_qcicada · SEC-07):
+  0x00..0x01 (2 B)  reserved       uint16_le == 0x0000
+  0x02       (1 B)  hwrev_maj      uint8 &gt;= 1   (deterministically rejects mispacked legacy &lt;HHI)
+  0x03       (1 B)  hwrev_min      uint8
+  0x04..0x07 (4 B)  device_serial  uint32_le &gt; 0
+  0x08..0x27 (32 B) pubkey_x       NIST P-256 affine X (big-endian, on-curve)
+  0x28..0x47 (32 B) pubkey_y       NIST P-256 affine Y (big-endian, on-curve)
+  Signed by NativeHardwareCASigner (libsp8de_hsm TPM/CNG/PKCS#11) or Argon2id v3 CA; low-S: 1 &lt;= s &lt;= N_P256 / 2
+
+4-GATE QUALITY EQUATION (libsp8de_nist · 63.6x Native C++20):
+  Gate 1 (G_sig):    &lt;HBBI CA cert + chipgens.bond_spx &gt;= 100,000.0000 SPX + canonical low-S SIG_R1
+  Gate 2 (G_replay): seq_num &gt; last_seq_num + 16,384-ring + 2^20-bit 7-hash SHA-256 Bloom filter
+  Gate 3 (G_90B):    RCT (C=31) + APT (W=512, C=325/311) + Byte Shannon H_1 &gt;= 7.90 + min(H_MCV, H_Markov128) &gt;= 0.75
+  Gate 4 (SP 800-22): 163,840-bit sliding window (15 tests):
+    Q_raw = G_sig * G_replay * G_90B * floor(10000 * (0.50*S_pass + 0.30*S_unif + 0.20*S_fresh) + 0.5)
+    Q_raw &lt; 8000 bps =&gt; instant quarantine (Q_eff = 0); 3 consecutive epochs &gt;= 9000 bps required to restore.
+  Fail-Closed Reserve: 7-day QRN-Pool (7,056,000 uint16 words), 0 silent SystemRandom fallback.</pre>
+    </section>
+
+    <section class="act" id="sec4">
+      <div class="act-kicker">Section 4 · 1.0 s Savanna BLS12-381 Finality &amp; Mechanism C Economics</div>
+      <h2 class="serif">2-Chain Strong Finality, Mode A Rotation &amp; 40/30/20/10 Reconciliation</h2>
+      <p>
+        Block <code>B_h</code> reaches <strong>2-Chain Strong Finality</strong> at <code>B_{h+2}</code> (<code>1.0 s</code>)
+        iff <code>QC_1</code> in <code>B_{h+1}</code> certifies <code>D_h</code> and consecutive <code>QC_2</code> in
+        <code>B_{h+2}</code> certifies <code>D_{h+1}</code> (both passing <code>FastAggregateVerify</code> with weight
+        <code>&gt;= floor(2/3 * W_total) + 1</code> under Mode A authenticated <code>finalizer_policy_t</code> rotation).
+        In <code>qrandom_paradice</code>, external USD price feeders remain disabled (<code>oracle_mode = INTERNAL_SCHEDULE</code>)
+        using account-bound <strong>prepaid non-transferable utility credits</strong> (<strong>stable utility pricing</strong>),
+        while <strong>Mechanism C</strong> reconciles legacy <code>MAX_BURN_SHARE_BPS = 1000</code> with exact
+        <strong>40% Generators / 30% Validators / 20% Burn / 10% Net Treasury</strong> via automatic 50% retirement inside <code>spade.treas</code>.
+      </p>
+      <figure class="plate-fig">
+        <img src="assets/plate_08_dual_token_flywheel.svg" alt="Dual-Token Architecture and Mechanism C 40/30/20/10 Flow" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 08</span> · 4,SPX Zero-Mint Capital Conservation &amp; 4,QRNG Mechanism C (40/30/20/10) Split</span>
+          <span class="mono">INTERNAL_SCHEDULE · Zero USD Oracles</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="act" id="sec5">
+      <div class="act-kicker">Section 5 · Per-Slot Ristretto255 Mental Poker &amp; SP8DE_EVAL_V2</div>
+      <h2 class="serif">Zero Dealer RAM, Folded-Bluff Secrecy &amp; Setup-Free Showdowns</h2>
+      <pre class="wire mono">RISTRETTO255 GROUP CONSTANTS (code/EOS-smart-contracts/paradice/include/paradice/ristretto255_dleq.hpp):
+  Group Order L = 2^252 + 27742317777372353535851937790883648493  |  Field Prime p = 2^255 - 19
+  Card Mapping: M_c = HashToRistretto255("SP8DE_CARD_V2" || u8(c))  for c in [0, D-1], D in {52, 36}
+
+5-PHASE PROTOCOL:
+  1. starthand   : Commit PK_{j,0} = x_{j,0}G and D independent slot keys {PK_{j,s}}; PK_shuf = sum PK_{j,0}
+  2. submshuffle : C^{(j+1)}_s = (C^{(j)}_{1,pi(s)} + r_{j,s}G, C^{(j)}_{2,pi(s)} + r_{j,s}PK_shuf) + SPZK_SHUF_V2 NIZK
+  3. rekeyslots  : Same-block offsets W_{j,s} = (x_{j,s} - x_{j,0}) * C^{(n)}_{1,s} + batched DLEQ
+  4. submdecshare: Peers post D_{i,h} = x_{i,h} * C~_{1,h} + 96B SP8DE_DLEQ_V2; ACT_FOLD releases undealt slots only
+  5. chaleval    : SP8DE_EVAL_V2 (20B header: "SP8DE_EVAL_V2\0" || LE16(score 1..7462) || LE32(m)) AOS Ring DLEQ
+  6. Arena TV    : V4 +900 s Feldman Shamir timelock (HTTP 425 embargo) -&gt; #20 evtvreveal; ChaCha20-Poly1305 AEAD v2</pre>
+    </section>
+
+    <section class="act" id="sec6">
+      <div class="act-kicker">Section 6 · Exact __uint128_t Solvency &amp; Anti-Throw Theorem 7.1</div>
+      <h2 class="serif">Quarter-Kelly Inverse Levy Budget &amp; Proven -EV Match-Throwing Cap</h2>
+      <pre class="wire mono">SEGREGATED HOUSE LP SOLVENCY (dice.lp, spin.lp, rake.lp, odds.amm):
+  R_P = sum L_max(r_k) &lt;= T_P   |   5% Correlated Group Cap: sum_{r in g} L_max(r) &lt;= floor(T_P * 500 / 10000)
+  Quarter-Kelly &amp; 15 bps Inverse Levy Max Stake (zero floats):
+    b_max = min( floor(A_P * 2500 * edge_bps / (10000 * max(sigma_g2_e4, o_max_e4))),
+                 floor(B_liab * 10000 / (M_top_bps - 9985)) )
+
+THEOREM 7.1 (STRICT NEGATIVE-EV OF ON-VENUE BOT THROWING):
+  Creator Bond: C_first / (C_first + B_tvl) &gt;= 1500/10000 (max 5.667x staker leverage); 80/20 HWM split.
+  Global Strict &lt; Fade Cap: Pi_max = sum (pi_P2P + pi_AMM) &lt;= min(C_first_now, c_first_open, epoch_loss_exp) - 1.
+  Linear DRAWDOWN_SCALED: d_m = min(10000, floor(10000 * Delta / max(c_first_open, C_first_now))).
+  For every Delta &gt; 0:
+    Pi_net(Delta) = Pi_P2P(Delta) + Pi_AMM(Delta) + (Rakeback_creator - R_rake) - min(Delta, C_first_now) - Phi_20% &lt; 0.  Q.E.D.</pre>
+    </section>
+
+    <section class="act" id="sec7">
+      <div class="act-kicker">Section 7 · Bridge-Free Multi-Chain Constitution, Zero-String AI &amp; Post-Quantum SDK</div>
+      <h2 class="serif">EVM EIP-2537, Bitcoin Taproot MuSig2/FROST, Proto3 IPC &amp; FIPS 203 ML-KEM-768</h2>
+      <pre class="wire mono">1. AGENTGUARD &amp; EVM SMART ACCOUNT (agentguard.hpp &lt;-&gt; Sp8deQuantumSmartAccount.sol · solc 0.8.24):
+   Chain Bitmask: SP8DE=0x01 | EVM=0x02 | BTC=0x04 | LTC=0x08 | Global Kill-Switch: &lt;1ms local / 1.0s on-chain
+   Precompiles:   P256=0x0100 | MODEXP=0x0005 | G1ADD=0x000b | G2ADD=0x000d | MAP_FP2=0x0011 | PAIRING=0x000f
+   Mode B Proof:  288 B = 32 B signerBitmap (MAX_COMMITTEE=256) || 256 B EIP-2537 aggSigG2
+   Guardrails:    Ban setApprovalForAll(0xa22cb465) &amp; Permit2(0x87517c45); Cap approve/increaseAllowance; 30d Cold Escape
+
+2. BITCOIN / LITECOIN TAPROOT (libsp8de_taproot @ secp256k1 v0.7.1 + l1guardian.wasm):
+   Key-Path:      2-of-2 BIP-327 MuSig2 (nu=2 anti-ROS; single-nonce fails closed) + t-of-n RFC 9591 FROST (&gt;=50k SPX bond)
+   Script-Path:   4,320-block (~30-day) OP_CSV cold escape leaf | On-Chain Slashing: pure-C++17 verify_bip340_schnorr_cpp
+
+3. ZERO-STRING AI IPC (proto/canonical_game_state.proto + libsp8de_wire):
+   Frame:         LE32(len) || CanonicalGameState Proto3 (35 numeric/enum/bytes32 fields, 0 strings) || LE32(CRC32C 0x82F63B78)
+   Equivocation:  122 B domain-separated canonical_body_n -&gt; &lt;= 500 ms slashequiv (100% victim-first + 50/30/20 excess)
+
+4. POST-QUANTUM CYBER SDK (libsp8de_pqc · 33.1x Native C++20 + infra/cyber_sdk/):
+   IoT Seeding:   NIST FIPS 203 ML-KEM-768 (ek=1184B, dk=2400B, ct=1088B, K=32B) + XOR(k &gt;= 2 QRNG chips) + BLS QC salt
+   Notary:        Anchors H(M) in [t_beacon, t_finality] via 2-chain BLS QC + action_mroot (analog hole -&gt; C2PA complementary)</pre>
+    </section>
+
+    <section class="act" id="sec8">
+      <div class="act-kicker">Section 8 · Phase 4A Native C++20 Architecture &amp; Empirical Benchmarks</div>
+      <h2 class="serif">19 Native C-ABI Libraries, 6 Daemons &amp; Zero-Finding Verification Ledger</h2>
+      <figure class="plate-fig">
+        <img src="assets/plate_09_cpp20_benchmarks.svg" alt="Phase 4A Native C++20 Speedups and Zero-Finding Gate Matrix" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 09</span> · Verified Phase 4A Native C++20 Acceleration &amp; Release Gate Telemetry (2026-11-21)</span>
+          <span class="mono">294.7x BLS · 63.6x NIST · 33.1x ML-KEM · 12.6x Eval</span>
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Native C++20 Artifact</th>
+              <th>Source / Vendored Pin</th>
+              <th>Core Capability</th>
+              <th>Verified Status (2026-11-21)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono"><strong>sp8de_bls.dll</strong></td>
+              <td class="mono">blst @ 80e8ff50</td>
+              <td>IETF BLS12-381 PoP, QC verify &amp; keygen</td>
+              <td class="yes">294.7× (6.7 ms vs 1,971.6 ms) · 19/19 diff</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>sp8de_nist.dll</strong></td>
+              <td class="mono">cpp/libsp8de_nist</td>
+              <td>Inline SP 800-90B + 15-test SP 800-22</td>
+              <td class="yes">63.6× speedup · 4/4 CTest</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>sp8de_pqc.dll</strong></td>
+              <td class="mono">cpp/libsp8de_pqc</td>
+              <td>Native NIST FIPS 203 ML-KEM-768</td>
+              <td class="yes">33.1× speedup · FIPS 203 KATs</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>sp8de_eval.dll</strong></td>
+              <td class="mono">cpp/libsp8de_eval</td>
+              <td>7-card NLHE 1..7462 ranker</td>
+              <td class="yes">12.6× speedup · 23k-hand 0 diff</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>sp8de_taproot.dll</strong></td>
+              <td class="mono">secp256k1 v0.7.1</td>
+              <td>BIP-340/341/350/327 2-nonce MuSig2</td>
+              <td class="yes">8/8 differential parity</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>sp8de_hsm / enclave / zk</strong></td>
+              <td class="mono">cpp/libsp8de_*</td>
+              <td>OS TPM/CNG/PKCS#11 + Ristretto255 + AEAD v2</td>
+              <td class="yes">Real CNG E2E + 4/4 CTest each</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>sp8de_wire / p0 / chan / qcicada</strong></td>
+              <td class="mono">cpp/libsp8de_*</td>
+              <td>Strict Proto3, CRC32C, SHiP, WS, &lt;HBBI</td>
+              <td class="yes">69/69 diff + TCP loopback E2E</td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>4 Native HTTP/WS Sidecars</strong></td>
+              <td class="mono">cpp/daemons/*</td>
+              <td>:7852 hw, :7855 node, :7860 mcp, :8765 p0</td>
+              <td class="yes">23/23 CTest (shared &amp; static .exe)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="plate-fig">
+        <img src="assets/plate_10_three_horizon_roadmap.svg" alt="Verified Execution Roadmap: Phases 0-4A Complete through Phase 6 Mainnet" />
+        <figcaption>
+          <span><span class="plate-tag">PLATE 10</span> · Phased Closure Roadmap (Phases 0–4A Complete → Phase 4B CI/WASM/CDT → Phase 5 Live Testnet → Phase 6 Audit &amp; Mainnet)</span>
+          <span class="mono">sp8de.com · qrng.xyz</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <strong class="footer-lead">SP8DE PROTOCOL TECHNICAL SPECIFICATION NOTICE:</strong>
+      Open-source decentralized protocol software released under the Apache-2.0 license (<code>sp8de.com</code> · <code>qrng.xyz</code>). Native <code>4,SPX</code> and <code>4,QRNG</code> are decentralized
+      technological utility tokens; <strong>prepaid non-transferable utility credits</strong> (<code>INTERNAL_SCHEDULE</code>)
+      are strictly account-bound software consumption quotas delivering <strong>stable utility pricing</strong>. Track A (<code>spade.poker</code>)
+      operates solely in non-monetary demo mode (<code>0,CHIP</code>). Informational and architectural specification only.
+    </footer>
+  </main>
+
+  <script src="assets/wp-v5.js"></script>
+</body>
+</html>

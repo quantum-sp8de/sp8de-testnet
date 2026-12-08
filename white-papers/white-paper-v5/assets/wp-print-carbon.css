@@ -1,0 +1,6 @@
+/* SP8DE Print Page Box — Edge-to-Edge Black-Carbon (#07090D, Zero White Border Strips) */
+@page {
+  size: A4 portrait;
+  margin: 13mm 14mm 14mm 14mm;
+  background: #07090D;
+}

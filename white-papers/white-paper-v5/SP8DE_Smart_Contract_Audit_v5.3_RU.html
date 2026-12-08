@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07090d" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>SP8DE White Paper v5.3 — Том IV · Аудит контрактов (SP8DE-AUDIT-v5.3-RU)</title>
+  <link rel="stylesheet" href="assets/wp-v53.css" />
+  <link id="wp-print-theme" rel="stylesheet" href="assets/wp-print-carbon.css" media="print" />
+</head>
+<body class="wp-carbon">
+  <header class="topbar">
+    <div class="brand-row">
+      <a href="README.md" class="home-pill">← Suite Index</a>
+      <a href="#top" class="brand">
+        <img
+          src="assets/sp8de-monument.svg"
+          data-src-carbon="assets/sp8de-monument.svg"
+          data-src-ice="assets/sp8de-monument-light.svg"
+          alt="SP8DE Emblem"
+          class="emblem"
+        />
+        <div>
+          <img
+            src="assets/logo_txt_carbon.svg"
+            data-src-carbon="assets/logo_txt_carbon.svg"
+            data-src-ice="assets/logo_txt_light.svg"
+            alt="SP8DE"
+            class="wordmark"
+          />
+          <div class="brand-kicker">WHITE PAPER SUITE v5.3 · SP8DE-AUDIT-v5.3-RU</div>
+        </div>
+      </a>
+    </div>
+
+    <nav class="vol-tabs" aria-label="White Paper v5.3 Volumes">
+      <a href="SP8DE_White_Paper_Human_RU.html" class="vol-tab">Белая книга · Human</a><a href="SP8DE_Yellow_Paper_Formal_RU.html" class="vol-tab">Yellow Paper · Формальная</a><a href="SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.html" class="vol-tab">Аудит-досье · v2.2</a><a href="SP8DE_White_Paper_v5.3_RU.html" class="vol-tab">Том I · Архитектура</a><a href="SP8DE_Technical_Yellow_Paper_v5.3_RU.html" class="vol-tab">Том II · Yellow Paper</a><a href="SP8DE_Bots_and_Agents_Paper_v5.3_RU.html" class="vol-tab">Том III · Боты и GitHub</a><a href="SP8DE_Smart_Contract_Audit_v5.3_RU.html" class="vol-tab active">Том IV · Аудит контрактов</a>
+    </nav>
+
+    <div class="controls">
+      <div class="vol-tabs" role="group" aria-label="Language Switcher">
+        <a href="SP8DE_Smart_Contract_Audit_v5.3.html" class="vol-tab">EN</a><a href="SP8DE_Smart_Contract_Audit_v5.3_RU.html" class="vol-tab active">RU</a><a href="SP8DE_Smart_Contract_Audit_v5.3_DE.html" class="vol-tab">DE</a><a href="SP8DE_White_Paper_v5.3_ZH.html" class="vol-tab">ZH</a>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Theme Switcher">
+        <button type="button" class="theme-btn active" data-wp-theme="carbon">Carbon</button>
+        <button type="button" class="theme-btn" data-wp-theme="iceblue">White-Blue</button>
+      </div>
+      <button type="button" id="btn-print-wp" class="btn-print">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <nav class="toc-strip" aria-label="Section Table of Contents">
+    <a href="#sec-1-250-000-18" class="toc-pill">Детерминированный статический ан…</a><a href="#sec-2-1-250-000-track-a" class="toc-pill">1. Итоги аудита, гейты фаззинга…</a><a href="#sec-3-2-18-wasm32-solidity-evm" class="toc-pill">2. Сводная матрица 18 смарт-конт…</a><a href="#sec-4-3" class="toc-pill">3. Команды независимой проверки</a>
+  </nav>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div class="eyebrow">Том IV · Сводка статического аудита 17 контрактов и хешей WASM32 · SP8DE-AUDIT-v5.3-RU</div>
+      <h1 class="serif">СВОДНОЕ ДОСЬЕ АУДИТА СМАРТ-КОНТРАКТОВ SP8DE (<code>SP8DE-AUDIT-v5.3-RU</code>)</h1>
+    </section>
+
+    <section class="act" id="sec-1-250-000-18">
+      <h2 class="serif"><em>Детерминированный статический анализ, <code>250,000+</code> раундов дифференциального фаззинга, целочисленная платёжеспособность и матрица дайджестов 18 контрактов</em></h2>
+      <p><strong>ID документа:</strong> <code>SP8DE-AUDIT-v5.3-RU</code> — Том IV · Аудит безопасности смарт-контрактов (Русская редакция <code>v2.4</code> Spin #4; расширенное досье: <a href="SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.html">SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.md</a>) <strong>Базовый контур:</strong> Публичный тестнет Savanna (<code>*.testnet.sp8de.com</code> · <code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code>) <strong>Сопутствующие тома:</strong> <a href="SP8DE_White_Paper_v5.3_RU.html">Том I: Архитектура (<code>SP8DE_White_Paper_v5.3_RU.md</code>)</a> · <a href="SP8DE_Technical_Yellow_Paper_v5.3_RU.html">Том II: Yellow Paper (<code>SP8DE_Technical_Yellow_Paper_v5.3_RU.md</code>)</a> · <a href="SP8DE_Bots_and_Agents_Paper_v5.3_RU.html">Том III: Боты и схема GitHub (<code>SP8DE_Bots_and_Agents_Paper_v5.3_RU.md</code>)</a></p>
+    </section>
+
+    <section class="act" id="sec-2-1-250-000-track-a">
+      <h2 class="serif">1. Итоги аудита, гейты фаззинга <code>250,000+</code> и неизменяемое ядро Track A</h2>
+      <ul><li><strong>Проверенные цели:</strong> <code>18</code> смарт-контрактов (<code>13</code> контрактов C++17 Antelope WASM32, включая Spin #4 <code>spade.cert</code>, + <code>5</code> контрактов Solidity <code>0.8.24</code> Prague EVM).</li><li><strong>Блокирующие замечания статического анализатора (<code>CRITICAL</code> / <code>HIGH</code>):</strong> <code>0</code> (<code>cpp_static_analyzer --profile paradice</code>).</li><li><strong>Дифференциальный, свойственный и Foundry фаззинг:</strong> <code>250,000</code> раундов на Python (<code>arcade_property_fuzzer.py</code>, <code>0</code> утечек единиц) + <code>250,000</code> раундов дифференциального C++17 фаззинга (<code>arcade_differential_fuzzer_tests</code>, <code>0</code> утечек) + <code>39/39</code> тестов Foundry EVM (<code>Sp8deProtocolFuzz.t.sol</code>, <code>256</code> прогонов на свойство) + <code>ASan+UBSan</code> C++20 <code>libsp8de_pqc</code> &amp; <code>spade_cert_tests</code>.</li><li><strong>Замороженное ядро Track A Milestone M8 (<code>25</code> файлов):</strong> <code>25 / 25</code> файлов побитово неизменны (<code>sha256:064d89068ac97363...</code>).</li><li><strong>Инвариант целых чисел, ключей и утилитарных кредитов (<code>SPAX</code> / <code>QRC</code>):</strong> <code>0</code> инструкций <code>float</code>/<code>double</code> во всех <code>13</code> консенсусных WASM32 контрактах; <code>0</code> зашитых секретов; балансы <code>quant.random</code> и <code>qrandom.para</code> функционируют строго как <strong>предоплаченные непередаваемые утилитарные кредиты</strong> со <strong>стабильным утилитарным ценообразованием</strong> (<code>HR-04</code>), обеспеченные <strong><code>4,QRC</code></strong> (<em>Кредиты квантовой случайности</em>).</li><li><strong>Честный статус внешнего аудита (<code>C-07</code>):</strong> Независимый внешний аудит безопасности имеет явный статус <strong><code>OPEN — NOT YET COMPLETED</code></strong> (ОТКРЫТО — ЕЩЁ НЕ ЗАВЕРШЁН).</li></ul>
+    </section>
+
+    <section class="act" id="sec-3-2-18-wasm32-solidity-evm">
+      <h2 class="serif">2. Сводная матрица 18 смарт-контрактов (WASM32 и Solidity EVM)</h2>
+      <div class="table-wrap"><table><thead><tr><th>Контракт</th><th>Сеть / Аккаунт</th><th>Действий</th><th>Таблиц</th><th>Блокир.</th><th>Сборка WASM32 / Solidity</th><th>Проверенный инвариант безопасности</th></tr></thead><tbody><tr><td><strong><code>spxmigrate</code></strong></td><td><code>spade.migr</code></td><td><code>7</code></td><td><code>2</code></td><td><code>0</code></td><td><code>33,919 B</code> (<code>sha256:e489dcb6c3e0...</code>)</td><td>Ноль прав <code>eosio.token::issue</code>; 52B/64B Keccak-256 Merkle + low-S EIP-191 (<code>1:1</code> миграция в <code>SPAX</code>)</td></tr><tr><td><strong><code>qrandom</code></strong></td><td><code>quant.random</code></td><td><code>18</code></td><td><code>8</code></td><td><code>0</code></td><td><code>61,447 B</code> (<code>sha256:561b80abc64d...</code>)</td><td>Предоплаченные непередаваемые утилитарные кредиты со стабильным утилитарным ценообразованием (<code>HR-04</code>); 40/30/20/10</td></tr><tr><td><strong><code>sp8depoker</code></strong></td><td><code>spade.poker</code></td><td><code>26</code></td><td><code>4</code></td><td><code>0</code></td><td><code>358,812 B</code> (<code>sha256:ca82ca942c89...</code>)</td><td>Демо-витрина M8 без рейка (<code>rake = 0</code>, <code>0,CHIP</code>); FisherYates52 + La Fortuna commit-reveal</td></tr><tr><td><strong><code>qrandom_paradice</code></strong></td><td><code>qrandom.para</code></td><td><code>46</code></td><td><code>18</code></td><td><code>0</code></td><td><code>222,288 B</code> (<code>sha256:ec627f1e639f...</code>)</td><td>CT <code>Ristretto255</code>, 2-уровневый <code>&lt;HBBI</code> + Batch-A PoP (<code>reggenhw2</code>), 24 ч <code>rekeygen</code> (<code>C-02</code>), билеты Фельдмана VSS, <strong>La Fortuna</strong></td></tr><tr><td><strong><code>paradice</code></strong></td><td><code>paradice.app</code></td><td><code>106</code></td><td><code>27</code></td><td><code>0</code></td><td><code>910,596 B</code> (<code>sha256:677f83e1b4e6...</code>)</td><td>CT <code>Ristretto255</code> Mental Poker (<code>rekeyslots</code> 96B DLEQ <code>C-01</code>), четверть Келли <code>__uint128_t</code>, 2.85x Spin (<code>C-05</code>), &gt;=15% Bot Vaults</td></tr><tr><td><strong><code>spade_cert</code></strong></td><td><code>spade.cert</code></td><td><code>12</code></td><td><code>6</code></td><td><code>0</code></td><td><code>63,710 B</code> (<code>sha256:787c0ce6ffe1...</code>)</td><td>Spin #4: кольца <code>2..5</code> ротируемых PQ-ключей (<code>ML-DSA-65/87</code>, <code>WOTS+</code> <code>SHA-256</code>, <code>P-256</code>, монотонный <code>wots_next_index</code>, <code>1.0 с</code> <code>emergfreeze</code>) + корпоративная PKI и <code>100%</code> Victim-First <code>slashca</code></td></tr><tr><td><strong><code>agentguard</code></strong></td><td><code>spade.guard</code></td><td><code>14</code></td><td><code>5</code></td><td><code>0</code></td><td><code>48,548 B</code> (<code>sha256:0ae84616e32c...</code>)</td><td>Политики <code>SP8DE_INTENT_V1</code>, запрет <code>0xa22cb465</code> и <code>0x87517c45</code>, <code>pauseagent</code> за <code>1.0 с</code>, восстановление <code>@owner</code> за 7 дн.</td></tr><tr><td><strong><code>l1guardian</code></strong></td><td><code>spade.l1g / spade.frost</code></td><td><code>15</code></td><td><code>6</code></td><td><code>0</code></td><td><code>81,678 B</code> (<code>sha256:a15d030c57b3...</code>)</td><td>2-нонсовый BIP-327 MuSig2 + RFC 9591 FROST, залог 50,000 SPAX (<code>35 дн.</code> анбонд &gt; <code>30 дн.</code> выход), C++17 слэшинг BIP-340</td></tr><tr><td><strong><code>sp8de_htlc</code></strong></td><td><code>spade.htlc</code></td><td><code>14</code></td><td><code>4</code></td><td><code>0</code></td><td><code>60,107 B</code> (<code>sha256:03df65c46aef...</code>)</td><td>Неизменяемый <code>protocol_fee_bps == 0</code> (<code>EOS-INV-HTLC-ZERO-FEE</code>), SHA-256 HTLC + 33B адапторы Шнорра</td></tr><tr><td><strong><code>spadegov</code></strong></td><td><code>spade.gov</code></td><td><code>18</code></td><td><code>6</code></td><td><code>0</code></td><td><code>54,074 B</code> (<code>sha256:3f68cb7f1d01...</code>)</td><td>Кворум <code>__uint128_t</code>, <code>govstakes + generators + govproxies</code>, <code>72 ч</code> охлаждение голосов, <code>&gt;=48 ч</code> таймлок <code>eosio.msig</code></td></tr><tr><td><strong><code>sp8de_roulette</code></strong></td><td><code>spade.roul</code></td><td><code>13</code></td><td><code>5</code></td><td><code>0</code></td><td><code>68,930 B</code> (<code>sha256:220daead786e...</code>)</td><td>Колесо на 37 ячеек без смещения (<code>REJECT_LIMIT_37 = 4,294,967,289</code>), <em>La Partage</em>, предблокировка Келли, <code>Modes 0..3</code>, <code>@spade.play</code></td></tr><tr><td><strong><code>sp8de_arcade</code></strong></td><td><code>spade.arcade</code></td><td><code>20</code></td><td><code>7</code></td><td><code>0</code></td><td><code>101,826 B</code> (<code>sha256:03c81e8423fe...</code>)</td><td>16-битный фотонный Plinko (<code>8R/12R/16R</code>, <code>9900 bps</code> RTP) + Feldman VSS Crash (<code>__uint128_t</code> обратная CDF), четверть Келли</td></tr><tr><td><strong><code>sp8de_blackjack</code></strong></td><td><code>spade.bj21</code></td><td><code>21</code></td><td><code>6</code></td><td><code>0</code></td><td><code>114,193 B</code> (<code>sha256:acba44c31b30...</code>)</td><td>6-колодный шуз из 312 карт (<code>344B</code> <code>H_shoe</code> SHA-256 + срезная карта <code>104..260</code>), точный расчёт S17 <code>3:2</code>/Split/Double</td></tr><tr><td><strong><code>Sp8deAgentPaymaster</code></strong></td><td><code>EVM ERC-4337 Paymaster</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>20,278 B .sol</code> (<code>sha256:ee869506ebfd...</code>)</td><td>Спонсирование газа <code>ERC-7562</code> с ограниченными лимитами депозита</td></tr><tr><td><strong><code>Sp8deAtomicSwap</code></strong></td><td><code>EVM HTLC / Adaptor</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>7,886 B .sol</code> (<code>sha256:73779f44ad7a...</code>)</td><td>Неизменяемый <code>0 bps</code> кроссчейн ETH/ERC-20 HTLC с проверкой <code>code.length &gt; 0</code> и дельты балансов</td></tr><tr><td><strong><code>Sp8deQuantumSmartAccount</code></strong></td><td><code>EVM ERC-4337 v0.7</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>61,891 B .sol</code> (<code>sha256:d18ea7b97de5...</code>)</td><td><code>solc 0.8.24</code> ERC-4337 v0.7 через EIP-7951 P-256 (<code>0x0100</code>) + EIP-2537 BLS12-381 (<code>0x000b..0x0011</code>) + <code>C-04</code> + выход 30 дн.</td></tr><tr><td><strong><code>SPXBurnEscrow</code></strong></td><td><code>EVM Track-A Frozen</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>5,877 B .sol</code> (<code>sha256:83ad2252f228...</code>)</td><td>Замороженный эталон Track A M8 (<code>064d8906...</code>)</td></tr><tr><td><strong><code>SPXBurnEscrowV2</code></strong></td><td><code>EVM Migration Escrow v2</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>6,667 B .sol</code> (<code>sha256:fd00cd7b505d...</code>)</td><td>Безвозвратный эскроу сжигания <code>1:1</code> ERC-20 с защитой от повтора и привязкой аккаунта SP8DE</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-4-3">
+      <h2 class="serif">3. Команды независимой проверки</h2>
+      <pre class="wire mono"><code>python3 -m security.contract_audit.cpp_static_analyzer --root . --profile paradice --json
+python3 scripts/run_public_contract_audit.py --check
+python3 -m security.contract_audit.arcade_property_fuzzer --iterations 250000 --json
+ctest --test-dir build_linux/contract_tests --output-on-failure
+(cd contracts_eth &amp;&amp; forge test)
+python3 security/audits/gate_scanner.py --require-m8-roots --paradice-prod --json</code></pre>
+    </section>
+
+    <footer class="wp-footer">
+      <div>
+        <strong>SP8DE Protocol · White Paper Suite v5.3 (SP8DE-AUDIT-v5.3-RU)</strong> —
+        Zero-CDN Strict-CSP Dual-Theme Edition. Prior archives (<code>White paper V3/</code>, <code>White paper V4/</code>) preserved untouched.
+      </div>
+      <div><code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code> · Apache-2.0</div>
+    </footer>
+  </main>
+
+  <script src="assets/wp-v53.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "game_slug": "quantum_modulo_100",
+  "title": "Quantum Custom Modulo 100 Under-Over",
+  "archetype": "custom_modulo",
+  "contract_name": "sp8de_modulo",
+  "contract_account": "modulo.spade",
+  "token_contract": "eosio.token",
+  "token_symbol": "4,SPX",
+  "modulus": 100,
+  "house_edge_bps": 100,
+  "protocol_fee_bps": 0,
+  "max_exposure_bps": 2500,
+  "max_payout_bps": 990000,
+  "min_wager_units": 1000,
+  "max_wager_units": 5000000,
+  "default_pool_mode": 0,
+  "min_quorum_k": 1,
+  "domain_tag": "SP8DE_MODULO_V1"
+}

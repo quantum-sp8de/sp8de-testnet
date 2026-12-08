@@ -2578,6 +2578,11 @@ void paradice_contract::on_spx_transfer(
             eosio::check(minted_shares > 0ULL, "deposit too small to mint >= 1 LP share");
         }
 
+        eosio::check(
+            p_it->total_spx <= INT64_MAX - qty &&
+                p_it->lp_shares_supply <= UINT64_MAX - (dead_shares + minted_shares),
+            "LP pool deposit overflow"
+        );
         pools.modify(p_it, eosio::same_payer, [&](auto& row) {
             row.total_spx        += qty;
             row.lp_shares_supply += (dead_shares + minted_shares);
@@ -2608,6 +2613,11 @@ void paradice_contract::on_spx_transfer(
                 row.last_deposit_at = now;
             });
         } else {
+            eosio::check(
+                pos_it->shares <= UINT64_MAX - minted_shares &&
+                    pos_it->deposited_spx <= INT64_MAX - qty,
+                "LP position deposit overflow"
+            );
             pos.modify(pos_it, eosio::same_payer, [&](auto& row) {
                 row.shares          += minted_shares;
                 row.deposited_spx   += qty;
@@ -2883,7 +2893,10 @@ void paradice_contract::on_spx_transfer(
         for (const auto& c : t_it->chairs) {
             if (c.status != 0U) seated_sum += c.stack_spx;
         }
-        eosio::check(seated_sum + qty <= t_it->required_play_stake_spx, "rebuy exceeds table-chip sum cap");
+        eosio::check(
+            seated_sum <= INT64_MAX - qty && seated_sum + qty <= t_it->required_play_stake_spx,
+            "rebuy exceeds table-chip sum cap"
+        );
 
         const int64_t before = ch.stack_spx;
         uint64_t next_tseq = 0ULL;
@@ -2912,6 +2925,7 @@ void paradice_contract::on_spx_transfer(
         bot_vaults_table vaults(get_self(), get_self().value);
         auto v_it = vaults.find(vault_id);
         eosio::check(v_it != vaults.end() && v_it->creator_account == from && v_it->status != 2U, "only vault creator may add first-loss bond");
+        eosio::check(v_it->creator_first_loss_spx <= INT64_MAX - qty, "vault creator_first_loss_spx overflow");
 
         vaults.modify(v_it, eosio::same_payer, [&](auto& row) {
             row.creator_first_loss_spx  += qty;
@@ -2941,9 +2955,12 @@ void paradice_contract::on_spx_transfer(
 
         // Enforce mandatory >= 15% creator first-loss denominator (`01 §4.5.1`):
         // `10000 * C_first >= min_first_loss_bps * (C_first + B_tvl + qty)`
+        eosio::check(v_it->backer_tvl_spx <= INT64_MAX - qty, "vault backer_tvl_spx overflow");
         const __uint128_t lhs = static_cast<__uint128_t>(10000ULL) * static_cast<__uint128_t>(v_it->creator_first_loss_spx);
         const __uint128_t rhs = static_cast<__uint128_t>(cfg.min_first_loss_bps) *
-                                static_cast<__uint128_t>(v_it->creator_first_loss_spx + v_it->backer_tvl_spx + qty);
+                                (static_cast<__uint128_t>(v_it->creator_first_loss_spx) +
+                                 static_cast<__uint128_t>(v_it->backer_tvl_spx) +
+                                 static_cast<__uint128_t>(qty));
         eosio::check(lhs >= rhs, "deposit breaches >= 15% creator first-loss equity ratio");
 
         uint64_t minted_shares = 0ULL;
@@ -2973,6 +2990,11 @@ void paradice_contract::on_spx_transfer(
                 row.joined_at     = now;
             });
         } else {
+            eosio::check(
+                vs_it->shares <= UINT64_MAX - minted_shares &&
+                    vs_it->deposited_spx <= INT64_MAX - qty,
+                "vault share deposit overflow"
+            );
             vshares.modify(vs_it, eosio::same_payer, [&](auto& row) {
                 row.shares        += minted_shares;
                 row.deposited_spx += qty;

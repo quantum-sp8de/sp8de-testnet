@@ -5,6 +5,8 @@
 
 ## Флагманский и многотомный публикационный комплект
 
+* [Каноническая Белая книга — Монография 2026 RU / EN / DE (стиль Bitcoin 2008/09)](SP8DE_Whitepaper_RU.md) ([RU HTML](SP8DE_Whitepaper_RU.html) · [RU PDF](SP8DE_Whitepaper_RU.pdf) · [RU Carbon PDF](SP8DE_Whitepaper_RU_Carbon.pdf) · [EN MD](SP8DE_Whitepaper.md) · [EN PDF](SP8DE_Whitepaper.pdf) · [DE MD](SP8DE_Whitepaper_DE.md) · [DE PDF](SP8DE_Whitepaper_DE.pdf))
+* [Нарративная редакция на базе Канонической Белой книги — От священных игральных костей до квантового света (RU / EN / DE)](SP8DE_Whitepaper_Narrative_RU.md) ([RU HTML](SP8DE_Whitepaper_Narrative_RU.html) · [RU PDF](SP8DE_Whitepaper_Narrative_RU.pdf) · [RU Carbon PDF](SP8DE_Whitepaper_Narrative_RU_Carbon.pdf) · [EN MD](SP8DE_Whitepaper_Narrative.md) · [EN PDF](SP8DE_Whitepaper_Narrative.pdf) · [DE MD](SP8DE_Whitepaper_Narrative_DE.md) · [DE PDF](SP8DE_Whitepaper_Narrative_DE.pdf))
 * [Флагман I: Инженерная Белая книга SP8DE — Post-Quantum `SP8DE_QRATCHET_V1` & `spade.cert` (SP8DE-WP-HUMAN-RU)](SP8DE_White_Paper_Human_RU.md)
 * [Флагман II: Формальная криптографическая и протокольная Yellow Paper (SP8DE-YP-FORMAL-RU)](SP8DE_Yellow_Paper_Formal_RU.md)
 * [Флагман III: Досье аудита 18 контрактов и 500k+ фаззинга (SP8DE-AUDIT-DOSSIER-v2.2-RU)](SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.md)

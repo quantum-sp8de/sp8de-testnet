@@ -1,0 +1,552 @@
+/* ==========================================================================
+   SP8DE 2026 DESIGN SYSTEM — "OPTICAL HOROLOGY" (sp8de-tokens.css)
+   Benchmark: Linear × Stripe Press × Leica Optical Engineering × CERN
+   100% Self-Contained · Zero External URLs · Strict CSP ('self') Compliant
+   ========================================================================== */
+
+:root,
+body.theme-carbon,
+body.wp-carbon {
+  --sp8-font-sans: "Segoe UI Variable Display", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --sp8-font-serif: "Georgia Pro", "Sitka Display", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --sp8-font-mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --sp8-bg-void: #050608;
+  --sp8-bg-canvas: #07090d;
+  --sp8-bg-surface-1: #0b0e15;
+  --sp8-bg-surface-2: #101520;
+  --sp8-bg-glass: rgba(9, 12, 18, 0.84);
+  --sp8-bg-card: linear-gradient(180deg, rgba(16, 21, 31, 0.92) 0%, rgba(9, 12, 18, 0.96) 100%);
+  --sp8-bg-pill: rgba(255, 255, 255, 0.045);
+
+  --sp8-fg-primary: #f8fafc;
+  --sp8-fg-secondary: #cbd5e1;
+  --sp8-fg-muted: #8492a6;
+  --sp8-fg-dim: #5b6678;
+
+  --sp8-accent: #c2ede9;
+  --sp8-accent-strong: #e6fbf9;
+  --sp8-accent-soft: rgba(194, 237, 233, 0.10);
+  --sp8-accent-glow: rgba(194, 237, 233, 0.24);
+  --sp8-accent-ink: #05070a;
+
+  --sp8-quarantine: #f87171;
+  --sp8-quarantine-bg: rgba(153, 27, 27, 0.18);
+  --sp8-quarantine-border: rgba(248, 113, 113, 0.34);
+
+  --sp8-border-hairline: rgba(255, 255, 255, 0.085);
+  --sp8-border-strong: rgba(255, 255, 255, 0.18);
+  --sp8-border-optical: rgba(194, 237, 233, 0.36);
+  --sp8-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --sp8-shadow-elev: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sp8-radius-sm: 8px;
+  --sp8-radius-md: 14px;
+  --sp8-radius-lg: 20px;
+}
+
+body.theme-iceblue,
+body.wp-iceblue {
+  --sp8-bg-void: #ffffff;
+  --sp8-bg-canvas: #f7fafa;
+  --sp8-bg-surface-1: #ffffff;
+  --sp8-bg-surface-2: #edf5f4;
+  --sp8-bg-glass: rgba(255, 255, 255, 0.88);
+  --sp8-bg-card: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 251, 250, 0.98) 100%);
+  --sp8-bg-pill: rgba(15, 61, 57, 0.06);
+
+  --sp8-fg-primary: #07090d;
+  --sp8-fg-secondary: #2d3a4b;
+  --sp8-fg-muted: #5b6b7f;
+  --sp8-fg-dim: #7b8a9e;
+
+  --sp8-accent: #0f3d39;
+  --sp8-accent-strong: #082623;
+  --sp8-accent-soft: rgba(194, 237, 233, 0.42);
+  --sp8-accent-glow: rgba(15, 61, 57, 0.16);
+  --sp8-accent-ink: #ffffff;
+
+  --sp8-quarantine: #991b1b;
+  --sp8-quarantine-bg: rgba(153, 27, 27, 0.07);
+  --sp8-quarantine-border: rgba(153, 27, 27, 0.28);
+
+  --sp8-border-hairline: rgba(10, 15, 24, 0.09);
+  --sp8-border-strong: rgba(10, 15, 24, 0.20);
+  --sp8-border-optical: rgba(15, 61, 57, 0.32);
+  --sp8-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  --sp8-shadow-elev: 0 20px 50px rgba(15, 23, 42, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.tnum,
+.mono,
+code,
+pre,
+table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   UNIFIED 56PX OPTICAL COMMAND BAR
+   ========================================================================== */
+.sp8-cmd-bar {
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  min-height: 56px;
+  background: var(--sp8-bg-glass);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border-bottom: 1px solid var(--sp8-border-hairline);
+  box-shadow: var(--sp8-specular-top);
+}
+
+.sp8-cmd-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 6px 16px;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.sp8-cmd-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--sp8-fg-primary);
+  flex-shrink: 0;
+}
+.sp8-cmd-brand:hover {
+  text-decoration: none;
+}
+.sp8-cmd-emblem {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+.sp8-split-mark {
+  position: relative;
+  width: 25px;
+  height: 32px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.sp8-crystal-emblem {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.sp8-nav-photon-canvas {
+  position: absolute;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  pointer-events: none;
+  z-index: 3;
+}
+.sp8-cmd-wordmark {
+  height: 12.5px;
+  width: auto;
+  display: block;
+}
+.sp8-cmd-subtag {
+  font-family: var(--sp8-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--sp8-fg-muted);
+  margin-top: 2px;
+  display: block;
+}
+
+.sp8-cmd-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--sp8-bg-pill);
+  border: 1px solid var(--sp8-border-hairline);
+}
+
+.sp8-cmd-link {
+  font-family: var(--sp8-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sp8-fg-secondary);
+  padding: 5px 9px;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: color 0.16s ease, background-color 0.16s ease;
+  white-space: nowrap;
+}
+.sp8-cmd-link:hover {
+  color: var(--sp8-fg-primary);
+  background: rgba(255, 255, 255, 0.06);
+  text-decoration: none;
+}
+body.theme-iceblue .sp8-cmd-link:hover,
+body.wp-iceblue .sp8-cmd-link:hover {
+  background: rgba(15, 61, 57, 0.08);
+}
+.sp8-cmd-link.active,
+.sp8-cmd-link[aria-current="page"] {
+  background: var(--sp8-accent);
+  color: var(--sp8-accent-ink);
+  font-weight: 700;
+}
+
+.sp8-cmd-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.sp8-telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--sp8-border-hairline);
+  background: var(--sp8-bg-surface-1);
+  font-family: var(--sp8-font-mono);
+  font-size: 11px;
+  color: var(--sp8-fg-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sp8-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sp8-accent);
+  box-shadow: 0 0 10px var(--sp8-accent);
+  animation: sp8OpticalPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes sp8OpticalPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.86); }
+}
+
+.sp8-k-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--sp8-border-hairline);
+  background: var(--sp8-bg-surface-1);
+  color: var(--sp8-fg-secondary);
+  font-family: var(--sp8-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+.sp8-k-btn:hover {
+  border-color: var(--sp8-border-optical);
+  color: var(--sp8-fg-primary);
+}
+.sp8-k-Shortcut {
+  font-family: var(--sp8-font-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--sp8-border-hairline);
+  color: var(--sp8-fg-muted);
+}
+
+/* Machined Optical Lens Switcher (Zero Emojis) */
+.sp8-lens-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--sp8-bg-surface-1);
+  border: 1px solid var(--sp8-border-strong);
+  gap: 2px;
+}
+
+.sp8-lens-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--sp8-fg-muted);
+  font-family: var(--sp8-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.sp8-lens-btn:hover {
+  color: var(--sp8-fg-primary);
+}
+.sp8-lens-btn.active {
+  background: var(--sp8-fg-primary);
+  color: var(--sp8-bg-void);
+}
+.sp8-lens-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  display: inline-block;
+}
+.sp8-lens-pip-carbon {
+  background: #050608;
+}
+.sp8-lens-pip-ice {
+  background: #c2ede9;
+}
+
+.sp8-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--sp8-accent-strong) 0%, var(--sp8-accent) 100%);
+  color: var(--sp8-accent-ink);
+  font-family: var(--sp8-font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid var(--sp8-border-optical);
+  text-decoration: none;
+  box-shadow: 0 6px 20px var(--sp8-accent-glow);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+.sp8-cta-btn:hover {
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+/* ==========================================================================
+   2026 ARCHITECTURAL BENTO, PLATES & OPTICAL ICON SYSTEM
+   ========================================================================== */
+.sp8-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.sp8-bento-card {
+  position: relative;
+  border-radius: var(--sp8-radius-lg);
+  background: var(--sp8-bg-card);
+  border: 1px solid var(--sp8-border-hairline);
+  box-shadow: var(--sp8-shadow-elev);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-color 0.22s ease, transform 0.22s ease;
+}
+.sp8-bento-card:hover {
+  border-color: var(--sp8-border-optical);
+}
+
+.sp8-bento-span-7 { grid-column: span 7; }
+.sp8-bento-span-6 { grid-column: span 6; }
+.sp8-bento-span-5 { grid-column: span 5; }
+.sp8-bento-span-4 { grid-column: span 4; }
+.sp8-bento-span-2 { grid-column: span 2; }
+
+@media (max-width: 1380px) {
+  .sp8-telemetry-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .sp8-cmd-subtag {
+    display: none;
+  }
+  .sp8-k-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 1040px) {
+  .sp8-cmd-inner {
+    flex-wrap: wrap;
+  }
+  .sp8-bento-span-7,
+  .sp8-bento-span-6,
+  .sp8-bento-span-5,
+  .sp8-bento-span-4 {
+    grid-column: span 12;
+  }
+  .sp8-bento-span-2 {
+    grid-column: span 6;
+  }
+  .sp8-cmd-nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+}
+
+.sp8-icon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--sp8-accent-soft);
+  border: 1px solid var(--sp8-border-optical);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sp8-icon-badge img {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+body.theme-iceblue .sp8-icon-badge img,
+body.wp-iceblue .sp8-icon-badge img {
+  filter: brightness(0.26) saturate(1.6);
+}
+
+/* Smooth Theme Crossfade Stage for Twin-Locked Plates */
+.sp8-twin-media {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--sp8-radius-md);
+  background: var(--sp8-bg-void);
+}
+.sp8-twin-media img {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: opacity 0.38s ease, transform 0.5s ease;
+}
+.sp8-twin-media img.sp8-img-ice {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+body.theme-iceblue .sp8-twin-media img.sp8-img-ice,
+body.wp-iceblue .sp8-twin-media img.sp8-img-ice {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   UNIVERSAL CMD/CTRL + K COMMAND PALETTE MODAL
+   ========================================================================== */
+.sp8-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  background: rgba(3, 5, 8, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 24px;
+}
+.sp8-palette-backdrop[hidden] {
+  display: none;
+}
+
+.sp8-palette-dialog {
+  width: min(620px, 100%);
+  border-radius: var(--sp8-radius-lg);
+  background: var(--sp8-bg-surface-1);
+  border: 1px solid var(--sp8-border-optical);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.75), var(--sp8-specular-top);
+  overflow: hidden;
+}
+
+.sp8-palette-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--sp8-border-hairline);
+}
+
+.sp8-palette-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--sp8-fg-primary);
+  font-family: var(--sp8-font-sans);
+  font-size: 15px;
+}
+.sp8-palette-input::placeholder {
+  color: var(--sp8-fg-muted);
+}
+
+.sp8-palette-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+  margin: 0;
+  list-style: none;
+}
+
+.sp8-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--sp8-fg-primary);
+  cursor: pointer;
+}
+.sp8-palette-item:hover,
+.sp8-palette-item.is-selected {
+  background: var(--sp8-accent-soft);
+  text-decoration: none;
+}
+.sp8-palette-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  display: block;
+}
+.sp8-palette-sub {
+  font-size: 11.5px;
+  color: var(--sp8-fg-muted);
+  display: block;
+}
+.sp8-palette-tag {
+  font-family: var(--sp8-font-mono);
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--sp8-border-hairline);
+  color: var(--sp8-fg-secondary);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp8-pulse-dot {
+    animation: none;
+  }
+  .sp8-twin-media img {
+    transition: none;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "game_slug": "quantum_roulette",
+  "title": "Quantum European Roulette (La Partage)",
+  "archetype": "roulette",
+  "contract_name": "sp8de_roul",
+  "contract_account": "spade.roul",
+  "token_contract": "eosio.token",
+  "token_symbol": "4,SPX",
+  "modulus": 37,
+  "la_partage": true,
+  "house_edge_bps": 135,
+  "protocol_fee_bps": 0,
+  "max_exposure_bps": 2500,
+  "max_payout_bps": 360000,
+  "min_wager_units": 1000,
+  "max_wager_units": 10000000,
+  "default_pool_mode": 0,
+  "min_quorum_k": 1,
+  "domain_tag": "SP8DE_ROULETTE_V1"
+}

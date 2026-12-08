@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 250" width="820" height="250" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arr02" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F3D39"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="820" height="250" rx="14" fill="#F8FAFB" stroke="#CBD5E1" stroke-width="1.2"/>
+
+  <rect x="20" y="42" width="232" height="148" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+  <rect x="20" y="42" width="232" height="28" rx="10" fill="#E6F2F1"/>
+  <text x="136" y="60" text-anchor="middle" font-weight="700" font-size="11" fill="#07090D">Кольцо эпохи e (корень R_e)</text>
+  <rect x="32" y="80" width="208" height="24" rx="5" fill="#F1F7F6" stroke="#CBD5E1"/>
+  <text x="136" y="96" text-anchor="middle" font-size="10" fill="#07090D">Слот 0 · Кристалл NIST P-256</text>
+  <rect x="32" y="110" width="208" height="24" rx="5" fill="#F1F7F6" stroke="#CBD5E1"/>
+  <text x="136" y="126" text-anchor="middle" font-size="10" fill="#07090D">Слот 1 · FIPS 204 ML-DSA-65/87</text>
+  <rect x="32" y="140" width="208" height="24" rx="5" fill="#F1F7F6" stroke="#0F3D39"/>
+  <text x="136" y="156" text-anchor="middle" font-size="10" fill="#0F3D39">Слот 2 · Чистый SHA-256 WOTS+ (i)</text>
+  <text x="136" y="180" text-anchor="middle" font-size="9.5" fill="#475569">Кворум k ≥ 2 минимум из 2 семейств</text>
+
+  <rect x="298" y="14" width="224" height="48" rx="8" fill="#F1F7F6" stroke="#0F3D39" stroke-width="1.3"/>
+  <text x="410" y="33" text-anchor="middle" font-weight="700" font-size="10.8" fill="#0F3D39">Свежие квантовые доли (m ≥ 2)</text>
+  <text x="410" y="50" text-anchor="middle" font-size="10" fill="#07090D" font-family="Consolas, monospace">Q_mix = q_1 ⊕ q_2 ⊕ … ⊕ q_m</text>
+
+  <rect x="298" y="90" width="224" height="74" rx="10" fill="#FFFFFF" stroke="#0F3D39" stroke-width="1.5"/>
+  <text x="410" y="112" text-anchor="middle" font-weight="700" font-size="11.5" fill="#07090D">FIPS 202 SHAKE-256 Ratchet</text>
+  <text x="410" y="131" text-anchor="middle" font-size="10" fill="#0F3D39" font-family="Consolas, monospace">"SP8DE_QRATCHET_V1" ∥ CK_e</text>
+  <text x="410" y="148" text-anchor="middle" font-size="10" fill="#475569" font-family="Consolas, monospace">∥ Q_mix ∥ LE64(e + 1)</text>
+
+  <path d="M252 126 L294 126" stroke="#0F3D39" stroke-width="1.6" marker-end="url(#arr02)"/>
+  <path d="M410 62 L410 86" stroke="#0F3D39" stroke-width="1.6" marker-end="url(#arr02)"/>
+  <path d="M522 126 L564 126" stroke="#0F3D39" stroke-width="1.6" marker-end="url(#arr02)"/>
+
+  <rect x="568" y="42" width="232" height="148" rx="10" fill="#FFFFFF" stroke="#0F3D39" stroke-width="1.3"/>
+  <rect x="568" y="42" width="232" height="28" rx="10" fill="#E6F2F1"/>
+  <text x="684" y="60" text-anchor="middle" font-weight="700" font-size="11" fill="#07090D">Обновлённое кольцо e+1 (R_e+1)</text>
+  <rect x="580" y="80" width="208" height="24" rx="5" fill="#F1F7F6" stroke="#CBD5E1"/>
+  <text x="684" y="96" text-anchor="middle" font-size="10" fill="#07090D">Новые зёрна слотов s_0 … s_n-1</text>
+  <rect x="580" y="110" width="208" height="24" rx="5" fill="#F1F7F6" stroke="#CBD5E1"/>
+  <text x="684" y="126" text-anchor="middle" font-size="10" fill="#07090D">Новый 32-байтный корень Меркла</text>
+  <rect x="580" y="140" width="208" height="24" rx="5" fill="#F1F7F6" stroke="#0F3D39"/>
+  <text x="684" y="156" text-anchor="middle" font-size="10" fill="#0F3D39" font-family="Consolas, monospace">wots_next_index = i + 1</text>
+  <text x="684" y="180" text-anchor="middle" font-size="9.5" fill="#475569">Самоисцеление после утечки за 1 эпоху</text>
+
+  <rect x="20" y="204" width="780" height="30" rx="8" fill="#F1F7F6" stroke="#CBD5E1"/>
+  <text x="410" y="223" text-anchor="middle" font-size="10.2" fill="#07090D">Авто-ротация: каждые ≤ 5 действий или ≤ 300 с  ·  Глобальная заморозка (spade.cert::emergfreeze): 1.0 с</text>
+</svg>

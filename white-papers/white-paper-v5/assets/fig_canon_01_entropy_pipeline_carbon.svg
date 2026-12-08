@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 252" width="820" height="252" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arr01" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#5EC2BA"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="820" height="252" rx="14" fill="#070A10" stroke="#263248" stroke-width="1.2"/>
+  <text x="98" y="24" text-anchor="middle" font-weight="700" font-size="11" fill="#C2EDE9" letter-spacing="0.04em">Independent Optical Silicon</text>
+
+  <rect x="18" y="36" width="160" height="46" rx="8" fill="#0D121C" stroke="#263248" stroke-width="1.2"/>
+  <text x="98" y="55" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">QCicada Module 1</text>
+  <text x="98" y="71" text-anchor="middle" font-size="9.8" fill="#94A3B8" font-family="Consolas, monospace">OTP P-256 · 0x51 frame</text>
+
+  <rect x="18" y="94" width="160" height="46" rx="8" fill="#0D121C" stroke="#263248" stroke-width="1.2"/>
+  <text x="98" y="113" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">QCicada Module 2</text>
+  <text x="98" y="129" text-anchor="middle" font-size="9.8" fill="#94A3B8" font-family="Consolas, monospace">OTP P-256 · 0x51 frame</text>
+
+  <rect x="18" y="158" width="160" height="46" rx="8" fill="#0D121C" stroke="#5EC2BA" stroke-width="1.2"/>
+  <text x="98" y="177" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">QCicada Module k (k ≥ 5)</text>
+  <text x="98" y="193" text-anchor="middle" font-size="9.8" fill="#94A3B8" font-family="Consolas, monospace">100,000 SPAX bond</text>
+
+  <path d="M178 59 L214 96" stroke="#5EC2BA" stroke-width="1.5" marker-end="url(#arr01)"/>
+  <path d="M178 117 L214 117" stroke="#5EC2BA" stroke-width="1.5" marker-end="url(#arr01)"/>
+  <path d="M178 181 L214 138" stroke="#5EC2BA" stroke-width="1.5" marker-end="url(#arr01)"/>
+
+  <rect x="218" y="36" width="182" height="168" rx="10" fill="#0D121C" stroke="#263248" stroke-width="1.3"/>
+  <rect x="218" y="36" width="182" height="28" rx="10" fill="#151E2E"/>
+  <text x="309" y="54" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">4-Gate NIST Automaton</text>
+  <text x="230" y="82" font-size="10.2" fill="#F8FAFC">1. Bond &amp; Low-S P-256 Sig</text>
+  <text x="230" y="103" font-size="10.2" fill="#F8FAFC">2. Monotonic Seq + Bloom</text>
+  <text x="230" y="124" font-size="10.2" fill="#F8FAFC">3. SP 800-90B (H∞ ≥ 0.75)</text>
+  <text x="230" y="145" font-size="10.2" fill="#F8FAFC">4. SP 800-22 Sliding bps</text>
+  <line x1="230" y1="162" x2="388" y2="162" stroke="#263248" stroke-dasharray="3,2"/>
+  <text x="309" y="184" text-anchor="middle" font-size="10" font-weight="600" fill="#F87171">&lt; 8,000 bps → Quarantine</text>
+
+  <path d="M400 117 L432 117" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr01)"/>
+
+  <rect x="436" y="36" width="184" height="108" rx="10" fill="#121927" stroke="#5EC2BA" stroke-width="1.4"/>
+  <rect x="436" y="36" width="184" height="28" rx="10" fill="#151E2E"/>
+  <text x="528" y="54" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">La Fortuna 5-Stream Mixer</text>
+  <text x="528" y="82" text-anchor="middle" font-size="10" fill="#94A3B8">Draw 5 distinct optical streams</text>
+  <text x="528" y="102" text-anchor="middle" font-size="10" fill="#F8FAFC" font-family="Consolas, monospace">H_q = SHA256(Σ SHA256(r_i))</text>
+  <text x="528" y="124" text-anchor="middle" font-size="10.2" font-weight="700" fill="#C2EDE9">→ 256-bit Digest N_win</text>
+
+  <rect x="436" y="158" width="184" height="46" rx="8" fill="#0D121C" stroke="#263248" stroke-dasharray="4,2"/>
+  <text x="528" y="177" text-anchor="middle" font-weight="700" font-size="10.2" fill="#F8FAFC">Feldman (t, n) VSS Backup</text>
+  <text x="528" y="193" text-anchor="middle" font-size="9.5" fill="#94A3B8">Lagrange recover a_0 (&lt; 2 ms) + slash</text>
+
+  <path d="M620 90 L650 90" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr01)"/>
+
+  <rect x="654" y="36" width="148" height="168" rx="10" fill="#0D121C" stroke="#263248" stroke-width="1.3"/>
+  <rect x="654" y="36" width="148" height="28" rx="10" fill="#151E2E"/>
+  <text x="728" y="54" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">Zero-Bias Cutoff L_M</text>
+  <text x="728" y="84" text-anchor="middle" font-size="10.2" fill="#C2EDE9" font-family="Consolas, monospace">L_M = ⌊2³²/M⌋ · M</text>
+  <text x="728" y="112" text-anchor="middle" font-size="10.2" fill="#F8FAFC">u &lt; L_M → accept</text>
+  <text x="728" y="132" text-anchor="middle" font-size="10.8" font-weight="700" fill="#C2EDE9" font-family="Consolas, monospace">y = u mod M</text>
+  <text x="728" y="152" text-anchor="middle" font-size="9.6" fill="#94A3B8">(Δ_mod = 0)</text>
+  <text x="728" y="184" text-anchor="middle" font-size="9.5" fill="#94A3B8">u ≥ L_M → SHA256-CTR</text>
+
+  <text x="410" y="234" text-anchor="middle" font-size="10" fill="#94A3B8">Zero OS PRNG fallback · 7-day verified disk reserve · 1 honest stream preserves 256-bit unpredictability</text>
+</svg>

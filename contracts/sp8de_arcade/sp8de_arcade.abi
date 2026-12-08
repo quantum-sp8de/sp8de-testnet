@@ -1,0 +1,1439 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "approved_pool_device",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "is_salted",
+          "type": "bool"
+        },
+        {
+          "name": "pubkey_r1",
+          "type": "public_key"
+        },
+        {
+          "name": "commitment_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "approvedev",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "is_salted",
+          "type": "bool"
+        },
+        {
+          "name": "pubkey_r1",
+          "type": "public_key"
+        },
+        {
+          "name": "commitment_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "new_min_quorum_k",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "arcade_balance_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "balance_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "arcade_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "next_table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_plinko_log_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_bet_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "accrued_rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "arcade_session_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "allowed_actions_mask",
+          "type": "uint32"
+        },
+        {
+          "name": "transfer_rights",
+          "type": "uint8"
+        },
+        {
+          "name": "ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_cumulative_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_wagered_spx",
+          "type": "int64"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "arcade_table_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "min_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_crash_mult_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "max_exposure_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "vault_balance_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rounds_completed",
+          "type": "uint64"
+        },
+        {
+          "name": "cumulative_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "entropy_policy",
+          "type": "table_entropy_policy"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "authsession",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "cashout",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "bet_id",
+          "type": "uint64"
+        },
+        {
+          "name": "cashout_mult_bps",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "claimrake",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "crash_bet_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "bet_id",
+          "type": "uint64"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "target_cashout_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "locked_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "gross_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cashed_out_early",
+          "type": "bool"
+        },
+        {
+          "name": "settled",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "crash_resolve_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "crash_mult_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "total_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "total_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "total_rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "vault_delta_spx",
+          "type": "int64"
+        },
+        {
+          "name": "recovered_via_vss",
+          "type": "bool"
+        },
+        {
+          "name": "final_seed",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "crash_round_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "host",
+          "type": "name"
+        },
+        {
+          "name": "seed_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "host_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "crash_mult_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "final_seed",
+          "type": "checksum256"
+        },
+        {
+          "name": "betting_close_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "flight_end_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "recovered_via_vss",
+          "type": "bool"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "createtable",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "min_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_crash_mult_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "max_exposure_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "initial_vault_spx",
+          "type": "int64"
+        },
+        {
+          "name": "entropy_policy",
+          "type": "table_entropy_policy"
+        }
+      ]
+    },
+    {
+      "name": "device_entropy_share",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "raw_entropy_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "dropplinko",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "rows",
+          "type": "uint8"
+        },
+        {
+          "name": "risk_level",
+          "type": "uint8"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "entropy_draw_bundle",
+      "base": "",
+      "fields": [
+        {
+          "name": "public_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_salt_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_shares",
+          "type": "device_entropy_share[]"
+        }
+      ]
+    },
+    {
+      "name": "evcrash",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "crash_resolve_event"
+        }
+      ]
+    },
+    {
+      "name": "evplinko",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "plinko_drop_event"
+        }
+      ]
+    },
+    {
+      "name": "expireplinko",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "expireround",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "feldman_share_input",
+      "base": "",
+      "fields": [
+        {
+          "name": "x_index",
+          "type": "uint32"
+        },
+        {
+          "name": "share_y_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "openround",
+      "base": "",
+      "fields": [
+        {
+          "name": "host",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seed_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "betting_window_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "flight_window_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "reveal_window_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "pausetable",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "pending_plinko_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "rows",
+          "type": "uint8"
+        },
+        {
+          "name": "risk_level",
+          "type": "uint8"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "worst_case_liability",
+          "type": "int64"
+        },
+        {
+          "name": "committed_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "min_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "placecrash",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "target_cashout_bps",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "placecrashs",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "target_cashout_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "session_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "placeplinko",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "rows",
+          "type": "uint8"
+        },
+        {
+          "name": "risk_level",
+          "type": "uint8"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "placeplinkos",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "rows",
+          "type": "uint8"
+        },
+        {
+          "name": "risk_level",
+          "type": "uint8"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "session_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "plinko_drop_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "rows",
+          "type": "uint8"
+        },
+        {
+          "name": "risk_level",
+          "type": "uint8"
+        },
+        {
+          "name": "photonic_bits16",
+          "type": "uint16"
+        },
+        {
+          "name": "bucket",
+          "type": "uint8"
+        },
+        {
+          "name": "multiplier_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "gross_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "vault_delta_spx",
+          "type": "int64"
+        },
+        {
+          "name": "proof_digest",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "plinko_drop_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "log_id",
+          "type": "uint64"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "rows",
+          "type": "uint8"
+        },
+        {
+          "name": "risk_level",
+          "type": "uint8"
+        },
+        {
+          "name": "photonic_bits16",
+          "type": "uint16"
+        },
+        {
+          "name": "bucket",
+          "type": "uint8"
+        },
+        {
+          "name": "multiplier_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "gross_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "vault_delta_spx",
+          "type": "int64"
+        },
+        {
+          "name": "proof_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "resolved_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "quickcrash",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "target_cashout_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "recovcrash",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shares",
+          "type": "feldman_share_input[]"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "revealcrash",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "vss_secret_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "revokedev",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "slot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "new_min_quorum_k",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "revokesess",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "setchainid",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "settleplinko",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "table_entropy_policy",
+      "base": "",
+      "fields": [
+        {
+          "name": "entropy_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "min_staked_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_quality_eff_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_quorum_k",
+          "type": "uint8"
+        },
+        {
+          "name": "salt_is_committed",
+          "type": "bool"
+        },
+        {
+          "name": "table_salt_or_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "last_public_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "approved_devices",
+          "type": "approved_pool_device[]"
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "withdrawlp",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "approvedev",
+      "type": "approvedev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "authsession",
+      "type": "authsession",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "cashout",
+      "type": "cashout",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimrake",
+      "type": "claimrake",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "createtable",
+      "type": "createtable",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "dropplinko",
+      "type": "dropplinko",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evcrash",
+      "type": "evcrash",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evplinko",
+      "type": "evplinko",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "expireplinko",
+      "type": "expireplinko",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "expireround",
+      "type": "expireround",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "openround",
+      "type": "openround",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pausetable",
+      "type": "pausetable",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "placecrash",
+      "type": "placecrash",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "placecrashs",
+      "type": "placecrashs",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "placeplinko",
+      "type": "placeplinko",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "placeplinkos",
+      "type": "placeplinkos",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "quickcrash",
+      "type": "quickcrash",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "recovcrash",
+      "type": "recovcrash",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revealcrash",
+      "type": "revealcrash",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokedev",
+      "type": "revokedev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokesess",
+      "type": "revokesess",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setchainid",
+      "type": "setchainid",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "settleplinko",
+      "type": "settleplinko",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdraw",
+      "type": "withdraw",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdrawlp",
+      "type": "withdrawlp",
+      "ricardian_contract": ""
+    }
+  ],
+  "tables": [
+    {
+      "name": "balances",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "arcade_balance_row"
+    },
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "arcade_config"
+    },
+    {
+      "name": "crashbets",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "crash_bet_row"
+    },
+    {
+      "name": "crashrounds",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "crash_round_row"
+    },
+    {
+      "name": "pendplinkos",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "pending_plinko_row"
+    },
+    {
+      "name": "plinkolog",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "plinko_drop_row"
+    },
+    {
+      "name": "sessions",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "arcade_session_row"
+    },
+    {
+      "name": "tables",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "arcade_table_row"
+    }
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

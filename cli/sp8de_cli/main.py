@@ -19,6 +19,7 @@ from typing import Any, Callable, List, Optional, Sequence
 
 from onboarding.role_cards import ROLE_CARDS
 from sp8de_cli import CANONICAL_CHAIN_ID, DEFAULT_HW_BRIDGE_URL, DEFAULT_OBSERVER_RPC, __version__
+from sp8de_cli.cmd_chess import run_game_chess
 from sp8de_cli.cmd_game_contracts import (
     BUILTIN_GAME_TEMPLATES,
     run_contracts_audit,
@@ -75,6 +76,14 @@ from sp8de_cli.cmd_ops_chain import (
     run_gov_vote_esr,
     run_proof_verify,
 )
+from sp8de_cli.cmd_vault import (
+    DEFAULT_CHUNK_SIZE,
+    run_vault_freeze_esr,
+    run_vault_init,
+    run_vault_restore,
+    run_vault_seal,
+    run_vault_verify,
+)
 from sp8de_cli.firewall import emit_firewall_rejection, inspect_cli_inputs
 
 
@@ -112,7 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver = sub.add_parser(
         "version",
         parents=[json_parent],
-        help="Show CLI v2.3.0 version, git commit, canonical chain_id, M8 25/25 freeze, and WASM/APK/VSIX digests",
+        help=f"Show CLI v{__version__} version, git commit, canonical chain_id, M8 25/25 freeze, and WASM/APK/VSIX digests",
     )
     p_ver.set_defaults(_handler=run_version_cmd)
 
@@ -301,17 +310,18 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[json_parent],
         help="Scaffold, audit (100,000-round Monte Carlo + zero-float C++17), and launch provably fair SP8DE games",
     )
-    game_sub = p_game.add_subparsers(dest="game_cmd", required=True, metavar="{templates|scaffold|audit|launch-esr}")
+    game_sub = p_game.add_subparsers(dest="game_cmd", required=True, metavar="{templates|scaffold|audit|launch-esr|chess}")
 
     p_g_tmpl = game_sub.add_parser("templates", parents=[json_parent], help="List built-in provably fair game templates")
     p_g_tmpl.set_defaults(_handler=run_game_templates)
 
     template_ids = tuple(t["template_id"] for t in BUILTIN_GAME_TEMPLATES)
+    archetype_ids = ("roulette", "plinko", "crash", "hilo", "lottery", "custom_modulo")
     p_g_scaf = game_sub.add_parser("scaffold", parents=[json_parent], help="Scaffold C++17 WASM contract, Compose UI & React card")
     p_g_scaf.add_argument("--out", required=True, help="Output directory for generated game package")
     p_g_scaf.add_argument("--template", choices=template_ids, default=None, help="Built-in game template")
     p_g_scaf.add_argument("--spec", default=None, help="Custom sp8de.game.json path")
-    p_g_scaf.add_argument("--archetype", choices=template_ids, default=None, help="Archetype override")
+    p_g_scaf.add_argument("--archetype", choices=archetype_ids, default=None, help="Archetype override")
     p_g_scaf.add_argument("--game-slug", default=None, help="Game slug override")
     p_g_scaf.add_argument("--title", default=None, help="Human-readable game title")
     p_g_scaf.add_argument("--contract-name", default=None, help="C++ contract identifier")
@@ -346,6 +356,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_g_lesr.add_argument("--label", default="primary-qcicada", help="Initial device label")
     p_g_lesr.add_argument("--chain-id", default=CANONICAL_CHAIN_ID, help="Target chain_id")
     p_g_lesr.set_defaults(_handler=run_game_launch_esr)
+
+    p_g_chess = game_sub.add_parser(
+        "chess",
+        parents=[json_parent],
+        help="Play or verify Grandmaster Quantum Chess (SP8DE_CHESS_SPIN_V1) with per-move Quantum Spin & stake",
+    )
+    p_g_chess.add_argument("--mode", choices=("human-vs-ai", "ai-vs-ai"), default="human-vs-ai", help="Match mode")
+    p_g_chess.add_argument("--bet", choices=("white", "black", "draw"), default="white", help="Backed side for AI vs AI mode")
+    p_g_chess.add_argument("--stake", default="5.0000", help="SPX stake amount (default: 5.0000)")
+    p_g_chess.add_argument("--depth", type=int, choices=(1, 2, 3), default=2, help="Grandmaster AI search depth (1..3)")
+    p_g_chess.add_argument("--match-id", type=int, default=6101, help="Deterministic match ID (default: 6101)")
+    p_g_chess.add_argument("--pool-mode", type=int, choices=(0, 1, 2, 3), default=0, help="EntropyPoolMode (0..3)")
+    p_g_chess.add_argument("--max-plies", type=int, default=20, help="Max plies for AI vs AI simulation (default: 20)")
+    p_g_chess.add_argument("--moves", default=None, help="Comma-separated human moves (e.g. 'Ng1-f3,auto')")
+    p_g_chess.add_argument("--spin-only", action="store_true", help="Inspect initial Quantum Move Spin without playing")
+    p_g_chess.add_argument("--resign", action="store_true", help="Resign match after executing provided moves")
+    p_g_chess.add_argument("--interactive", action="store_true", help="Run interactive terminal match loop")
+    p_g_chess.add_argument("--emit-esr", action="store_true", help="Emit unsigned EEP-7 esr:// URI for spade.chess::startchess")
+    p_g_chess.add_argument("--player", default="hero.spade", help="Player account for --emit-esr (default: hero.spade)")
+    p_g_chess.add_argument("--table-id", type=int, default=1, help="Table ID for --emit-esr (default: 1)")
+    p_g_chess.add_argument("--self-test", action="store_true", help="Verify SP8DE_CHESS_SPIN_V1 TS/Kotlin/Python parity")
+    p_g_chess.set_defaults(_handler=run_game_chess)
 
     # 6. `sp8de contracts {list|build|audit|fuzz}`
     p_con = sub.add_parser(
@@ -600,6 +632,54 @@ def build_parser() -> argparse.ArgumentParser:
     p_gv_vt.add_argument("--choice", choices=("yes", "no", "abstain"), default="yes")
     p_gv_vt.add_argument("--chain-id", default=CANONICAL_CHAIN_ID)
     p_gv_vt.set_defaults(_handler=run_gov_vote_esr)
+
+    # 17. `sp8de vault {init|seal|verify|restore|freeze-esr}`
+    p_vlt = sub.add_parser(
+        "vault",
+        parents=[json_parent],
+        help="Self-securing post-quantum data & anti-ransomware backups (ML-KEM / X-Wing + Feldman VSS + spade.cert)",
+    )
+    vlt_sub = p_vlt.add_subparsers(dest="vault_cmd", required=True, metavar="{init|seal|verify|restore|freeze-esr}")
+
+    p_vlt_init = vlt_sub.add_parser("init", parents=[json_parent], help="Initialize PQ vault (vault_pub.json + sealed_dk + Feldman shares)")
+    p_vlt_init.add_argument("--out-dir", required=True, help="Output directory for vault bundles and custodian shares")
+    p_vlt_init.add_argument("--threshold", type=int, default=2, help="Feldman VSS threshold t (2..shares)")
+    p_vlt_init.add_argument("--shares", type=int, default=3, help="Total Feldman VSS shares n (2..15)")
+    p_vlt_init.add_argument("--kem", choices=("auto", "xwing", "mlkem1024", "mlkem768"), default="auto")
+    p_vlt_init.add_argument("--account", default="alice1111111", help="Associated SP8DE Antelope account")
+    p_vlt_init.set_defaults(_handler=run_vault_init)
+
+    p_vlt_seal = vlt_sub.add_parser("seal", parents=[json_parent], help="Encrypt file or directory using ONLY vault_pub.json (write-only)")
+    p_vlt_seal.add_argument("--input", required=True, help="Source file or directory to seal")
+    p_vlt_seal.add_argument("--pub", required=True, help="Path to public-only vault_pub.json")
+    p_vlt_seal.add_argument("--out-dir", required=True, help="Output directory for snapshot.sp8vault.json and .bin")
+    p_vlt_seal.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE, help="Chunk size in bytes (1024..16777216)")
+    p_vlt_seal.add_argument("--signer", default=None, help="Optional Antelope account to emit spade.cert::notarize esr://")
+    p_vlt_seal.add_argument("--beacon-q", default=None, help="Optional 64-hex qrandom.para beacon digest")
+    p_vlt_seal.add_argument("--block-num", type=int, default=1, help="Beacon block number for notarization")
+    p_vlt_seal.add_argument("--chain-id", default=CANONICAL_CHAIN_ID)
+    p_vlt_seal.set_defaults(_handler=run_vault_seal)
+
+    p_vlt_ver = vlt_sub.add_parser("verify", parents=[json_parent], help="Verify snapshot Merkle root and SHA-256 offline (zero decryption keys)")
+    p_vlt_ver.add_argument("--manifest", required=True, help="Path to snapshot.sp8vault.json")
+    p_vlt_ver.add_argument("--payload", required=True, help="Path to snapshot.sp8vault.bin")
+    p_vlt_ver.add_argument("--simulate-tamper", action="store_true", help="Flip 1 bit in memory to verify fail-closed detection")
+    p_vlt_ver.set_defaults(_handler=run_vault_verify)
+
+    p_vlt_rst = vlt_sub.add_parser("restore", parents=[json_parent], help="Verify Merkle root + (t, n) Feldman shares and restore snapshot")
+    p_vlt_rst.add_argument("--manifest", required=True, help="Path to snapshot.sp8vault.json")
+    p_vlt_rst.add_argument("--payload", required=True, help="Path to snapshot.sp8vault.bin")
+    p_vlt_rst.add_argument("--sealed-dk", required=True, help="Path to sealed_dk.json")
+    p_vlt_rst.add_argument("--shares", required=True, help="Comma-separated paths to >= t .sp8share.json files")
+    p_vlt_rst.add_argument("--out", required=True, help="Destination file or directory path")
+    p_vlt_rst.set_defaults(_handler=run_vault_restore)
+
+    p_vlt_frz = vlt_sub.add_parser("freeze-esr", parents=[json_parent], help="Emit unsigned spade.cert::emergfreeze esr:// for 1.0s revocation")
+    p_vlt_frz.add_argument("--actor", required=True)
+    p_vlt_frz.add_argument("--target", required=True)
+    p_vlt_frz.add_argument("--reason-hash", default=None)
+    p_vlt_frz.add_argument("--chain-id", default=CANONICAL_CHAIN_ID)
+    p_vlt_frz.set_defaults(_handler=run_vault_freeze_esr)
 
     return parser
 

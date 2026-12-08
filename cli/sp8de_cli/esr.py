@@ -500,19 +500,33 @@ def build_launch_table_esr(
         approved_devices_packed=packed_devs,
     )
     zero_rake_bps = 0
-    action_data = (
-        struct.pack(
-            "<Q?qqHHq",
-            name_to_u64(owner),
-            bool(la_partage),
-            min_bet_u,
-            max_bet_u,
-            int(max_exposure_bps),
-            zero_rake_bps,
-            vault_u,
+    if contract in ("spade.arcade", "spade.bj21", "spade.chess"):
+        action_data = (
+            struct.pack(
+                "<QqqHHq",
+                name_to_u64(owner),
+                min_bet_u,
+                max_bet_u,
+                int(max_exposure_bps),
+                zero_rake_bps,
+                vault_u,
+            )
+            + policy_bin
         )
-        + policy_bin
-    )
+    else:
+        action_data = (
+            struct.pack(
+                "<Q?qqHHq",
+                name_to_u64(owner),
+                bool(la_partage),
+                min_bet_u,
+                max_bet_u,
+                int(max_exposure_bps),
+                zero_rake_bps,
+                vault_u,
+            )
+            + policy_bin
+        )
     uri = encode_eep7_single_action_esr(
         contract=contract,
         action="createtable",
@@ -637,3 +651,76 @@ def build_approve_dev_esr(
             else "Unsigned EEP-7 v2 approvedev request — sign out-of-band in Anchor or Quantra Hub."
         ),
     }
+
+
+def build_chess_start_esr(
+    *,
+    player: str,
+    stake_spx: str | int,
+    table_id: int = 1,
+    game_mode: int = 0,
+    bet_side: int = 0,
+    shares_commit_hex: str = "",
+    contract: str = "spade.chess",
+    permission: str = "spade.play",
+    chain_id: str = CANONICAL_CHAIN_ID,
+) -> Dict[str, Any]:
+    """Build an unsigned EEP-7 v2 `esr://` URI for `spade.chess::startchess` (`58B` ABI payload)."""
+    if int(table_id) <= 0:
+        raise ValueError("table_id must be >= 1")
+    if int(game_mode) not in (0, 1):
+        raise ValueError("game_mode must be 0 (HUMAN_VS_AI) or 1 (AI_VS_AI)")
+    if int(bet_side) not in (0, 1, 2):
+        raise ValueError("bet_side must be 0 (WHITE), 1 (BLACK), or 2 (DRAW)")
+    if int(game_mode) == 0 and int(bet_side) == 2:
+        raise ValueError("DRAW bet_side is only selectable in AI_VS_AI mode")
+    if permission == "owner":
+        raise ValueError("startchess must never use @owner authority")
+
+    wager_units, wager_fmt = parse_spx_units(stake_spx, symbol="SPX")
+    shares_commit_32b = parse_hex32(shares_commit_hex, field_name="shares_commit")
+    action_data = (
+        struct.pack(
+            "<QQBBq",
+            name_to_u64(player),
+            int(table_id),
+            int(game_mode),
+            int(bet_side),
+            int(wager_units),
+        )
+        + shares_commit_32b
+    )
+    assert len(action_data) == 58
+    payload_hash_32b = hashlib.sha256(
+        b"SP8DE_CHESS_BET_V1"
+        + struct.pack("<BBq", int(game_mode), int(bet_side), int(wager_units))
+        + shares_commit_32b
+    ).hexdigest()
+
+    uri = encode_eep7_single_action_esr(
+        contract=contract,
+        action="startchess",
+        actor=player,
+        permission=permission,
+        action_data=action_data,
+        chain_id=chain_id,
+    )
+    return {
+        "ok": True,
+        "intent": "startchess",
+        "unsigned": True,
+        "chain_id": chain_id.lower(),
+        "contract": contract,
+        "action": "startchess",
+        "player": player,
+        "permission": permission,
+        "table_id": int(table_id),
+        "game_mode": int(game_mode),
+        "bet_side": int(bet_side),
+        "wager_units": wager_units,
+        "wager_spx": wager_fmt,
+        "payload_hash_sha256": f"sha256:{payload_hash_32b}",
+        "esr_uri": uri,
+        "custody_note": "Unsigned EEP-7 v2 spade.chess::startchess request (@spade.play gameplay scope, zero private keys).",
+    }
+

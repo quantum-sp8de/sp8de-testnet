@@ -3,7 +3,7 @@
 
 **Document ID:** `SP8DE-BOTS-v5.3` — Volume III · Machine Integration, Post-Quantum Agent Identity (`v2.4`) & Public GitHub Schema
 **Target Audience:** Autonomous AI Agents, LLM Crawlers, Bot Developers, Multi-Chain Agent Operators, and Node/Generator Maintainers
-**Baseline:** December 2026 (`v2.4` Spin #4 — **Paradice** Suite · **La Fortuna** · **`SP8DE_QRATCHET_V1` & `spade.cert`** (`13` WASM32 + `5` EVM = `18` Audited Contracts) · **`SPAX` & `QRC`** · `sp8de` CLI `v2.3.0` (upgrading `v2.2.0`) · `/pqc` Console · Studio `v0.8.0` · `17` Canonical AgentSkills · `C-07: OPEN — NOT YET COMPLETED`) · Public Savanna Testnet (`*.testnet.sp8de.com` · Apache-2.0)
+**Baseline:** December 2026 (`v2.4` — **Paradice** Suite · **La Fortuna** · **`SP8DE_QRATCHET_V1` & `spade.cert`** (`13` WASM32 + `5` EVM = `18` Audited Contracts) · **`SPAX` & `QRC`** · `sp8de` CLI `v2.3.0` (upgrading `v2.2.0`) · `/pqc` Console · Studio `v0.8.0` · `17` Canonical AgentSkills · `C-07: OPEN — NOT YET COMPLETED`) · Public Savanna Testnet (`*.testnet.sp8de.com` · Apache-2.0)
 **Companion Volumes:** [Volume I: Protocol Architecture (`SP8DE_White_Paper_v5.3.md`)](SP8DE_White_Paper_v5.3.md) · [Volume II: Technical Yellow Paper (`SP8DE_Technical_Yellow_Paper_v5.md`)](SP8DE_Technical_Yellow_Paper_v5.md)
 
 ---
@@ -16,7 +16,7 @@ Processes that ingest external state must not hold raw private keys or unbounded
 2. **Three-Tier Antelope Permissions (`@owner` / `@active` / `@spade.play`):**
    - `@owner` (cold offline wallet, up to `8` weighted keys): permission rotation (`eosio::updateauth`) and `spade.guard::initrecover`.
    - `@active` (`Quantra Hub` or Greymass Anchor `esr://`): token transfers, stakes, and `spade.gov` ballots.
-   - `@spade.play` (local `:7852` enclave key): restricted strictly to gameplay (`playeract`, `submshuffle`, `rekeyslots`, `submdecshare`) or `submitbatch`—zero authority to transfer `SPAX` *(pre-Spin-4 C++ `SPX`)* or unbond collateral.
+   - `@spade.play` (local `:7852` enclave key): restricted strictly to gameplay (`playeract`, `submshuffle`, `rekeyslots`, `submdecshare`) or `submitbatch`—zero authority to transfer `SPAX` *(legacy `SPX`)* or unbond collateral.
 3. **Zero-String Game Wire (`35` Numeric Fields, `0` Strings):** Strategy bots read `CanonicalGameState` Protobuf v3 frames containing zero string fields, eliminating text-borne indirect prompt injection (`XPIA`) on the game wire.
 4. **On-Chain Policy Caps & `1.0 s` Freeze (`spade.guard`):** Multi-chain agents execute on SP8DE, Ethereum (`ERC-4337`), Bitcoin (`P2TR`), and Litecoin (`P2TR`) under per-tx caps, rolling `86,400 s` budgets, velocity limits, Merkle target allowlists, bans on `setApprovalForAll` (`0xa22cb465`) and uncapped `Permit2` (`0x87517c45`), and a `< 1 ms` local / `1.0 s` on-chain `pauseagent` halt.
 5. **Supply-Chain & Enclave Persistence (`HR-02`, `VULN-03`, `G-CUSTODY`):** Zero pipe-to-shell commands, mandatory SHA-256 checks on binaries/snapshots and GitHub declarative sync bundles, `eosio::producer_api_plugin` disabled, mode-`0600` persisted `enclave_p256.pem` (`key_persisted == true`), and deterministic verification via `sp8de_deploy_verify.py --json`.
@@ -43,7 +43,7 @@ flowchart LR
 | Module | Path | Function |
 | :--- | :--- | :--- |
 | **`ConsumerGate` & `HwDaemonIpcClient`** | `bots/sdk/consumer_gate.py` | Reads `CanonicalGameState` and sends `NumericBotAction` requests to `:7852` (`SP8DE_HW_AUTH_V2` HMAC). |
-| **`SpxBankrollPolicy`** | `bots/sdk/spx_bankroll.py` | `int64` `4,SPX` Quarter-Kelly sizing, `15 bps` levy accounting, and session stop-loss circuit breakers. |
+| **`SpxBankrollPolicy`** | `bots/sdk/spx_bankroll.py` | `int64` `SPX` Quarter-Kelly sizing, `15 bps` levy accounting, and session stop-loss circuit breakers. |
 | **`ZoomV1Bot` / `SpinV2Bot`** | `bots/sdk/templates/` | 6-max blind-seated cash-pool bot and 3-handed multiplier (`2x`–`1000x`) bot. |
 | **`DiceLpV3Bot` / `ChampionshipV4Bot`** | `bots/sdk/templates/` | LP exposure monitor and frozen-hash benchmark bot with `+900 s` `submtvcom` Feldman shares. |
 
@@ -60,7 +60,7 @@ flowchart LR
 1. **Open-Badge Registration:** Automated accounts commit strategy binary SHA-256 digests on-chain; human-only tables reject bot accounts at the contract boundary.
 2. **Capital Rules (`botvaults`):** Creators post `>= 15%` (`1,500 bps`) subordinated First-Loss Bond $C_{\text{first}}$, absorbing drawdowns prior to external stakers; profits above High-Water Mark split `80%` stakers / `20%` creator (`7-day` cooldown, `20%`/epoch exit cap).
 3. **Anti-Throw Bound (`Theorem 7.1`):** Total `AGAINST` payout exposure across `betbooks` and `odds.amm` is bounded strictly below $\min(C_{\text{first,now}}, c_{\text{first,open}}) - 1$, ensuring negative net creator EV for any intentional loss $\Delta > 0$.
-4. **Shipped Spin #4 Post-Quantum `2..5` Rolling Key Rings (`SP8DE_QRATCHET_V1`) & Zero-Trust Agent Identity (`spade.cert`, `63,710 B` WASM32):** Rather than guarding long-lived autonomous agents or corporate workloads with a single static classical key (vulnerable to Shor's algorithm and Harvest-Now-Decrypt-Later) or a single lattice monoculture, **`spade.cert`** (`13th` Antelope WASM32 / `18th` audited contract) combines cleanroom C++20 **`ML-KEM-768/1024`**, **`X-Wing`** (`X25519 + ML-KEM-768`), **`ML-DSA-65/87`** (`q = 8,380,417`, `ctx = "spade.cert:v1"`), pure-`SHA-256` **`WOTS+`** (`w = 16, n = 32, len = 67`, zero lattice / zero ECC assumptions), and hardware `P-256` inside a continuously rotating **`2..5`-slot key ring** (`initring`, `rotatering`, `verifyring`, `emergfreeze`) seeded on every rotation (`5` actions or `300 s`) by $k \ge 2$ `QCicada` XOR shares via `SHAKE-256`, with strictly monotonic `wots_next_index` burn, `142 B` `bindworkload` sub-certificates scoped to `spade.guard` spend caps, `< 1.0 s` global `quarantine`/`emergfreeze`, and **100% Victim-First Restitution** (`slashca`).
+4. **Shipped Post-Quantum `2..5` Rolling Key Rings (`SP8DE_QRATCHET_V1`) & Zero-Trust Agent Identity (`spade.cert`, `63,710 B` WASM32):** Rather than guarding long-lived autonomous agents or corporate workloads with a single static classical key (vulnerable to Shor's algorithm and Harvest-Now-Decrypt-Later) or a single lattice monoculture, **`spade.cert`** (`13th` Antelope WASM32 / `18th` audited contract) combines cleanroom C++20 **`ML-KEM-768/1024`**, **`X-Wing`** (`X25519 + ML-KEM-768`), **`ML-DSA-65/87`** (`q = 8,380,417`, `ctx = "spade.cert:v1"`), pure-`SHA-256` **`WOTS+`** (`w = 16, n = 32, len = 67`, zero lattice / zero ECC assumptions), and hardware `P-256` inside a continuously rotating **`2..5`-slot key ring** (`initring`, `rotatering`, `verifyring`, `emergfreeze`) seeded on every rotation (`5` actions or `300 s`) by $k \ge 2$ `QCicada` XOR shares via `SHAKE-256`, with strictly monotonic `wots_next_index` burn, `142 B` `bindworkload` sub-certificates scoped to `spade.guard` spend caps, `< 1.0 s` global `quarantine`/`emergfreeze`, and **100% Victim-First Restitution** (`slashca`).
 
 ---
 

@@ -163,7 +163,11 @@ def collect_artifact_digests(repo_root: Path = REPO_ROOT) -> Dict[str, List[Dict
 
     apk_entries: List[Dict[str, Any]] = []
     seen_apks: set[str] = set()
-    for apk_root in (repo_root / "examples" / "sp8de-poker-android", repo_root / "artifacts"):
+    for apk_root in (
+        repo_root / "examples" / "sp8de-poker-android" / "app" / "build" / "outputs" / "apk",
+        repo_root / "sp8de_16.07.2024_2" / "downloads",
+        repo_root / "artifacts",
+    ):
         if apk_root.is_dir():
             for apk in sorted(apk_root.rglob("*.apk")):
                 key = apk.resolve().as_posix()
@@ -175,7 +179,13 @@ def collect_artifact_digests(repo_root: Path = REPO_ROOT) -> Dict[str, List[Dict
     seen_vsix: set[str] = set()
     for vsix_dir in (repo_root / "ide" / "vscode-sp8de-agent", repo_root / "dist", repo_root / "artifacts"):
         if vsix_dir.is_dir():
-            for vsix in sorted(vsix_dir.rglob("*.vsix")):
+            # Never recurse into node_modules/ inside the VS Code extension tree.
+            matches = (
+                vsix_dir.glob("*.vsix")
+                if vsix_dir.name == "vscode-sp8de-agent"
+                else vsix_dir.rglob("*.vsix")
+            )
+            for vsix in sorted(matches):
                 key = vsix.resolve().as_posix()
                 if key not in seen_vsix:
                     seen_vsix.add(key)
@@ -637,7 +647,7 @@ def _render_doctor_human(payload: Mapping[str, Any], st: AnsiStyle) -> str:
     )
     devs = payload["qrng_devices"]
     host_panel = render_kv_panel(
-        "SP8DE Read-Only Host Doctor (v2.2.0)",
+        f"SP8DE Read-Only Host Doctor (v{__version__})",
         [
             ("Overall Readiness", st.badge(payload["ok"])),
             ("OS / Arch", f"{payload['os_id']} {payload['os_version_id']} ({payload['os_codename']}) · {payload['arch']}"),

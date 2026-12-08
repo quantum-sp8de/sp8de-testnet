@@ -1,0 +1,6724 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "abortdice",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "abortstalled",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "ackticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian",
+          "type": "name"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "authsession",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "ttl_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "action_taken_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "street",
+          "type": "string"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "action_type",
+          "type": "string"
+        },
+        {
+          "name": "amount_added",
+          "type": "int64"
+        },
+        {
+          "name": "street_bet_to",
+          "type": "int64"
+        },
+        {
+          "name": "total_hand_committed",
+          "type": "int64"
+        },
+        {
+          "name": "stack_after",
+          "type": "int64"
+        },
+        {
+          "name": "current_street_bet",
+          "type": "int64"
+        },
+        {
+          "name": "min_next_raise_to",
+          "type": "int64"
+        },
+        {
+          "name": "is_all_in",
+          "type": "bool"
+        },
+        {
+          "name": "is_timeout",
+          "type": "bool"
+        },
+        {
+          "name": "time_bank_rem_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "next_to_act_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "next_action_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "street_closed",
+          "type": "bool"
+        },
+        {
+          "name": "pots",
+          "type": "pot_view[]"
+        }
+      ]
+    },
+    {
+      "name": "auditqrng",
+      "base": "",
+      "fields": [
+        {
+          "name": "validator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "quality_raw_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "hard_fault",
+          "type": "bool"
+        },
+        {
+          "name": "report_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "bet_book_market",
+      "base": "",
+      "fields": [
+        {
+          "name": "market_id",
+          "type": "uint64"
+        },
+        {
+          "name": "target_type",
+          "type": "uint8"
+        },
+        {
+          "name": "target_ref_id",
+          "type": "uint64"
+        },
+        {
+          "name": "target_epoch_or_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "linked_bot_vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "correlated_group_id",
+          "type": "uint64"
+        },
+        {
+          "name": "is_frozen_or_quantum",
+          "type": "bool"
+        },
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "for_escrow_spx",
+          "type": "int64"
+        },
+        {
+          "name": "against_escrow_spx",
+          "type": "int64"
+        },
+        {
+          "name": "matched_escrow_spx",
+          "type": "int64"
+        },
+        {
+          "name": "anti_throw_fade_cap_spx",
+          "type": "int64"
+        },
+        {
+          "name": "c_first_at_open_spx",
+          "type": "int64"
+        },
+        {
+          "name": "table_backer_amm_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_pool_id",
+          "type": "name"
+        },
+        {
+          "name": "amm_for_reserve_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_against_reserve_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_for_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_against_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_seq_opened",
+          "type": "bool"
+        },
+        {
+          "name": "amm_spread_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "settlement_rule",
+          "type": "uint8"
+        },
+        {
+          "name": "drawdown_scale_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "locks_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "winning_side",
+          "type": "uint8"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "settle_p2p_escrow_spx",
+          "type": "int64"
+        },
+        {
+          "name": "settle_p2p_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "settle_amm_net_delta_spx",
+          "type": "int64"
+        },
+        {
+          "name": "settle_fade_rel_spx",
+          "type": "int64"
+        },
+        {
+          "name": "settle_total_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bet_matched_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "market_id",
+          "type": "uint64"
+        },
+        {
+          "name": "order_id",
+          "type": "uint64"
+        },
+        {
+          "name": "bettor",
+          "type": "name"
+        },
+        {
+          "name": "side",
+          "type": "uint8"
+        },
+        {
+          "name": "matched_spx",
+          "type": "int64"
+        },
+        {
+          "name": "odds_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "is_amm_backed",
+          "type": "bool"
+        },
+        {
+          "name": "fade_cap_remaining_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bet_order_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "order_id",
+          "type": "uint64"
+        },
+        {
+          "name": "bettor",
+          "type": "name"
+        },
+        {
+          "name": "side",
+          "type": "uint8"
+        },
+        {
+          "name": "stake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "matched_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "counterparty_pot_spx",
+          "type": "int64"
+        },
+        {
+          "name": "odds_bps",
+          "type": "uint32"
+        },
+        {
+          "name": "is_amm_backed",
+          "type": "bool"
+        },
+        {
+          "name": "settled",
+          "type": "bool"
+        },
+        {
+          "name": "placed_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "bet_settled_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "market_id",
+          "type": "uint64"
+        },
+        {
+          "name": "winning_side",
+          "type": "uint8"
+        },
+        {
+          "name": "drawdown_scale_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "total_settled_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_yield_delta_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bot_vault_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "creator_account",
+          "type": "name"
+        },
+        {
+          "name": "bot_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "bot_device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "creator_first_loss_spx",
+          "type": "int64"
+        },
+        {
+          "name": "backer_tvl_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_in_play_spx",
+          "type": "int64"
+        },
+        {
+          "name": "active_fade_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "epoch_loss_exposure_spx",
+          "type": "int64"
+        },
+        {
+          "name": "epoch_c_first_open_spx",
+          "type": "int64"
+        },
+        {
+          "name": "epoch_net_pnl_spx",
+          "type": "int64"
+        },
+        {
+          "name": "active_hands_count",
+          "type": "uint32"
+        },
+        {
+          "name": "latest_fade_settle_time",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "high_water_mark_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_net_pnl_spx",
+          "type": "int64"
+        },
+        {
+          "name": "profit_split_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "total_shares_supply",
+          "type": "uint64"
+        },
+        {
+          "name": "active_epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "last_settled_epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "is_frozen_championship",
+          "type": "bool"
+        },
+        {
+          "name": "frozen_rule_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "botstat_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "bot_account",
+          "type": "name"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hands_played",
+          "type": "uint64"
+        },
+        {
+          "name": "epochs_completed",
+          "type": "uint64"
+        },
+        {
+          "name": "net_spx_won",
+          "type": "int64"
+        },
+        {
+          "name": "total_wagered_spx",
+          "type": "int64"
+        },
+        {
+          "name": "bb_per_100",
+          "type": "int64"
+        },
+        {
+          "name": "roi_bps",
+          "type": "int64"
+        },
+        {
+          "name": "peak_net_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_drawdown_spx",
+          "type": "int64"
+        },
+        {
+          "name": "slashes_count",
+          "type": "uint32"
+        },
+        {
+          "name": "last_updated_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "buycred",
+      "base": "",
+      "fields": [
+        {
+          "name": "buyer",
+          "type": "name"
+        },
+        {
+          "name": "credits_amount",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "cancelbet",
+      "base": "",
+      "fields": [
+        {
+          "name": "bettor",
+          "type": "name"
+        },
+        {
+          "name": "market_id",
+          "type": "uint64"
+        },
+        {
+          "name": "order_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "chair_state",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "stack_spx",
+          "type": "int64"
+        },
+        {
+          "name": "deployed_spx",
+          "type": "int64"
+        },
+        {
+          "name": "play_stake_locked_spx",
+          "type": "int64"
+        },
+        {
+          "name": "street_committed_spx",
+          "type": "int64"
+        },
+        {
+          "name": "total_committed_spx",
+          "type": "int64"
+        },
+        {
+          "name": "time_bank_rem_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "consecutive_timeouts",
+          "type": "uint8"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "acted_this_street",
+          "type": "bool"
+        },
+        {
+          "name": "last_acted_full_raise",
+          "type": "uint16"
+        },
+        {
+          "name": "leave_after_hand",
+          "type": "bool"
+        },
+        {
+          "name": "fold_scalars_pending",
+          "type": "bool"
+        },
+        {
+          "name": "fold_scalar_deadline",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "chaleval",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "offender_seat",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "chalscalar",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "offender_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "card_slot",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "chalshare",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "offender_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "card_slot",
+          "type": "uint8"
+        },
+        {
+          "name": "dleq_proof_bytes",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "chalshuffle",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "offender_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "proof_step_payload",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "chip_generator_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "owner_account",
+          "type": "name"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "hw_cert_72b",
+          "type": "bytes"
+        },
+        {
+          "name": "ca_cert_sig",
+          "type": "signature"
+        },
+        {
+          "name": "bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unbonding_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unbond_available_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pending_slash_debt_spx",
+          "type": "int64"
+        },
+        {
+          "name": "last_seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "quality_raw_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "quality_eff_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "recovery_streak",
+          "type": "uint8"
+        },
+        {
+          "name": "quarantined",
+          "type": "bool"
+        },
+        {
+          "name": "tickets_committed",
+          "type": "uint64"
+        },
+        {
+          "name": "tickets_revealed",
+          "type": "uint64"
+        },
+        {
+          "name": "tickets_missed",
+          "type": "uint64"
+        },
+        {
+          "name": "open_unassigned_tickets",
+          "type": "uint16"
+        },
+        {
+          "name": "unclaimed_spx_fees",
+          "type": "int64"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "claimchgunb",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimchpfee",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimlpwd",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "req_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimtimeout",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimtvgunb",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimtvto",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "claimunbond",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "collectdebt",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "offender_kind",
+          "type": "uint8"
+        },
+        {
+          "name": "offender_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "paradice_pending_gov",
+      "base": "",
+      "fields": [
+        {
+          "name": "pending_id",
+          "type": "uint64"
+        },
+        {
+          "name": "proposal_type",
+          "type": "uint8"
+        },
+        {
+          "name": "queued_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "protocol_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "webauthn_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "tv_committee_pk",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        },
+        {
+          "name": "l1guardian_account",
+          "type": "name"
+        },
+        {
+          "name": "poker_rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_lp_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_chip_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_jackpot_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "chip_microfee_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "jackpot_levy_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_first_loss_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "arena_tv_delay_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_eval_challenge_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_reveal_grace_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "max_pool_cap_spx",
+          "type": "int64"
+        },
+        {
+          "name": "target_reserve_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "kelly_frac_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "corr_cap_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "pool_paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "queuecapub",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "protocol_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "webauthn_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuetvcomm",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "tv_committee_pk",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuel1guard",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "l1guardian_account",
+          "type": "name"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queueprotcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "poker_rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_lp_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_chip_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_jackpot_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "chip_microfee_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "jackpot_levy_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_first_loss_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "arena_tv_delay_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_eval_challenge_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_reveal_grace_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuepoolcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "max_pool_cap_spx",
+          "type": "int64"
+        },
+        {
+          "name": "target_reserve_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "kelly_frac_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "corr_cap_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "delay_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "execgov",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "pending_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "cancelgov",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "pending_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "prunedice",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "prunetickets",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "prunedecks",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "prunelpwq",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "prunebooks",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "prunedispute",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "commitshufpk",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_pk_shuf_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "schnorr_pok_64b",
+          "type": "bytes"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "committicket",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "corr_group_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "correlated_group_id",
+          "type": "uint64"
+        },
+        {
+          "name": "reserved_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cap_spx",
+          "type": "int64"
+        },
+        {
+          "name": "active_bets_count",
+          "type": "uint32"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "createmarket",
+      "base": "",
+      "fields": [
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "target_type",
+          "type": "uint8"
+        },
+        {
+          "name": "target_ref_id",
+          "type": "uint64"
+        },
+        {
+          "name": "target_epoch_or_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "linked_bot_vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "amm_pool_id",
+          "type": "name"
+        },
+        {
+          "name": "amm_for_reserve_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_against_reserve_spx",
+          "type": "int64"
+        },
+        {
+          "name": "amm_spread_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "settlement_rule",
+          "type": "uint8"
+        },
+        {
+          "name": "locks_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "createptable",
+      "base": "",
+      "fields": [
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "arena_variant",
+          "type": "uint8"
+        },
+        {
+          "name": "game_type",
+          "type": "uint8"
+        },
+        {
+          "name": "rule_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "max_seats",
+          "type": "uint8"
+        },
+        {
+          "name": "small_blind_spx",
+          "type": "int64"
+        },
+        {
+          "name": "big_blind_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_buyin_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_buyin_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_cap_spx",
+          "type": "int64"
+        },
+        {
+          "name": "no_flop_no_drop",
+          "type": "bool"
+        },
+        {
+          "name": "action_timeout_sec",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "createvault",
+      "base": "",
+      "fields": [
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "bot_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "profit_split_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "is_frozen_championship",
+          "type": "bool"
+        },
+        {
+          "name": "frozen_rule_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "deck_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "shuffle_step",
+          "type": "uint8"
+        },
+        {
+          "name": "shufpk_done_mask",
+          "type": "uint16"
+        },
+        {
+          "name": "joint_pk_shuf_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "rekey_done_mask",
+          "type": "uint16"
+        },
+        {
+          "name": "folded_scalars_done_mask",
+          "type": "uint16"
+        },
+        {
+          "name": "tv_commit_done_mask",
+          "type": "uint16"
+        },
+        {
+          "name": "qrng_ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "seat_commit_roots",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "used_qrng_nonces",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_cards",
+          "type": "bytes[]"
+        },
+        {
+          "name": "zk_shuffle_proofs",
+          "type": "zk_shuffle_record[]"
+        },
+        {
+          "name": "decrypt_shares",
+          "type": "decrypt_share_record[]"
+        },
+        {
+          "name": "hole_slot_assignments",
+          "type": "bytes"
+        },
+        {
+          "name": "board_slots",
+          "type": "bytes"
+        },
+        {
+          "name": "board_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "revealed_hole_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_commitments",
+          "type": "tv_eval_commitment[]"
+        },
+        {
+          "name": "guarded_tv_guardian_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "tv_hand_bond_released",
+          "type": "bool"
+        },
+        {
+          "name": "tv_delay_active",
+          "type": "bool"
+        },
+        {
+          "name": "tv_reveal_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "tv_challenge_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "tv_revealed",
+          "type": "bool"
+        },
+        {
+          "name": "slashed_abort",
+          "type": "bool"
+        },
+        {
+          "name": "revealed_cards_mask",
+          "type": "uint64"
+        },
+        {
+          "name": "folded_released_mask",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "deck_shuffled_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "deck_commitment",
+          "type": "checksum256"
+        },
+        {
+          "name": "zk_proof_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "all_shuffles_done",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "decrypt_share_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "target_type",
+          "type": "uint8"
+        },
+        {
+          "name": "card_slots",
+          "type": "bytes"
+        },
+        {
+          "name": "dleq_proof_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "for_arena_tv",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "decrypt_share_record",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "card_slot",
+          "type": "uint8"
+        },
+        {
+          "name": "share_point",
+          "type": "bytes"
+        },
+        {
+          "name": "dleq_proof_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "for_arena_tv",
+          "type": "bool"
+        },
+        {
+          "name": "player_fault_proven",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "device_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "owner_account",
+          "type": "name"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "hw_cert_72b",
+          "type": "bytes"
+        },
+        {
+          "name": "hw_cert_sig",
+          "type": "signature"
+        },
+        {
+          "name": "staked_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unbonding_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unbond_available_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pending_slash_debt_spx",
+          "type": "int64"
+        },
+        {
+          "name": "active_seats_count",
+          "type": "uint32"
+        },
+        {
+          "name": "is_human_session",
+          "type": "bool"
+        },
+        {
+          "name": "session_expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "dice_round_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "game_type",
+          "type": "uint8"
+        },
+        {
+          "name": "player_account",
+          "type": "name"
+        },
+        {
+          "name": "bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "net_pool_stake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "outcome_value",
+          "type": "uint32"
+        },
+        {
+          "name": "payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "pool_yield_delta_spx",
+          "type": "int64"
+        },
+        {
+          "name": "ticket_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "result_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "dice_round_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "game_type",
+          "type": "uint8"
+        },
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "correlated_group_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player_account",
+          "type": "name"
+        },
+        {
+          "name": "player_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "chip_microfee_spx",
+          "type": "int64"
+        },
+        {
+          "name": "jackpot_levy_spx",
+          "type": "int64"
+        },
+        {
+          "name": "net_pool_stake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "bet_param_a",
+          "type": "uint32"
+        },
+        {
+          "name": "bet_param_b",
+          "type": "uint32"
+        },
+        {
+          "name": "max_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_backer_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "committed_tickets",
+          "type": "uint64[]"
+        },
+        {
+          "name": "client_seed",
+          "type": "checksum256"
+        },
+        {
+          "name": "result_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "outcome_value",
+          "type": "uint32"
+        },
+        {
+          "name": "winner_payouts",
+          "type": "winner_payout_entry[]"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "dispute_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "dispute_id",
+          "type": "uint64"
+        },
+        {
+          "name": "dispute_type",
+          "type": "uint8"
+        },
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "challenger_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "offender_account",
+          "type": "name"
+        },
+        {
+          "name": "offender_kind",
+          "type": "uint8"
+        },
+        {
+          "name": "offender_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "target_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "evidence_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "digest_a",
+          "type": "checksum256"
+        },
+        {
+          "name": "sig_a",
+          "type": "signature"
+        },
+        {
+          "name": "digest_b",
+          "type": "checksum256"
+        },
+        {
+          "name": "sig_b",
+          "type": "signature"
+        },
+        {
+          "name": "victim_payouts",
+          "type": "winner_payout_entry[]"
+        },
+        {
+          "name": "victim_shortfalls",
+          "type": "winner_payout_entry[]"
+        },
+        {
+          "name": "victim_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "slashed_total_spx",
+          "type": "int64"
+        },
+        {
+          "name": "victim_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "jackpot_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "burned_spx",
+          "type": "int64"
+        },
+        {
+          "name": "bounty_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unpaid_debt_spx",
+          "type": "int64"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "resolved_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "drawjackpot",
+      "base": "",
+      "fields": [
+        {
+          "name": "tier_id",
+          "type": "name"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "epoch_outcome_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "epoch_net_pnl_spx",
+          "type": "int64"
+        },
+        {
+          "name": "c_first_at_open_spx",
+          "type": "int64"
+        },
+        {
+          "name": "c_first_at_settle_spx",
+          "type": "int64"
+        },
+        {
+          "name": "settled_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "evaction",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "action_taken_event"
+        }
+      ]
+    },
+    {
+      "name": "evbetmatched",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "bet_matched_event"
+        }
+      ]
+    },
+    {
+      "name": "evbetsettled",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "bet_settled_event"
+        }
+      ]
+    },
+    {
+      "name": "evdeckshuffl",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "deck_shuffled_event"
+        }
+      ]
+    },
+    {
+      "name": "evdecryptshr",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "decrypt_share_event"
+        }
+      ]
+    },
+    {
+      "name": "evdiceround",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "dice_round_event"
+        }
+      ]
+    },
+    {
+      "name": "event_ring_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_id",
+          "type": "uint64"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "block_num",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "act_name",
+          "type": "string"
+        },
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "packed_data",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "evhandfinish",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "hand_finished_event"
+        }
+      ]
+    },
+    {
+      "name": "evhandstart",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "hand_started_event"
+        }
+      ]
+    },
+    {
+      "name": "evholecommit",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "hole_cards_committed_event"
+        }
+      ]
+    },
+    {
+      "name": "evlpreserved",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "lp_reserved_event"
+        }
+      ]
+    },
+    {
+      "name": "evplayerjoin",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "player_joined_event"
+        }
+      ]
+    },
+    {
+      "name": "evplayerleft",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "player_left_event"
+        }
+      ]
+    },
+    {
+      "name": "evpotaward",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "pot_awarded_event"
+        }
+      ]
+    },
+    {
+      "name": "evrebuy",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "player_rebought_event"
+        }
+      ]
+    },
+    {
+      "name": "evshowdown",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "showdown_event"
+        }
+      ]
+    },
+    {
+      "name": "evslash",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "stake_slashed_event"
+        }
+      ]
+    },
+    {
+      "name": "evstreetrev",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "street_revealed_event"
+        }
+      ]
+    },
+    {
+      "name": "evtablecreat",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "table_created_event"
+        }
+      ]
+    },
+    {
+      "name": "evticketdraw",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "ticket_drawn_event"
+        }
+      ]
+    },
+    {
+      "name": "evtvreveal",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "tv_hand_revealed_event"
+        }
+      ]
+    },
+    {
+      "name": "expireticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "hand_finished_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "end_reason",
+          "type": "string"
+        },
+        {
+          "name": "total_pot_distributed",
+          "type": "int64"
+        },
+        {
+          "name": "uncalled_bet_returned",
+          "type": "int64"
+        },
+        {
+          "name": "rake_collected",
+          "type": "int64"
+        },
+        {
+          "name": "deck_seed_s0",
+          "type": "checksum256"
+        },
+        {
+          "name": "dealer_s0_preimage",
+          "type": "checksum256"
+        },
+        {
+          "name": "final_seats",
+          "type": "hand_seat_summary[]"
+        }
+      ]
+    },
+    {
+      "name": "hand_seat_start",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "stack_before_blinds",
+          "type": "int64"
+        },
+        {
+          "name": "blind_posted",
+          "type": "int64"
+        },
+        {
+          "name": "stack_after_blinds",
+          "type": "int64"
+        },
+        {
+          "name": "is_all_in",
+          "type": "bool"
+        },
+        {
+          "name": "time_bank_sec",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "hand_seat_summary",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "starting_stack",
+          "type": "int64"
+        },
+        {
+          "name": "ending_stack",
+          "type": "int64"
+        },
+        {
+          "name": "net_delta",
+          "type": "int64"
+        },
+        {
+          "name": "seat_status_after",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "hand_started_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "button_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "sb_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "bb_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "sb_posted",
+          "type": "int64"
+        },
+        {
+          "name": "bb_posted",
+          "type": "int64"
+        },
+        {
+          "name": "dealer_commit_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "seats",
+          "type": "hand_seat_start[]"
+        }
+      ]
+    },
+    {
+      "name": "hole_cards_committed_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "dealt_seat_count",
+          "type": "uint8"
+        },
+        {
+          "name": "la_fortuna_preflop",
+          "type": "checksum256"
+        },
+        {
+          "name": "deck_slots_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "commitments",
+          "type": "seat_hole_commit[]"
+        },
+        {
+          "name": "first_to_act_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "action_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pots",
+          "type": "pot_view[]"
+        }
+      ]
+    },
+    {
+      "name": "hw_batch_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "vendor_id",
+          "type": "uint64"
+        },
+        {
+          "name": "serial_start",
+          "type": "uint32"
+        },
+        {
+          "name": "serial_end",
+          "type": "uint32"
+        },
+        {
+          "name": "manifest_sha256",
+          "type": "checksum256"
+        },
+        {
+          "name": "auditor_cosig_count",
+          "type": "uint8"
+        },
+        {
+          "name": "published_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "expiressess",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "gameplay_session_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "allowed_actions_mask",
+          "type": "uint32"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "initconfig",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "migrate_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "protocol_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "webauthn_ca_pubkey",
+          "type": "public_key"
+        }
+      ]
+    },
+    {
+      "name": "jackpot_pool_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "tier_id",
+          "type": "name"
+        },
+        {
+          "name": "balance_spx",
+          "type": "int64"
+        },
+        {
+          "name": "slash_inflow_spx",
+          "type": "int64"
+        },
+        {
+          "name": "fee_inflow_spx",
+          "type": "int64"
+        },
+        {
+          "name": "total_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "last_winner",
+          "type": "name"
+        },
+        {
+          "name": "last_ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "last_won_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "leaveptable",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "lp_position_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "shares",
+          "type": "uint64"
+        },
+        {
+          "name": "deposited_spx",
+          "type": "int64"
+        },
+        {
+          "name": "last_deposit_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "lp_reserved_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "ref_id",
+          "type": "uint64"
+        },
+        {
+          "name": "delta_reserved_spx",
+          "type": "int64"
+        },
+        {
+          "name": "reserved_after_spx",
+          "type": "int64"
+        },
+        {
+          "name": "total_pool_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "lp_withdraw_req_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "req_id",
+          "type": "uint64"
+        },
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "shares_locked",
+          "type": "uint64"
+        },
+        {
+          "name": "eligible_after_round_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "blocking_ref_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "requested_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "locked_nav_spx",
+          "type": "int64$"
+        }
+      ]
+    },
+    {
+      "name": "ml_validator_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "validator_account",
+          "type": "name"
+        },
+        {
+          "name": "staked_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_bounty_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "audits_submitted",
+          "type": "uint64"
+        },
+        {
+          "name": "slashes_won",
+          "type": "uint32"
+        },
+        {
+          "name": "false_challenges",
+          "type": "uint32"
+        },
+        {
+          "name": "total_bounties_spx",
+          "type": "int64"
+        },
+        {
+          "name": "last_audit_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "paradice_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "migrate_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "l1guardian_account",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "protocol_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "webauthn_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "tv_committee_pk",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        },
+        {
+          "name": "default_poker_rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_lp_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_chip_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_jackpot_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "chip_microfee_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "jackpot_levy_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_first_loss_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "default_backer_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "default_kelly_frac_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "default_corr_cap_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "arena_tv_delay_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_eval_challenge_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_reveal_grace_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "lp_withdraw_cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "unbond_cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "min_chip_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_validator_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_tv_guardian_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "per_hand_guardian_bond",
+          "type": "int64"
+        },
+        {
+          "name": "per_ticket_guardian_bond",
+          "type": "int64"
+        },
+        {
+          "name": "next_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_market_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_dispute_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_withdraw_req_id",
+          "type": "uint64"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "player_joined_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "buyin_amount",
+          "type": "int64"
+        },
+        {
+          "name": "stack_after",
+          "type": "int64"
+        },
+        {
+          "name": "seat_status",
+          "type": "string"
+        },
+        {
+          "name": "ephemeral_pubkey",
+          "type": "public_key"
+        }
+      ]
+    },
+    {
+      "name": "player_left_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "cashout_amount",
+          "type": "int64"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "player_rebought_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "added_amount",
+          "type": "int64"
+        },
+        {
+          "name": "stack_before",
+          "type": "int64"
+        },
+        {
+          "name": "stack_after",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "playeract",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "action_enum",
+          "type": "uint8"
+        },
+        {
+          "name": "amount_spx",
+          "type": "int64"
+        },
+        {
+          "name": "fold_undealt_slots",
+          "type": "bytes"
+        },
+        {
+          "name": "fold_undealt_scalars",
+          "type": "bytes[]"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "poker_table_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "arena_variant",
+          "type": "uint8"
+        },
+        {
+          "name": "game_type",
+          "type": "uint8"
+        },
+        {
+          "name": "rule_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "max_seats",
+          "type": "uint8"
+        },
+        {
+          "name": "small_blind_spx",
+          "type": "int64"
+        },
+        {
+          "name": "big_blind_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_buyin_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_buyin_spx",
+          "type": "int64"
+        },
+        {
+          "name": "required_play_stake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_cap_spx",
+          "type": "int64"
+        },
+        {
+          "name": "no_flop_no_drop",
+          "type": "bool"
+        },
+        {
+          "name": "action_timeout_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "reveal_timeout_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "current_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "phase",
+          "type": "uint8"
+        },
+        {
+          "name": "street",
+          "type": "uint8"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "pot_spx",
+          "type": "int64"
+        },
+        {
+          "name": "current_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "last_full_raise_delta",
+          "type": "int64"
+        },
+        {
+          "name": "full_raise_id",
+          "type": "uint16"
+        },
+        {
+          "name": "button_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "action_on_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "phase_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "idle_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "spin_multiplier",
+          "type": "uint16"
+        },
+        {
+          "name": "spin_reserved_spx",
+          "type": "int64"
+        },
+        {
+          "name": "arena_tv_delay_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "hands_played",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "chairs",
+          "type": "chair_state[]"
+        },
+        {
+          "name": "pots",
+          "type": "pot_slice_spx[]"
+        }
+      ]
+    },
+    {
+      "name": "postholecom",
+      "base": "",
+      "fields": [
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "hole_slot_assignments",
+          "type": "bytes"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "dealer_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "pot_awarded_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "pot_amount",
+          "type": "int64"
+        },
+        {
+          "name": "rake_deducted",
+          "type": "int64"
+        },
+        {
+          "name": "win_reason",
+          "type": "string"
+        },
+        {
+          "name": "eligible_seats",
+          "type": "bytes"
+        },
+        {
+          "name": "winners",
+          "type": "pot_winner_share[]"
+        }
+      ]
+    },
+    {
+      "name": "pot_slice_spx",
+      "base": "",
+      "fields": [
+        {
+          "name": "pot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "amount_spx",
+          "type": "int64"
+        },
+        {
+          "name": "eligible_seats",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "pot_view",
+      "base": "",
+      "fields": [
+        {
+          "name": "pot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "amount",
+          "type": "int64"
+        },
+        {
+          "name": "eligible_seats",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "pot_winner_share",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "amount_won",
+          "type": "int64"
+        },
+        {
+          "name": "stack_after",
+          "type": "int64"
+        },
+        {
+          "name": "odd_chip_awarded",
+          "type": "bool"
+        },
+        {
+          "name": "winning_score",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "pubhwbatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "vendor_id",
+          "type": "uint64"
+        },
+        {
+          "name": "serial_start",
+          "type": "uint32"
+        },
+        {
+          "name": "serial_end",
+          "type": "uint32"
+        },
+        {
+          "name": "manifest_sha256",
+          "type": "checksum256"
+        },
+        {
+          "name": "auditor_cosig_count",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "recovticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "submitter",
+          "type": "name"
+        },
+        {
+          "name": "round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "threshold_shares",
+          "type": "bytes[]"
+        }
+      ]
+    },
+    {
+      "name": "regchipgen",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "hw_cert_72b",
+          "type": "bytes"
+        },
+        {
+          "name": "ca_cert_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "regdevice",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "hw_cert_72b",
+          "type": "bytes"
+        },
+        {
+          "name": "hw_cert_sig",
+          "type": "signature"
+        },
+        {
+          "name": "device_pop_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "regsession",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "hw_attestation",
+          "type": "bytes"
+        },
+        {
+          "name": "attest_sig",
+          "type": "signature"
+        },
+        {
+          "name": "session_ttl_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "regtvguard",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "guardian_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "guardian_ristretto_pk",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "regvalidator",
+      "base": "",
+      "fields": [
+        {
+          "name": "validator",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "rekeydevice",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "new_device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "old_device_auth_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "rekeyslots",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "slot_pubkeys_52",
+          "type": "bytes[]"
+        },
+        {
+          "name": "rekey_offsets_52",
+          "type": "bytes[]"
+        },
+        {
+          "name": "dleq_batch_proof_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "dleq_batch_proof_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "reqlpwithdr",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "shares_to_burn",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "requnbondchg",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "requnbonddev",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "requnbondtvg",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "resolvedice",
+      "base": "",
+      "fields": [
+        {
+          "name": "round_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "resolvedisp",
+      "base": "",
+      "fields": [
+        {
+          "name": "adjudicator",
+          "type": "name"
+        },
+        {
+          "name": "dispute_id",
+          "type": "uint64"
+        },
+        {
+          "name": "uphold_slash",
+          "type": "bool"
+        },
+        {
+          "name": "resolution_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "revealticket",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_seed_a0",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "revealtvhand",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian_or_caller",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "decrypted_hole_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "slot_salts",
+          "type": "bytes[]"
+        },
+        {
+          "name": "decrypted_slot_scalars",
+          "type": "bytes[]"
+        }
+      ]
+    },
+    {
+      "name": "revokesess",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "seat_hole_commit",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "slot_a",
+          "type": "uint8"
+        },
+        {
+          "name": "slot_b",
+          "type": "uint8"
+        },
+        {
+          "name": "hole_commitment",
+          "type": "checksum256"
+        },
+        {
+          "name": "encrypted_hole_payload",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "setcapubkey",
+      "base": "",
+      "fields": [
+        {
+          "name": "protocol_ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "webauthn_ca_pubkey",
+          "type": "public_key"
+        }
+      ]
+    },
+    {
+      "name": "setl1guard",
+      "base": "",
+      "fields": [
+        {
+          "name": "l1guardian_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "setpoolcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "kelly_max_bet_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "corr_cap_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "setprotcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "poker_rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_lp_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_chip_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_jackpot_share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "chip_microfee_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "jackpot_levy_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_first_loss_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "arena_tv_delay_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_eval_challenge_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "tv_reveal_grace_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "settleepoch",
+      "base": "",
+      "fields": [
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "settlehand",
+      "base": "",
+      "fields": [
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "settlemarket",
+      "base": "",
+      "fields": [
+        {
+          "name": "market_id",
+          "type": "uint64"
+        },
+        {
+          "name": "winning_side",
+          "type": "uint8"
+        },
+        {
+          "name": "max_orders",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "settvcomm",
+      "base": "",
+      "fields": [
+        {
+          "name": "tv_committee_pk",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "ticket_ack_quorum",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "showdown",
+      "base": "",
+      "fields": [
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "contender_seats",
+          "type": "bytes"
+        },
+        {
+          "name": "hole_cards_flat",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_commits",
+          "type": "tv_eval_commitment[]"
+        }
+      ]
+    },
+    {
+      "name": "showdown_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "board_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "contenders",
+          "type": "showdown_hand[]"
+        }
+      ]
+    },
+    {
+      "name": "showdown_hand",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hole_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "hand_score",
+          "type": "uint16"
+        },
+        {
+          "name": "hand_category",
+          "type": "uint8"
+        },
+        {
+          "name": "hand_category_name",
+          "type": "string"
+        },
+        {
+          "name": "best_five_cards",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "sitbackin",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "sitout",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "slashequiv",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "offender_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "offender_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "canonical_body_a",
+          "type": "bytes"
+        },
+        {
+          "name": "sig_a",
+          "type": "signature"
+        },
+        {
+          "name": "canonical_body_b",
+          "type": "bytes"
+        },
+        {
+          "name": "sig_b",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "slashfault",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "dispute_type",
+          "type": "uint8"
+        },
+        {
+          "name": "offender_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "target_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "evidence_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "proof_payload",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "slot_pubkey_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_key",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "card_slot",
+          "type": "uint8"
+        },
+        {
+          "name": "slot_pubkey_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "is_hole_slot",
+          "type": "bool"
+        },
+        {
+          "name": "scalar_revealed",
+          "type": "bool"
+        },
+        {
+          "name": "challenged",
+          "type": "bool"
+        },
+        {
+          "name": "revealed_scalar_32b",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "stake_slashed_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "dispute_id",
+          "type": "uint64"
+        },
+        {
+          "name": "dispute_type",
+          "type": "uint8"
+        },
+        {
+          "name": "offender_account",
+          "type": "name"
+        },
+        {
+          "name": "offender_device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "victim_payouts",
+          "type": "winner_payout_entry[]"
+        },
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "victim_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "jackpot_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "burned_spx",
+          "type": "int64"
+        },
+        {
+          "name": "bounty_paid_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "starthand",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "street_revealed_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "street",
+          "type": "string"
+        },
+        {
+          "name": "street_index",
+          "type": "uint8"
+        },
+        {
+          "name": "revealed_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "revealed_slot_indices",
+          "type": "bytes"
+        },
+        {
+          "name": "board_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "la_fortuna_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "street_seed",
+          "type": "checksum256"
+        },
+        {
+          "name": "is_all_in_runout",
+          "type": "bool"
+        },
+        {
+          "name": "first_to_act_seat",
+          "type": "uint8"
+        },
+        {
+          "name": "action_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pots",
+          "type": "pot_view[]"
+        }
+      ]
+    },
+    {
+      "name": "submdecshare",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "target_type",
+          "type": "uint8"
+        },
+        {
+          "name": "card_slots",
+          "type": "bytes"
+        },
+        {
+          "name": "shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "dleq_proof_bytes",
+          "type": "bytes[]"
+        },
+        {
+          "name": "for_arena_tv",
+          "type": "bool"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "submfoldkeys",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "fold_undealt_slots",
+          "type": "bytes"
+        },
+        {
+          "name": "fold_undealt_scalars",
+          "type": "bytes[]"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "submshuffle",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "encrypted_cards",
+          "type": "bytes[]"
+        },
+        {
+          "name": "zk_shuffle_proof",
+          "type": "bytes"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "submtvcom",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "state_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "prev_state_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "tv_cipher",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_key_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "tv_vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "tv_ephem_pk",
+          "type": "checksum256"
+        },
+        {
+          "name": "hole_commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "qrng_nonce",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "table_backer_pool",
+      "base": "",
+      "fields": [
+        {
+          "name": "pool_id",
+          "type": "name"
+        },
+        {
+          "name": "pool_type",
+          "type": "uint8"
+        },
+        {
+          "name": "total_spx",
+          "type": "int64"
+        },
+        {
+          "name": "reserved_max_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "kelly_max_bet_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "corr_cap_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "lp_shares_supply",
+          "type": "uint64"
+        },
+        {
+          "name": "cumulative_yield_spx",
+          "type": "int64"
+        },
+        {
+          "name": "next_round_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "oldest_open_round_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "active_reservations_count",
+          "type": "uint32"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "pending_withdraw_shares",
+          "type": "uint64$"
+        },
+        {
+          "name": "pending_withdraw_spx",
+          "type": "int64$"
+        }
+      ]
+    },
+    {
+      "name": "table_created_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "max_seats",
+          "type": "uint8"
+        },
+        {
+          "name": "small_blind",
+          "type": "int64"
+        },
+        {
+          "name": "big_blind",
+          "type": "int64"
+        },
+        {
+          "name": "min_buyin",
+          "type": "int64"
+        },
+        {
+          "name": "max_buyin",
+          "type": "int64"
+        },
+        {
+          "name": "action_timeout_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "time_bank_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "reveal_timeout_sec",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "chip_symbol",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "ticket_drawn_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "generator_account",
+          "type": "name"
+        },
+        {
+          "name": "assigned_round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "revealed_qvalues",
+          "type": "uint16[]"
+        },
+        {
+          "name": "microfee_spx",
+          "type": "int64"
+        },
+        {
+          "name": "jackpot_won_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "ticket_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "generator_account",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "revealed_qvalues",
+          "type": "uint16[]"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "acked_guardians",
+          "type": "name[]"
+        },
+        {
+          "name": "ack_count",
+          "type": "uint8"
+        },
+        {
+          "name": "assigned_round_id",
+          "type": "uint64"
+        },
+        {
+          "name": "assigned_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "committed_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "guarded_tv_guardian_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "locked_chip_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "bond_released",
+          "type": "bool"
+        },
+        {
+          "name": "tv_ticket_bond_released",
+          "type": "bool"
+        },
+        {
+          "name": "jackpot_drawn",
+          "type": "bool"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "tv_eval_commitment",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hole_slots",
+          "type": "bytes"
+        },
+        {
+          "name": "zk_eval_score",
+          "type": "uint16"
+        },
+        {
+          "name": "eval_proof_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "eval_snark_proof",
+          "type": "bytes"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        },
+        {
+          "name": "tv_cipher",
+          "type": "bytes"
+        },
+        {
+          "name": "tv_key_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "tv_vss_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "tv_ephem_pk",
+          "type": "checksum256"
+        },
+        {
+          "name": "v4_eval_hold_spx",
+          "type": "int64"
+        },
+        {
+          "name": "hole_commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "was_folded",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "tv_guardian_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "owner_account",
+          "type": "name"
+        },
+        {
+          "name": "guardian_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "guardian_ristretto_pk",
+          "type": "checksum256"
+        },
+        {
+          "name": "bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unbonding_spx",
+          "type": "int64"
+        },
+        {
+          "name": "unbond_available_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "pending_slash_debt_spx",
+          "type": "int64"
+        },
+        {
+          "name": "reveals_completed",
+          "type": "uint64"
+        },
+        {
+          "name": "faults_count",
+          "type": "uint32"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "tv_hand_revealed_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "event_name",
+          "type": "string"
+        },
+        {
+          "name": "schema_version",
+          "type": "uint32"
+        },
+        {
+          "name": "global_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_event_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hand_event_seq",
+          "type": "uint32"
+        },
+        {
+          "name": "block_timestamp",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "board_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "seats",
+          "type": "tv_revealed_seat[]"
+        }
+      ]
+    },
+    {
+      "name": "tv_revealed_seat",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hole_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "hand_score",
+          "type": "uint16"
+        },
+        {
+          "name": "was_folded",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "unbondval",
+      "base": "",
+      "fields": [
+        {
+          "name": "validator",
+          "type": "name"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "upsertvca",
+      "base": "",
+      "fields": [
+        {
+          "name": "vendor_id",
+          "type": "uint64"
+        },
+        {
+          "name": "vendor_class",
+          "type": "uint8"
+        },
+        {
+          "name": "vendor_name",
+          "type": "name"
+        },
+        {
+          "name": "ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "vault_epoch_stat_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "epoch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "hands_played",
+          "type": "uint32"
+        },
+        {
+          "name": "volume_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "vault_share_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "shares",
+          "type": "uint64"
+        },
+        {
+          "name": "deposited_spx",
+          "type": "int64"
+        },
+        {
+          "name": "joined_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "vaultjoin",
+      "base": "",
+      "fields": [
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "device_id",
+          "type": "uint64"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "buyin_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "vaultrebuy",
+      "base": "",
+      "fields": [
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "rebuy_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "vendor_ca_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "vendor_id",
+          "type": "uint64"
+        },
+        {
+          "name": "vendor_class",
+          "type": "uint8"
+        },
+        {
+          "name": "vendor_name",
+          "type": "name"
+        },
+        {
+          "name": "ca_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "wdfirstloss",
+      "base": "",
+      "fields": [
+        {
+          "name": "creator",
+          "type": "name"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "winner_payout_entry",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "payout_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "withdrawvt",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shares_to_burn",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "zk_shuffle_record",
+      "base": "",
+      "fields": [
+        {
+          "name": "seat_index",
+          "type": "uint8"
+        },
+        {
+          "name": "proof_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "verified",
+          "type": "bool"
+        },
+        {
+          "name": "challenged",
+          "type": "bool"
+        },
+        {
+          "name": "device_sig",
+          "type": "signature"
+        },
+        {
+          "name": "prev_encrypted_cards",
+          "type": "bytes[]"
+        },
+        {
+          "name": "out_encrypted_cards",
+          "type": "bytes[]"
+        },
+        {
+          "name": "pk_shuf_32b",
+          "type": "bytes"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "abortdice",
+      "type": "abortdice",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "abortstalled",
+      "type": "abortstalled",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "ackticket",
+      "type": "ackticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "auditqrng",
+      "type": "auditqrng",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "cancelbet",
+      "type": "cancelbet",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "chaleval",
+      "type": "chaleval",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "chalscalar",
+      "type": "chalscalar",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "chalshare",
+      "type": "chalshare",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "chalshuffle",
+      "type": "chalshuffle",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimchgunb",
+      "type": "claimchgunb",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimchpfee",
+      "type": "claimchpfee",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimlpwd",
+      "type": "claimlpwd",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimtimeout",
+      "type": "claimtimeout",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimtvgunb",
+      "type": "claimtvgunb",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimtvto",
+      "type": "claimtvto",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimunbond",
+      "type": "claimunbond",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "collectdebt",
+      "type": "collectdebt",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "cancelgov",
+      "type": "cancelgov",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "execgov",
+      "type": "execgov",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunebooks",
+      "type": "prunebooks",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunedecks",
+      "type": "prunedecks",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunedice",
+      "type": "prunedice",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunedispute",
+      "type": "prunedispute",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunelpwq",
+      "type": "prunelpwq",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunetickets",
+      "type": "prunetickets",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuecapub",
+      "type": "queuecapub",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuel1guard",
+      "type": "queuel1guard",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuepoolcfg",
+      "type": "queuepoolcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queueprotcfg",
+      "type": "queueprotcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuetvcomm",
+      "type": "queuetvcomm",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "commitshufpk",
+      "type": "commitshufpk",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "committicket",
+      "type": "committicket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "createmarket",
+      "type": "createmarket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "createptable",
+      "type": "createptable",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "createvault",
+      "type": "createvault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "drawjackpot",
+      "type": "drawjackpot",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evaction",
+      "type": "evaction",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evbetmatched",
+      "type": "evbetmatched",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evbetsettled",
+      "type": "evbetsettled",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evdeckshuffl",
+      "type": "evdeckshuffl",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evdecryptshr",
+      "type": "evdecryptshr",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evdiceround",
+      "type": "evdiceround",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evhandfinish",
+      "type": "evhandfinish",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evhandstart",
+      "type": "evhandstart",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evholecommit",
+      "type": "evholecommit",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evlpreserved",
+      "type": "evlpreserved",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evplayerjoin",
+      "type": "evplayerjoin",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evplayerleft",
+      "type": "evplayerleft",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evpotaward",
+      "type": "evpotaward",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evrebuy",
+      "type": "evrebuy",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evshowdown",
+      "type": "evshowdown",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evslash",
+      "type": "evslash",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evstreetrev",
+      "type": "evstreetrev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evtablecreat",
+      "type": "evtablecreat",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evticketdraw",
+      "type": "evticketdraw",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evtvreveal",
+      "type": "evtvreveal",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "authsession",
+      "type": "authsession",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "buycred",
+      "type": "buycred",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "expireticket",
+      "type": "expireticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "expiressess",
+      "type": "expiressess",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "initconfig",
+      "type": "initconfig",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "leaveptable",
+      "type": "leaveptable",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "playeract",
+      "type": "playeract",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "postholecom",
+      "type": "postholecom",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pubhwbatch",
+      "type": "pubhwbatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "recovticket",
+      "type": "recovticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regchipgen",
+      "type": "regchipgen",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regdevice",
+      "type": "regdevice",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regsession",
+      "type": "regsession",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regtvguard",
+      "type": "regtvguard",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regvalidator",
+      "type": "regvalidator",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "rekeydevice",
+      "type": "rekeydevice",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "rekeyslots",
+      "type": "rekeyslots",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reqlpwithdr",
+      "type": "reqlpwithdr",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "requnbondchg",
+      "type": "requnbondchg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "requnbonddev",
+      "type": "requnbonddev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "requnbondtvg",
+      "type": "requnbondtvg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "resolvedice",
+      "type": "resolvedice",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "resolvedisp",
+      "type": "resolvedisp",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revealticket",
+      "type": "revealticket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revealtvhand",
+      "type": "revealtvhand",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokesess",
+      "type": "revokesess",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setcapubkey",
+      "type": "setcapubkey",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setl1guard",
+      "type": "setl1guard",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpoolcfg",
+      "type": "setpoolcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setprotcfg",
+      "type": "setprotcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "settleepoch",
+      "type": "settleepoch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "settlehand",
+      "type": "settlehand",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "settlemarket",
+      "type": "settlemarket",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "settvcomm",
+      "type": "settvcomm",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "showdown",
+      "type": "showdown",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "sitbackin",
+      "type": "sitbackin",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "sitout",
+      "type": "sitout",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "slashequiv",
+      "type": "slashequiv",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "slashfault",
+      "type": "slashfault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "starthand",
+      "type": "starthand",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submdecshare",
+      "type": "submdecshare",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submfoldkeys",
+      "type": "submfoldkeys",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submshuffle",
+      "type": "submshuffle",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submtvcom",
+      "type": "submtvcom",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "unbondval",
+      "type": "unbondval",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "upsertvca",
+      "type": "upsertvca",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "vaultjoin",
+      "type": "vaultjoin",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "vaultrebuy",
+      "type": "vaultrebuy",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "wdfirstloss",
+      "type": "wdfirstloss",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdrawvt",
+      "type": "withdrawvt",
+      "ricardian_contract": ""
+    }
+  ],
+  "tables": [
+    {
+      "name": "betbooks",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bet_book_market"
+    },
+    {
+      "name": "betorders",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bet_order_row"
+    },
+    {
+      "name": "botstats",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "botstat_row"
+    },
+    {
+      "name": "botvaults",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bot_vault_row"
+    },
+    {
+      "name": "chipgens",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "chip_generator_row"
+    },
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "paradice_config"
+    },
+    {
+      "name": "corrgroups",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "corr_group_row"
+    },
+    {
+      "name": "decks",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "deck_row"
+    },
+    {
+      "name": "devices",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "device_row"
+    },
+    {
+      "name": "dicerounds",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "dice_round_row"
+    },
+    {
+      "name": "disputes",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "dispute_row"
+    },
+    {
+      "name": "epoutcomes",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "epoch_outcome_row"
+    },
+    {
+      "name": "eventbuf",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "event_ring_row"
+    },
+    {
+      "name": "hwbatches",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "hw_batch_row"
+    },
+    {
+      "name": "jackpotpool",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "jackpot_pool_row"
+    },
+    {
+      "name": "lppositions",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "lp_position_row"
+    },
+    {
+      "name": "lpwithdrawq",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "lp_withdraw_req_row"
+    },
+    {
+      "name": "mlvalidators",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "ml_validator_row"
+    },
+    {
+      "name": "pokertables",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "poker_table_row"
+    },
+    {
+      "name": "pendinggov",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "paradice_pending_gov"
+    },
+    {
+      "name": "sessions",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gameplay_session_row"
+    },
+    {
+      "name": "slotpks",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "slot_pubkey_row"
+    },
+    {
+      "name": "tablebackers",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "table_backer_pool"
+    },
+    {
+      "name": "tickets",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "ticket_row"
+    },
+    {
+      "name": "tvguardians",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "tv_guardian_row"
+    },
+    {
+      "name": "vaultepstat",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "vault_epoch_stat_row"
+    },
+    {
+      "name": "vaultshares",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "vault_share_row"
+    },
+    {
+      "name": "vendorcas",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "vendor_ca_row"
+    }
+  ],
+  "ricardian_clauses": [],
+  "variants": [],
+  "action_results": []
+}

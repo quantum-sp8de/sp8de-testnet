@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 250" width="820" height="250" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <marker id="arr02" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#5EC2BA"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="820" height="250" rx="14" fill="#070A10" stroke="#263248" stroke-width="1.2"/>
+
+  <rect x="20" y="42" width="232" height="148" rx="10" fill="#0D121C" stroke="#263248" stroke-width="1.3"/>
+  <rect x="20" y="42" width="232" height="28" rx="10" fill="#151E2E"/>
+  <text x="136" y="60" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">Mehrfamilien-Ring Epoche e (R_e)</text>
+  <rect x="32" y="80" width="208" height="24" rx="5" fill="#121927" stroke="#263248"/>
+  <text x="136" y="96" text-anchor="middle" font-size="10" fill="#F8FAFC">Slot 0 · NIST-P-256-Silizium</text>
+  <rect x="32" y="110" width="208" height="24" rx="5" fill="#121927" stroke="#263248"/>
+  <text x="136" y="126" text-anchor="middle" font-size="10" fill="#F8FAFC">Slot 1 · FIPS 204 ML-DSA-65/87</text>
+  <rect x="32" y="140" width="208" height="24" rx="5" fill="#121927" stroke="#5EC2BA"/>
+  <text x="136" y="156" text-anchor="middle" font-size="10" fill="#C2EDE9">Slot 2 · Reines SHA-256 WOTS+ (i)</text>
+  <text x="136" y="180" text-anchor="middle" font-size="9.5" fill="#94A3B8">Quorum k ≥ 2 aus ≥ 2 Familien</text>
+
+  <rect x="298" y="14" width="224" height="48" rx="8" fill="#121927" stroke="#5EC2BA" stroke-width="1.3"/>
+  <text x="410" y="33" text-anchor="middle" font-weight="700" font-size="10.8" fill="#C2EDE9">Frische QCicada-Anteile (m ≥ 2)</text>
+  <text x="410" y="50" text-anchor="middle" font-size="10" fill="#F8FAFC" font-family="Consolas, monospace">Q_mix = q_1 ⊕ q_2 ⊕ … ⊕ q_m</text>
+
+  <rect x="298" y="90" width="224" height="74" rx="10" fill="#0D121C" stroke="#5EC2BA" stroke-width="1.5"/>
+  <text x="410" y="112" text-anchor="middle" font-weight="700" font-size="11.5" fill="#F8FAFC">FIPS 202 SHAKE-256 Ratchet</text>
+  <text x="410" y="131" text-anchor="middle" font-size="10" fill="#C2EDE9" font-family="Consolas, monospace">"SP8DE_QRATCHET_V1" ∥ CK_e</text>
+  <text x="410" y="148" text-anchor="middle" font-size="10" fill="#94A3B8" font-family="Consolas, monospace">∥ Q_mix ∥ LE64(e + 1)</text>
+
+  <path d="M252 126 L294 126" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr02)"/>
+  <path d="M410 62 L410 86" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr02)"/>
+  <path d="M522 126 L564 126" stroke="#5EC2BA" stroke-width="1.6" marker-end="url(#arr02)"/>
+
+  <rect x="568" y="42" width="232" height="148" rx="10" fill="#0D121C" stroke="#5EC2BA" stroke-width="1.3"/>
+  <rect x="568" y="42" width="232" height="28" rx="10" fill="#151E2E"/>
+  <text x="684" y="60" text-anchor="middle" font-weight="700" font-size="11" fill="#F8FAFC">Geheilter Ring Epoche e+1 (R_e+1)</text>
+  <rect x="580" y="80" width="208" height="24" rx="5" fill="#121927" stroke="#263248"/>
+  <text x="684" y="96" text-anchor="middle" font-size="10" fill="#F8FAFC">Neue Slot-Startwerte s_0 … s_n-1</text>
+  <rect x="580" y="110" width="208" height="24" rx="5" fill="#121927" stroke="#263248"/>
+  <text x="684" y="126" text-anchor="middle" font-size="10" fill="#F8FAFC">Sortierte 32-Byte-Merkle-Wurzel</text>
+  <rect x="580" y="140" width="208" height="24" rx="5" fill="#121927" stroke="#5EC2BA"/>
+  <text x="684" y="156" text-anchor="middle" font-size="10" fill="#C2EDE9" font-family="Consolas, monospace">wots_next_index = i + 1</text>
+  <text x="684" y="180" text-anchor="middle" font-size="9.5" fill="#94A3B8">Selbstheilung nach Bruch in 1 Epoche</text>
+
+  <rect x="20" y="204" width="780" height="30" rx="8" fill="#121927" stroke="#263248"/>
+  <text x="410" y="223" text-anchor="middle" font-size="10.2" fill="#F8FAFC">Automatische Fortschaltung: alle ≤ 5 Aktionen oder ≤ 300 s  ·  Notfallsperre (spade.cert::emergfreeze): 1,0 s</text>
+</svg>

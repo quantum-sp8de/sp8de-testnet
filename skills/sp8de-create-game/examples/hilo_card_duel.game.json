@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "license": "Apache-2.0",
+  "slug": "hilo_card_duel",
+  "contract_account": "spade.hilo",
+  "pascal_name": "HiLoCardDuel",
+  "display_name": "Quantum 52-Card Hi-Lo Duel",
+  "archetype": "card_duel",
+  "domain_tag": "SP8DE_HILO_DUEL_V1",
+  "outcome_modulus": 52,
+  "reject_limit": 4294967248,
+  "house_edge_bps": 100,
+  "rake_bps": 0,
+  "max_exposure_bps": 2500,
+  "min_bet_units": 10000,
+  "max_bet_units": 50000000,
+  "initial_vault_units": 50000000000,
+  "default_pool_mode": 1,
+  "min_public_stake_units": 1000000000,
+  "min_public_quality_bps": 9500,
+  "min_quorum_k": 1,
+  "session_permission": "spade.play",
+  "max_session_ttl_sec": 7200,
+  "utility_credit_posture": "prepaid non-transferable utility credits with stable utility pricing",
+  "duel_modes": [
+    { "mode_id": 0, "name": "PREDICT_HIGH_TOP24", "winning_cards": 24, "gross_mult_bps": 21450 },
+    { "mode_id": 1, "name": "PREDICT_LOW_BOT24", "winning_cards": 24, "gross_mult_bps": 21450 },
+    { "mode_id": 2, "name": "PREDICT_EXACT_SUIT", "winning_cards": 13, "gross_mult_bps": 39600 },
+    { "mode_id": 3, "name": "PREDICT_EXACT_RANK", "winning_cards": 4, "gross_mult_bps": 128700 }
+  ]
+}

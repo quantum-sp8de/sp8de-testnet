@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="SP8DE Architektur-Entwicklung 2017 bis 2026: Vom Cardano-Konzept über Ethereum ERC-20 bis zur Antelope Spring Savanna 1,0-s-L1 und Spin 4 spade.cert">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 520" width="1400" height="520" role="img" aria-label="SP8DE Architektur-Entwicklung 2017 bis 2026: Vom Cardano-Konzept über Ethereum ERC-20 bis zur Antelope Spring Savanna 1,0-s-L1 und spade.cert">
   <defs>
     <linearGradient id="bgLinDE" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#070a11"/>
@@ -73,14 +73,14 @@
   <!-- ERA 4 -->
   <rect x="1054" y="122" width="306" height="292" rx="14" fill="#12141f" stroke="#d4af37" stroke-opacity="0.75" stroke-width="1.6"/>
   <rect x="1072" y="140" width="218" height="26" rx="13" fill="#d4af37" fill-opacity="0.18" stroke="#d4af37" stroke-opacity="0.65"/>
-  <text x="1181" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">SPIN #4 · NÄCHSTER SPRINT</text>
+  <text x="1181" y="158" text-anchor="middle" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700">ÄRA IV · POST-QUANTUM</text>
   <text x="1072" y="192" fill="#f3d678" font-family="Inter, DejaVu Sans, sans-serif" font-size="15.5" font-weight="700">spade.cert &amp; Live-Cutover</text>
   <text x="1072" y="218" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• spade.cert Unternehmens-PKI, 2^32</text>
   <text x="1072" y="238" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  Merkle-Zertifikate &amp; 1,0-s-Widerruf</text>
   <text x="1072" y="262" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Live push_transaction in Casino-</text>
   <text x="1072" y="282" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  APK &amp; Web-Portal /arcade/</text>
   <text x="1072" y="306" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Eigenständiges PyPI-sp8de-Rad &amp;</text>
-  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  4,SPAX + 4,QRC Symbol-Umstellung</text>
+  <text x="1072" y="326" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">  SPAX + QRC Symbol-Umstellung</text>
   <rect x="1072" y="352" width="270" height="44" rx="8" fill="#1c170b" stroke="#d4af37" stroke-opacity="0.55"/>
   <text x="1084" y="371" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11" font-weight="700">Harte Pre-Mainnet-Schranke:</text>
   <text x="1084" y="388" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="11.5">C-07 Externes Audit + 15/21 Lock</text>

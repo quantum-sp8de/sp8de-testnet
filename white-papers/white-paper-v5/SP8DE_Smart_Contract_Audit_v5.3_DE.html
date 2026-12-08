@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07090d" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>SP8DE White Paper v5.3 — Band IV · Vertrags-Audit (SP8DE-AUDIT-v5.3-DE)</title>
+  <link rel="stylesheet" href="assets/wp-v53.css" />
+  <link id="wp-print-theme" rel="stylesheet" href="assets/wp-print-carbon.css" media="print" />
+</head>
+<body class="wp-carbon">
+  <header class="topbar">
+    <div class="brand-row">
+      <a href="README.md" class="home-pill">← Suite Index</a>
+      <a href="#top" class="brand">
+        <img
+          src="assets/sp8de-monument.svg"
+          data-src-carbon="assets/sp8de-monument.svg"
+          data-src-ice="assets/sp8de-monument-light.svg"
+          alt="SP8DE Emblem"
+          class="emblem"
+        />
+        <div>
+          <img
+            src="assets/logo_txt_carbon.svg"
+            data-src-carbon="assets/logo_txt_carbon.svg"
+            data-src-ice="assets/logo_txt_light.svg"
+            alt="SP8DE"
+            class="wordmark"
+          />
+          <div class="brand-kicker">WHITE PAPER SUITE v5.3 · SP8DE-AUDIT-v5.3-DE</div>
+        </div>
+      </a>
+    </div>
+
+    <nav class="vol-tabs" aria-label="White Paper v5.3 Volumes">
+      <a href="SP8DE_White_Paper_Human_DE.html" class="vol-tab">Whitepaper · Human</a><a href="SP8DE_Yellow_Paper_Formal_DE.html" class="vol-tab">Yellow Paper · Formal</a><a href="SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE.html" class="vol-tab">Audit-Dossier · v2.2</a><a href="SP8DE_White_Paper_v5.3_DE.html" class="vol-tab">Band I · Architektur</a><a href="SP8DE_Technical_Yellow_Paper_v5.3_DE.html" class="vol-tab">Band II · Yellow Paper</a><a href="SP8DE_Bots_and_Agents_Paper_v5.3_DE.html" class="vol-tab">Band III · Bots &amp; GitHub</a><a href="SP8DE_Smart_Contract_Audit_v5.3_DE.html" class="vol-tab active">Band IV · Vertrags-Audit</a>
+    </nav>
+
+    <div class="controls">
+      <div class="vol-tabs" role="group" aria-label="Language Switcher">
+        <a href="SP8DE_Smart_Contract_Audit_v5.3.html" class="vol-tab">EN</a><a href="SP8DE_Smart_Contract_Audit_v5.3_RU.html" class="vol-tab">RU</a><a href="SP8DE_Smart_Contract_Audit_v5.3_DE.html" class="vol-tab active">DE</a><a href="SP8DE_White_Paper_v5.3_ZH.html" class="vol-tab">ZH</a>
+      </div>
+      <div class="theme-switch" role="group" aria-label="Theme Switcher">
+        <button type="button" class="theme-btn active" data-wp-theme="carbon">Carbon</button>
+        <button type="button" class="theme-btn" data-wp-theme="iceblue">White-Blue</button>
+      </div>
+      <button type="button" id="btn-print-wp" class="btn-print">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <nav class="toc-strip" aria-label="Section Table of Contents">
+    <a href="#sec-1-deterministische-statische-analyse-2" class="toc-pill">Deterministische statische Analy…</a><a href="#sec-2-1-audit-zusammenfassung-250-000-fuzz" class="toc-pill">1. Audit-Zusammenfassung, 250.00…</a><a href="#sec-3-2-vollst-ndige-18-vertr-ge-sicherhei" class="toc-pill">2. Vollständige 18-Verträge Sich…</a><a href="#sec-4-3-verifizierte-code-audit-abschl-sse" class="toc-pill">3. Verifizierte Code-Audit-Absch…</a><a href="#sec-5-4-offene-betriebs-externe-pr-ftore-v" class="toc-pill">4. Offene Betriebs- &amp; Externe Pr…</a><a href="#sec-6-5-unabh-ngige-reproduktionsbefehle-f" class="toc-pill">5. Unabhängige Reproduktionsbefe…</a>
+  </nav>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div class="eyebrow">Band IV · 17-Verträge Statische Audit-Zusammenfassung · SP8DE-AUDIT-v5.3-DE</div>
+      <h1 class="serif">SP8DE SMART-CONTRACT-SICHERHEITSAUDIT &amp; VERIFIZIERUNGSDOSSIER (<code>SP8DE-AUDIT-v5.3-DE</code>)</h1>
+    </section>
+
+    <section class="act" id="sec-1-deterministische-statische-analyse-2">
+      <h2 class="serif"><em>Deterministische statische Analyse, <code>250.000+</code> Differential-Fuzzing, Integer-Solvenz &amp; 18-Verträge-Digest-Matrix</em></h2>
+      <p><strong>Dokument-ID:</strong> <code>SP8DE-AUDIT-v5.3-DE</code> — Band IV · Smart-Contract-Sicherheit &amp; Öffentliche Testnet-Verifizierung (<code>v2.4</code> Spin #4; Erweitertes Dossier: <code>SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE.md</code>) <strong>Netzwerk-Baseline:</strong> Öffentliches Savanna-Testnet (<code>*.testnet.sp8de.com</code> · <code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code>) <strong>Begleitbände:</strong> <a href="SP8DE_White_Paper_v5.3_DE.html">Band I: Architektur (<code>SP8DE_White_Paper_v5.3_DE.md</code>)</a> · <a href="SP8DE_Technical_Yellow_Paper_v5.3_DE.html">Band II: Yellow Paper (<code>SP8DE_Technical_Yellow_Paper_v5.3_DE.md</code>)</a> · <a href="SP8DE_Bots_and_Agents_Paper_v5.3_DE.html">Band III: Bots &amp; GitHub-Schema (<code>SP8DE_Bots_and_Agents_Paper_v5.3_DE.md</code>)</a></p>
+    </section>
+
+    <section class="act" id="sec-2-1-audit-zusammenfassung-250-000-fuzz">
+      <h2 class="serif">1. Audit-Zusammenfassung, <code>250.000+</code> Fuzz-Tore &amp; Unveränderliche Spur-A-Grenze</h2>
+      <ul><li><strong>Geprüfte Ziele:</strong> <code>18</code> Smart Contracts (<code>13</code> C++17 Antelope-WASM32-Verträge inkl. Spin #4 <code>spade.cert</code> + <code>5</code> Solidity <code>0.8.24</code> Prague-EVM-Verträge).</li><li><strong>Blockierende Befunde des statischen Analysators (<code>CRITICAL</code> / <code>HIGH</code>):</strong> <code>0</code> (<code>cpp_static_analyzer --profile paradice</code>).</li><li><strong>Differential-, Property- &amp; Foundry-Fuzzing:</strong> <code>250.000</code> Python-Property-Runden (<code>arcade_property_fuzzer.py</code>, <code>0</code> Einheitsleck) + <code>250.000</code> C++17-Host-Differentialrunden (<code>arcade_differential_fuzzer_tests</code>, <code>0</code> Einheitsleck) + <code>39/39</code> Foundry-EVM-Unit-/Fuzz-Suites (<code>Sp8deProtocolFuzz.t.sol</code>, <code>256</code> Läufe/Eigenschaft) + <code>ASan+UBSan</code> C++20 <code>libsp8de_pqc</code> &amp; <code>spade_cert_tests</code>.</li><li><strong>Spur-A Eingefrorener M8-Kern (<code>25</code> Dateien):</strong> <code>25 / 25</code> Dateien bitgenau identisch (<code>sha256:064d89068ac97363...</code>).</li><li><strong>Gleitkomma-, Geheimnis- &amp; Nutzungsguthaben-Invariante:</strong> <code>0</code> <code>float</code>/<code>double</code>-Anweisungen über alle <code>13</code> Konsens-C++17-WASM32-Verträge; <code>0</code> fest kodierte Geheimnisse; Guthaben auf <code>quant.random</code> / <code>qrandom.para</code> arbeiten strikt als <strong>nicht übertragbare Prepaid-Nutzungsguthaben</strong> mit <strong>stabiler Nutzungspreisgestaltung</strong> (<code>HR-04</code>).</li><li><strong>Ehrlicher Status des externen Audits (<code>C-07</code>):</strong> Das unabhängige externe Drittpartei-Sicherheitsaudit bleibt explizit <strong><code>OFFEN — NOCH NICHT ABGESCHLOSSEN</code></strong>; dieses Dossier dokumentiert die deterministische interne statische, formale und Differential-Fuzz-Verifizierung.</li></ul>
+    </section>
+
+    <section class="act" id="sec-3-2-vollst-ndige-18-vertr-ge-sicherhei">
+      <h2 class="serif">2. Vollständige 18-Verträge Sicherheits- &amp; WASM32-/EVM-Digest-Matrix</h2>
+      <div class="table-wrap"><table><thead><tr><th>Vertrag</th><th>Chain / Konto</th><th>Aktionen</th><th>Tabellen</th><th>Blockierend</th><th>WASM32 / Solidity Build-Digest</th><th>Verifizierte Sicherheitsinvariante</th></tr></thead><tbody><tr><td><strong><code>spxmigrate</code></strong></td><td><code>spade.migr</code></td><td><code>7</code></td><td><code>2</code></td><td><code>0</code></td><td><code>33.919 B</code> (<code>sha256:e489dcb6c3e0...</code>)</td><td>Keine <code>eosio.token::issue</code>-Berechtigung; domänengetrennter <code>52B/64B</code> Keccak-256-Merkle-Beweis + Low-S EIP-191</td></tr><tr><td><strong><code>qrandom</code></strong></td><td><code>quant.random</code></td><td><code>18</code></td><td><code>8</code></td><td><code>0</code></td><td><code>61.447 B</code> (<code>sha256:561b80abc64d...</code>)</td><td>Kontogebundene nicht übertragbare Prepaid-Nutzungsguthaben mit stabiler Nutzungspreisgestaltung (<code>HR-04</code>); R1-R7 <code>40/30/20/10</code></td></tr><tr><td><strong><code>sp8depoker</code></strong></td><td><code>spade.poker</code></td><td><code>26</code></td><td><code>4</code></td><td><code>0</code></td><td><code>358.812 B</code> (<code>sha256:ca82ca942c89...</code>)</td><td>Null-Rake (<code>rake = 0</code>) Demo <code>0,CHIP</code> Showcase; FisherYates52 + La Fortuna Commit-Reveal</td></tr><tr><td><strong><code>qrandom_paradice</code></strong></td><td><code>qrandom.para</code></td><td><code>46</code></td><td><code>18</code></td><td><code>0</code></td><td><code>222.288 B</code> (<code>sha256:ec627f1e639f...</code>)</td><td>CT <code>Ristretto255</code>, 2-Stufen <code>&lt;HBBI</code> + Batch-A Merkle-PoP (<code>reggenhw2</code>), <code>24h</code> Cooldown <code>rekeygen</code> (<code>C-02</code>), Feldman-VSS-Tickets</td></tr><tr><td><strong><code>paradice</code></strong></td><td><code>paradice.app</code></td><td><code>106</code></td><td><code>27</code></td><td><code>0</code></td><td><code>910.596 B</code> (<code>sha256:677f83e1b4e6...</code>)</td><td>CT <code>Ristretto255</code> Mental Poker (<code>rekeyslots</code> <code>96B</code> DLEQ <code>C-01</code>), <code>__uint128_t</code> Quarter-Kelly, <code>2,85x</code> Spin (<code>C-05</code>), <code>&gt;=15%</code> Bot Vaults</td></tr><tr><td><strong><code>spade_cert</code></strong></td><td><code>spade.cert</code></td><td><code>12</code></td><td><code>6</code></td><td><code>0</code></td><td><code>63.710 B</code> (<code>sha256:787c0ce6ffe1...</code>)</td><td>Spin #4 <code>2..5</code> rollende PQ-Schlüsselringe (<code>ML-DSA-65/87</code>, reines <code>SHA-256</code> <code>WOTS+</code>, <code>P-256</code>, monotones <code>wots_next_index</code>, <code>1,0 s</code> <code>emergfreeze</code>) + Unternehmens-PKI &amp; <code>100 %</code> Opfer-Zuerst <code>slashca</code></td></tr><tr><td><strong><code>agentguard</code></strong></td><td><code>spade.guard</code></td><td><code>14</code></td><td><code>5</code></td><td><code>0</code></td><td><code>48.548 B</code> (<code>sha256:0ae84616e32c...</code>)</td><td><code>SP8DE_INTENT_V1</code> Policy-Verfassung, sperrt <code>0xa22cb465</code> &amp; <code>0x87517c45</code>, <code>1,0 s</code> <code>pauseagent</code>, <code>7d</code> <code>@owner</code>-Wiederherstellung</td></tr><tr><td><strong><code>l1guardian</code></strong></td><td><code>spade.l1g / spade.frost</code></td><td><code>15</code></td><td><code>6</code></td><td><code>0</code></td><td><code>81.678 B</code> (<code>sha256:a15d030c57b3...</code>)</td><td>BIP-327 2-Nonce MuSig2 + RFC 9591 FROST, <code>50.000 SPX</code>-Kaution (<code>35d</code> Entsperrung &gt; <code>30d</code> Flucht), reines C++17 BIP-340-Slashing</td></tr><tr><td><strong><code>sp8de_htlc</code></strong></td><td><code>spade.htlc</code></td><td><code>14</code></td><td><code>4</code></td><td><code>0</code></td><td><code>60.107 B</code> (<code>sha256:03df65c46aef...</code>)</td><td>Unveränderliches <code>protocol_fee_bps == 0</code> (<code>EOS-INV-HTLC-ZERO-FEE</code>), SHA-256 HTLC + <code>33B</code> Schnorr-Adaptor-Swaps</td></tr><tr><td><strong><code>spadegov</code></strong></td><td><code>spade.gov</code></td><td><code>18</code></td><td><code>6</code></td><td><code>0</code></td><td><code>54.074 B</code> (<code>sha256:3f68cb7f1d01...</code>)</td><td><code>__uint128_t</code> Quorum/Supermajorität, <code>govstakes + generators + govproxies</code>, <code>72h</code> Anti-Vote-Hopping, <code>&gt;=48h</code> <code>eosio.msig</code> Zeitschloss</td></tr><tr><td><strong><code>sp8de_roulette</code></strong></td><td><code>spade.roul</code></td><td><code>13</code></td><td><code>5</code></td><td><code>0</code></td><td><code>68.930 B</code> (<code>sha256:220daead786e...</code>)</td><td>Verzerrungsfreies 37-Fächer-Rad (<code>REJECT_LIMIT_37 = 4.294.967.289</code>), <em>La Partage</em>, Quarter-Kelly 37-Fächer-Vorsperre, <code>EntropyPoolMode</code> <code>0..3</code>, <code>@spade.play</code></td></tr><tr><td><strong><code>sp8de_arcade</code></strong></td><td><code>spade.arcade</code></td><td><code>20</code></td><td><code>7</code></td><td><code>0</code></td><td><code>101.826 B</code> (<code>sha256:03c81e8423fe...</code>)</td><td>16-Bit-Photonen-Plinko (<code>8R/12R/16R</code> exakt <code>9900 bps</code> RTP) + Feldman-VSS-Crash (<code>__uint128_t</code> inverse CDF <code>10.100..100.000.000</code> bps), Quarter-Kelly</td></tr><tr><td><strong><code>sp8de_blackjack</code></strong></td><td><code>spade.bj21</code></td><td><code>21</code></td><td><code>6</code></td><td><code>0</code></td><td><code>114.193 B</code> (<code>sha256:acba44c31b30...</code>)</td><td>Verpflichtender 312-Karten-6-Deck-Schuh (<code>344B</code> <code>H_shoe</code> SHA-256 + Schnittkarte <code>104..260</code>), S17 <code>3:2</code>/Split/Double Erhaltung</td></tr><tr><td><strong><code>Sp8deAgentPaymaster</code></strong></td><td><code>EVM ERC-4337 Paymaster</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>20.278 B .sol</code> (<code>sha256:ee869506ebfd...</code>)</td><td><code>ERC-7562</code>-konformes Gas-Sponsoring mit begrenzter Einzahlungsbuchhaltung</td></tr><tr><td><strong><code>Sp8deAtomicSwap</code></strong></td><td><code>EVM HTLC / Adaptor</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>7.886 B .sol</code> (<code>sha256:73779f44ad7a...</code>)</td><td>Unveränderliches <code>0 bps</code> Cross-Chain ETH/ERC-20 HTLC mit <code>code.length &gt; 0</code> &amp; SafeERC20 Delta-Prüfung</td></tr><tr><td><strong><code>Sp8deQuantumSmartAccount</code></strong></td><td><code>EVM ERC-4337 v0.7</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>61.891 B .sol</code> (<code>sha256:d18ea7b97de5...</code>)</td><td><code>solc 0.8.24</code> ERC-4337 v0.7 geprüft via EIP-7951 P-256 (<code>0x0100</code>) + EIP-2537 BLS12-381 (<code>0x000b..0x0011</code>) + <code>C-04</code> Eltern-Link + <code>30d</code> Flucht</td></tr><tr><td><strong><code>SPXBurnEscrow</code></strong></td><td><code>EVM Spur-A Eingefrorener Tresor</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>5.877 B .sol</code> (<code>sha256:83ad2252f228...</code>)</td><td>Eingefrorener Spur-A M8 Referenztresor (<code>064d8906...</code>)</td></tr><tr><td><strong><code>SPXBurnEscrowV2</code></strong></td><td><code>EVM Migrations-Tresor v2</code></td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td><code>6.667 B .sol</code> (<code>sha256:fd00cd7b505d...</code>)</td><td>Admin-abzugsfreier 1:1 ERC-20-Burn-Tresor mit replay-geschützter Zielkontobindung</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-4-3-verifizierte-code-audit-abschl-sse">
+      <h2 class="serif">3. Verifizierte Code-Audit-Abschlüsse in <code>v5.3</code> / <code>v2.2</code></h2>
+      <div class="table-wrap"><table><thead><tr><th>Abschluss-ID</th><th>Status</th><th>Technische Lösung</th></tr></thead><tbody><tr><td><strong><code>C-01</code></strong></td><td><code>IM_CODE_GESCHLOSSEN</code></td><td><code>paradice::rekeyslots</code> verifiziert alle <code>52</code> Pro-Slot-<code>96B</code> Chaum-Pedersen-DLEQ-Beweise on-chain</td></tr><tr><td><strong><code>C-02</code></strong></td><td><code>IM_CODE_GESCHLOSSEN</code></td><td><code>qrandom_paradice::submitbatch</code> prüft Pro-Batch-P-256-Signaturen + <code>24h</code> Cooldown <code>rekeygen</code>-Rotation via <code>genkeyrots</code></td></tr><tr><td><strong><code>C-04</code></strong></td><td><code>IM_CODE_GESCHLOSSEN</code></td><td><code>ShipStreamProcessor</code> &amp; <code>Sp8deQuantumSmartAccount.sol</code> erzwingen <code>parent_block_id == qc1_block_id</code> Kontinuität</td></tr><tr><td><strong><code>C-05</code></strong></td><td><code>IM_CODE_GESCHLOSSEN</code></td><td>Verzerrungsfreie 32-Bit-Ablehnungsziehung über Spin (<code>4.294.000.000</code>) &amp; 37-Fächer-Roulette (<code>4.294.967.289</code>)</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-5-4-offene-betriebs-externe-pr-ftore-v">
+      <h2 class="serif">4. Offene Betriebs- &amp; Externe Prüftore vor dem Mainnet-Cutover</h2>
+      <div class="table-wrap"><table><thead><tr><th>Tor-ID</th><th>Kategorie</th><th>Status</th><th>Anforderung</th></tr></thead><tbody><tr><td><strong><code>C-03</code></strong></td><td><code>ops_decentralization</code></td><td><code>OFFEN — BETRIEBSTOR</code></td><td>Vor Mainnet-Start <span class="math"> ≥  3</span> unabhängige geografische QCicada-Betreiber registrieren</td></tr><tr><td><strong><code>C-06</code></strong></td><td><code>governance_ceremony</code></td><td><code>OFFEN — BETRIEBSTOR</code></td><td>Überführung der Vertragsautorität an <code>15/21</code> <code>eosio.prods@active</code> + <code>&gt;= 48h</code> <code>eosio.msig</code> Zeitschloss</td></tr><tr><td><strong><code>C-07</code></strong></td><td><code>external_review</code></td><td><code>OFFEN — NOCH NICHT ABGESCHLOSSEN</code></td><td>Externes Drittpartei-Sicherheitsaudit (<code>OPEN — NOT YET COMPLETED</code>): unabhängige Abnahme von Kryptographie &amp; Smart Contracts</td></tr></tbody></table></div>
+    </section>
+
+    <section class="act" id="sec-6-5-unabh-ngige-reproduktionsbefehle-f">
+      <h2 class="serif">5. Unabhängige Reproduktionsbefehle (Öffentliche Testnet-Prüfer)</h2>
+      <p>Externe Auditoren und Community-Ingenieure können jede Prüfung lokal reproduzieren:</p>
+      <pre class="wire mono"><code># 1. Statischer Analysator über alle 12 C++17 WASM32 &amp; 5 Solidity EVM Verträge
+python3 -m security.contract_audit.cpp_static_analyzer --root . --profile paradice --json
+
+# 2. Audit-Dossier &amp; Spur-A M8 25-Dateien-SHA-256-Unveränderlichkeit prüfen
+python3 scripts/run_public_contract_audit.py --check
+
+# 3. 250.000-Runden Python- &amp; C++17-Differential-Property-Fuzzer + Foundry EVM-Fuzz-Suite
+python3 -m security.contract_audit.arcade_property_fuzzer --iterations 250000 --json
+ctest --test-dir build_linux/contract_tests --output-on-failure
+(cd contracts_eth &amp;&amp; forge test)
+
+# 4. Deterministischen Zig-WASM32-Build &amp; Workspace Hard-Rule Gate Scanner verifizieren
+python3 scripts/build_contracts_wasm32_zig.py
+python3 security/audits/gate_scanner.py --require-m8-roots --paradice-prod --json</code></pre>
+    </section>
+
+    <footer class="wp-footer">
+      <div>
+        <strong>SP8DE Protocol · White Paper Suite v5.3 (SP8DE-AUDIT-v5.3-DE)</strong> —
+        Zero-CDN Strict-CSP Dual-Theme Edition. Prior archives (<code>White paper V3/</code>, <code>White paper V4/</code>) preserved untouched.
+      </div>
+      <div><code>chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9</code> · Apache-2.0</div>
+    </footer>
+  </main>
+
+  <script src="assets/wp-v53.js"></script>
+</body>
+</html>

@@ -14,17 +14,17 @@
 
 A cryptographic key is nothing more than a secret random number, and every signature nonce, lattice error vector, one-time hash leaf, certificate root, and blinded state transition inherits the exact entropy and lifecycle of the randomness that produced it. Existing digital infrastructure fails at this root: software pseudo-random generators expand deterministic state that passes statistical suites while remaining completely predictable to the seed holder; long-lived keys resting on a single classical curve or a single lattice assumption expose recorded traffic to retroactive quantum recovery or monoculture failure; and autonomous software agents or cross-chain bridges entrusted with raw private keys turn one memory compromise into irreversible loss.
 
-We propose **SP8DE**, a peer-to-peer execution layer on **Antelope Spring `1.0.3` Savanna** (`0.5 s` blocks, `1.0 s` two-chain `BLS12-381` finality, `$0` marginal per-action gas via staked `4,SPAX` compute and `4,QRC` **prepaid non-transferable utility credits** with **stable utility pricing**). Sealed `QCicada` optical shot-noise modules feed **La Fortuna** (`qrandom.para`) with non-abortable multi-source entropy; `SP8DE_QRATCHET_V1` and `spade.cert` continuously re-seed multi-family post-quantum key rings (`P-256`, `ML-DSA-65/87`, pure-`SHA-256` `WOTS+`, `ML-KEM-1024`/`X-Wing`) with `1.0 s` revocation; `spade.guard`, `spade.l1g`, and `spade.htlc` co-sign native Ethereum and Bitcoin vaults without custodial bridges; and dealerless real-stakes games (*Paradice*) subject the entire entropy and `@spade.play` key-isolation stack to continuous public verification.
+We propose **SP8DE**, a peer-to-peer execution layer on **Antelope Spring `1.0.3` Savanna** (`0.5 s` blocks, `1.0 s` two-chain `BLS12-381` finality, `$0` marginal per-action gas via staked `SPAX` compute and `QRC` **prepaid non-transferable utility credits** with **stable utility pricing**). Sealed `QCicada` optical shot-noise modules feed **La Fortuna** (`qrandom.para`) with non-abortable multi-source entropy; `SP8DE_QRATCHET_V1` and `spade.cert` continuously re-seed multi-family post-quantum key rings (`P-256`, `ML-DSA-65/87`, pure-`SHA-256` `WOTS+`, `ML-KEM-1024`/`X-Wing`) with `1.0 s` revocation; `spade.guard`, `spade.l1g`, and `spade.htlc` co-sign native Ethereum and Bitcoin vaults without custodial bridges; and dealerless real-stakes games (*Paradice*) subject the entire entropy and `@spade.play` key-isolation stack to continuous public verification.
 
 | Protocol Layer | Reference Implementation | Enforced Cryptographic Invariant |
 | :--- | :--- | :--- |
-| **Consensus & Finality** | Antelope Spring `1.0.3` Savanna (`0.5 s` blocks, 2-chain `BLS12-381` QC `C-04`) | `1.0 s` irreversible finality; `$0` marginal per-action gas via staked `4,SPAX` compute |
+| **Consensus & Finality** | Antelope Spring `1.0.3` Savanna (`0.5 s` blocks, 2-chain `BLS12-381` QC `C-04`) | `1.0 s` irreversible finality; `$0` marginal per-action gas via staked `SPAX` compute |
 | **Photonic Entropy & *La Fortuna*** | `QCicada` OTP P-256 silicon + 4-gate C++20 `libsp8de_nist` + `qrandom.para` | `< 8,000 bps` auto-quarantine; `G-UNLINK` vendor privacy; `0` modulo bias ($L_M = \lfloor 2^{32}/M \rfloor \cdot M$) |
 | **Post-Quantum Key Ratchet** | `cpp/libsp8de_pqc` (`ML-KEM-768/1024`, `X-Wing`, `ML-DSA-65/87`, `WOTS+`) + `spade.cert` (`63,710 B`) | `2..5` multi-family slots (`>= 2` families), `k >= 2` QRNG `SHAKE-256` ratchet (`5` acts / `300 s`), `wots_next_index` burn, `1.0 s` `emergfreeze` |
 | **Enterprise PKI & Notary** | `spade_cert.wasm` (`regcorpca`, `pubcertbatch`, `quarantine`, `notarize`, `slashca`) | $2^{32}$ certs per `32 B` Merkle root; `SP8DE_SPACETIME_STAMP_V1`; `100%` Victim-First CA slashing |
 | **Multi-Chain Policy Firewall** | `spade.guard` (`48,548 B`), `Sp8deQuantumSmartAccount.sol`, `spade.l1g`, `spade.htlc` | Zero bridge custody; `1.0 s` `pauseagent`; `30-day` EVM & `4,320`-block BTC cold escape; `0 bps` swaps |
-| **Incentives & Governance** | `4,SPAX` (`8,888,888,888.0000` cap, `spade.migr`) + `4,QRC` (*Quantum Randomness Credits*) + `spade.gov` | Zero-mint `1:1` migration; `40/30/20/10` credit waterfall; `15/21` `eosio.msig` (`>= 48h`) + `72h` vote lock |
-| **Live Adversarial Proof** | `paradice.app`, `spade.roul`, `spade.arcade`, `spade.bj21` + `74,968 B` WASM & `< 2 ms` Zig JNI | Constant-time `Ristretto255` dealing; `< 15 ms` `@spade.play` isolation; `__uint128_t` Quarter-Kelly solvency |
+| **Incentives & Governance** | `SPAX` (`8,888,888,888.0000` cap, `spade.migr`) + `QRC` (*Quantum Randomness Credits*) + `spade.gov` | Zero-mint `1:1` migration; `40/30/20/10` credit waterfall; `15/21` `eosio.msig` (`>= 48h`) + `72h` vote lock |
+| **Live Adversarial Proof** | `paradice.app`, `spade.roul`, `spade.arcade`, `spade.bj21` + `74,968 B` WASM & `< 2 ms` Zig JNI | Constant-time `Ristretto255` dealing; `< 15 ms` `@spade.play` isolation; `128-bit` Quarter-Kelly solvency |
 | **Verification & Audit Gate** | `13` C++17 WASM32 + `5` Solidity Prague EVM contracts (`500,000+` fuzz rounds) | `0` float instructions, `0` WASI imports; external audit gate **`C-07: OPEN — NOT YET COMPLETED`** |
 
 ---
@@ -48,7 +48,7 @@ What is needed is a peer-to-peer cryptographic execution system in which entropy
 Streaming `256`-word hardware entropy batches, rotating post-quantum key rings every `5` actions, propagating certificate revocations globally in `1.0 s`, and executing sequential multi-party card protocols cannot operate on `12-second` gas-auction chains where each zero-knowledge proof costs tens of dollars and requires manual wallet confirmations. SP8DE executes on a dedicated **Antelope Spring `1.0.3` Savanna** Layer-1:
 
 - **`0.5 s` Blocks and `1.0 s` Two-Chain `BLS12-381` Finality (`C-04`):** Validator finalizers register `48-byte` $\mathbb{G}_1$ public keys under RFC 9380 Proof-of-Possession (`"BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_"`) and sign `0.5 s` block digests in $\mathbb{G}_2$ (`"EOSIO_SAVANNA_QC_V1"`). Once $\ge \lfloor \frac{2}{3} W_{\text{total}} \rfloor + 1$ stake weight aggregates into $\sigma_{\text{agg}} \in \mathbb{G}_2$, block $B_h$ reaches deterministic irreversibility at $B_{h+2}$ (`1.0 s`) via two-chain Quorum Certificates (`QC_1`, `QC_2`) enforcing explicit parent linkage **`parent_block_id == qc1_block_id`** on native `finality_data_t` (verified in `6.7 ms` via `cpp/libsp8de_bls`).
-- **`$0` Marginal Gas via Recoverable Staked Compute (`4,SPAX`):** Participants stake `4,SPAX` to reserve deterministic `RAM`, `CPU`, and `NET` quotas. Bandwidth regenerates continuously rather than burning volatile gas on each proof or ratchet step, while capital remains `100%` recoverable upon unstaking.
+- **`$0` Marginal Gas via Recoverable Staked Compute (`SPAX`):** Participants stake `SPAX` to reserve deterministic `RAM`, `CPU`, and `NET` quotas. Bandwidth regenerates continuously rather than burning volatile gas on each proof or ratchet step, while capital remains `100%` recoverable upon unstaking.
 
 ### 1.3 Three-Key Non-Loss Custody (`G-CUSTODY`)
 
@@ -134,7 +134,7 @@ $$CK_{e+1} \parallel \text{seed}_0 \parallel \dots \parallel \text{seed}_{n-1} =
 
 ### 3.3 Slashable Corporate PKI, `1.0 s` Revocation, and Spacetime Notary (`spade.cert`)
 
-Legacy X.509 Certificate Authorities suffer multi-hour OCSP/CRL soft-fail windows and carry `$0` cryptographic liability when misissuing certificates. `spade.cert` binds corporate Root CAs (`regcorpca`) to slashable **`>= 100,000.0000 SPAX`** bonds, publishes up to $2^{32} \approx 4.29 \times 10^9$ IoT, mTLS, EV, or passkey leaves per `32 B` depth-32 Merkle root (`pubcertbatch`), binds enclave/agent workloads (`bindworkload`), revokes compromised leaves globally in `1.0 s` (`quarantine`), notarizes build artifacts inside `[t_beacon, t_finality]` (`SP8DE_SPACETIME_STAMP_V1` in `notarize`), and enforces **`100%` Victim-First Restitution** (`slashca`: `min(bond, victim_loss)` paid first, excess split `50%` Treasury / `30%` Burn / `20%` Reporter in `__uint128_t`)—settled strictly in staked `4,SPAX` and `4,QRC` **prepaid non-transferable utility credits** via the Strict-CSP `/pqc` & `/cert` console and `sp8de` CLI `v2.3.0`.
+Legacy X.509 Certificate Authorities suffer multi-hour OCSP/CRL soft-fail windows and carry `$0` cryptographic liability when misissuing certificates. `spade.cert` binds corporate Root CAs (`regcorpca`) to slashable **`>= 100,000.0000 SPAX`** bonds, publishes up to $2^{32} \approx 4.29 \times 10^9$ IoT, mTLS, EV, or passkey leaves per `32 B` depth-32 Merkle root (`pubcertbatch`), binds enclave/agent workloads (`bindworkload`), revokes compromised leaves globally in `1.0 s` (`quarantine`), notarizes build artifacts inside `[t_beacon, t_finality]` (`SP8DE_SPACETIME_STAMP_V1` in `notarize`), and enforces **`100%` Victim-First Restitution** (`slashca`: `min(bond, victim_loss)` paid first, excess split `50%` Treasury / `30%` Burn / `20%` Reporter in `128-bit`)—settled strictly in staked `SPAX` and `QRC` **prepaid non-transferable utility credits** via the Strict-CSP `/pqc` & `/cert` console and `sp8de` CLI `v2.3.0`.
 
 ---
 
@@ -161,17 +161,17 @@ $$e(\text{PK}_{\text{agg}},\; H_{\mathbb{G}_2}(m)) \cdot e(-G_1,\; \sigma_{\text
 
   An unconditional **`30-day` L1 cold escape** (`LIVENESS_ESCAPE_DELAY`) ensures the human owner's cold key reclaims `100%` of native ETH/ERC-20 balances even if SP8DE halted permanently.
 - **Bitcoin & Litecoin Taproot (`spade.l1g`, `81,678 B`):** Native `BIP-341` `P2TR` (`bc1p...` / `ltc1p...`) vaults pair two-nonce `BIP-327` `MuSig2` ($\nu = 2$, defeating concurrent `ROS` forgery) with bonded `RFC 9591` `FROST` guardians (`>= 50,000.0000 SPAX` bond, `35-day` / `3,024,000 s` unbond cooldown strictly exceeding the **`4,320`-block BTC / `17,280`-block LTC `OP_CSV` script-path cold escape**) and pure-C++17 `BIP-340` fraud-proof slashing (`slashguard`).
-- **`0 bps` Cross-Chain Atomic Swaps (`spade.htlc`, `60,107 B`):** Peer-to-peer `4,SPAX` ↔ BTC/LTC/ETH settlement executes via SHA-256 hashlocks (`claimhtlc`) or `33-byte` Schnorr adaptor points ($t \cdot G = T$ in `claimadaptor`) with immutable **`PROTOCOL_FEE_BPS = 0`** and `>= 3,600 s` cross-chain expiry deltas.
+- **`0 bps` Cross-Chain Atomic Swaps (`spade.htlc`, `60,107 B`):** Peer-to-peer `SPAX` ↔ BTC/LTC/ETH settlement executes via SHA-256 hashlocks (`claimhtlc`) or `33-byte` Schnorr adaptor points ($t \cdot G = T$ in `claimadaptor`) with immutable **`PROTOCOL_FEE_BPS = 0`** and `>= 3,600 s` cross-chain expiry deltas.
 
 ---
 
-## 5. Incentive Alignment, Staked Compute, and Governance (`4,SPAX`, `4,QRC`, `spade.gov`)
+## 5. Incentive Alignment, Staked Compute, and Governance (`SPAX`, `QRC`, `spade.gov`)
 
 ![Plate 7 — Fixed-supply network land (left) and the 40 / 30 / 20 / 10 waterfall (right); the 30 % channel loops back beneath the foundation.](assets/plate_v53_07_token_manifold_carbon.webp)
 
 ![Figure 4 — Oracle-Free SPAX & QRC Dual-Token Architecture](assets/fig_v23_05_dual_token_flywheel.svg)
 
-### 5.1 Fixed Capital Supply (`4,SPAX`) and Zero-Mint Migration (`spade.migr`)
+### 5.1 Fixed Capital Supply (`SPAX`) and Zero-Mint Migration (`spade.migr`)
 
 Physical hardware operators and threshold guardians remain honest only when misbehavior destroys bonded capital while honest uptime earns non-inflationary demand fees. SP8DE separates capital collateral from entropy consumption across exactly two native assets (eliminating `$SPX` equity-index ticker collisions without introducing a third token):
 
@@ -179,11 +179,11 @@ Physical hardware operators and threshold guardians remain honest only when misb
 
 $$\text{Claimed}_{\text{SPAX}} + \text{Balance}(\texttt{spade.migr}) = S_{\text{snapshot}} \le 7,888,888,888.0000\text{ SPAX}$$
 
-- **Recoverable Compute & Slashable Assurance Sinks:** Staking `4,SPAX` allocates `RAM/CPU/NET` bandwidth and underwrites slashable bonds across `qrandom.para` (`100,000.0000 SPAX` per generator), `spade.cert` (`>= 100,000.0000 SPAX` per corporate CA), `spade.l1g` (`>= 50,000.0000 SPAX` per `FROST` guardian), `spade.gov` (`50,000.0000 SPAX` proposer floor), and segregated Quarter-Kelly liquidity vaults.
+- **Recoverable Compute & Slashable Assurance Sinks:** Staking `SPAX` allocates `RAM/CPU/NET` bandwidth and underwrites slashable bonds across `qrandom.para` (`100,000.0000 SPAX` per generator), `spade.cert` (`>= 100,000.0000 SPAX` per corporate CA), `spade.l1g` (`>= 50,000.0000 SPAX` per `FROST` guardian), `spade.gov` (`50,000.0000 SPAX` proposer floor), and segregated Quarter-Kelly liquidity vaults.
 
-### 5.2 Oracle-Free Utility Credits (`4,QRC`), `40/30/20/10` Settlement, and Victim-First Slashing
+### 5.2 Oracle-Free Utility Credits (`QRC`), `40/30/20/10` Settlement, and Victim-First Slashing
 
-To insulate application costs from market volatility without external USD price oracles (`oracle_mode = INTERNAL_SCHEDULE`), `quant.random` and `qrandom.para` price draws strictly in **`4,QRC`** (*Quantum Randomness Credits*) backing account-bound **prepaid non-transferable utility credits** with **stable utility pricing** (`5.0000 QRC` baseline per quantum draw, `0` credit-transfer actions, atomic `buycred` burn-on-use `C-05`). Every epoch distributes collected fees in exact `__uint128_t` arithmetic:
+To insulate application costs from market volatility without external USD price oracles (`oracle_mode = INTERNAL_SCHEDULE`), `quant.random` and `qrandom.para` price draws strictly in **`QRC`** (*Quantum Randomness Credits*) backing account-bound **prepaid non-transferable utility credits** with **stable utility pricing** (`5.0000 QRC` baseline per quantum draw, `0` credit-transfer actions, atomic `buycred` burn-on-use `C-05`). Every epoch distributes collected fees in exact `128-bit` arithmetic:
 - **`40%` (`4,000 bps`) Active `QCicada` Generators** — pro-rata by $\text{accepted}_i \times \text{quality\_eff\_bps}_i$;
 - **`30%` (`3,000 bps`) Savanna Validators** — pro-rata by finalized block production;
 - **`20%` (`2,000 bps`) Permanent Supply Retirement** — `10%` immediate burn + `10%` Mechanism C retirement;
@@ -219,9 +219,9 @@ Centralized poker servers hold the deck permutation in plaintext RAM, enabling i
 ### 6.3 Modular Instant Games, `< 15 ms` `@spade.play`, and Quarter-Kelly Vaults
 
 - **`spade.roul` (`68,930 B`):** Single-zero `0..36` European and French *La Partage* Roulette (`"SP8DE_ROULETTE_V1"`, returning `50%` on even-money `0` for a **`1.35%`** house edge) under exact cutoff $L_{37} = 4,294,967,289$.
-- **`spade.arcade` (`101,826 B`):** `8/12/16`-row Plinko steered by `16` raw conditioned `QCicada` bits (`99.00%` RTP) and non-abortable Feldman VSS Crash (`99.00%` RTP `__uint128_t` inverse CDF with `recovcrash` / `expireround` liveness recovery).
+- **`spade.arcade` (`101,826 B`):** `8/12/16`-row Plinko steered by `16` raw conditioned `QCicada` bits (`99.00%` RTP) and non-abortable Feldman VSS Crash (`99.00%` RTP `128-bit` inverse CDF with `recovcrash` / `expireround` liveness recovery).
 - **`spade.bj21` (`114,193 B`):** Committed `312`-card 6-deck Blackjack locking `344-byte` `H_shoe = SHA256(shoe_312b || salt_32b)` pre-deal (`insurebj`, `expirehand`) and revealing `shoe_312b + salt_32b` at the cut card.
-- **Zero-Popup `@spade.play` & Segregated Quarter-Kelly Solvency:** A single `esr://` buy-in binds a hardware `PUB_R1_` key to `player@spade.play` (`< 15 ms` signing, `0` popups, `0` transfer rights). Before any entropy draw, segregated vaults (`dice.lp`, `spin.lp`, `rake.lp`, `odds.amm`) pre-lock `100%` worst-case liability in `__uint128_t` (`kelly_bps = 2500`):
+- **Zero-Popup `@spade.play` & Segregated Quarter-Kelly Solvency:** A single `esr://` buy-in binds a hardware `PUB_R1_` key to `player@spade.play` (`< 15 ms` signing, `0` popups, `0` transfer rights). Before any entropy draw, segregated vaults (`dice.lp`, `spin.lp`, `rake.lp`, `odds.amm`) pre-lock `100%` worst-case liability in `128-bit` (`kelly_bps = 2500`):
 
 $$\max_{\omega \in \Omega} \operatorname{Liability}(\omega) \le \left\lfloor \frac{V_{\text{avail}} \cdot \text{kelly\_bps}}{10000} \right\rfloor$$
 
@@ -249,7 +249,7 @@ $$\operatorname{Adv}^{\text{predict}}_{\mathcal{A}}(c \le k - 1) \le \frac{q}{2^
 $$\Pr[\text{epoch forgery}] \le \max_{F_1 \ne F_2} \left(\varepsilon_{F_1} \cdot \varepsilon_{F_2}\right), \qquad \Pr[\text{epoch } e+1 \text{ compromise} \mid CK_e, c \le m - 1] \le \frac{q}{2^{256}}$$
 
    Even under a quantum adversary with $\varepsilon_{\text{ecc}} = 1$, forging a `ML-DSA + WOTS+` ring requires breaking both Module-LWE/SIS and `SHA-256` inside the same `300 s` window, while one honest `QCicada` share heals `CK_{e+1}` after host state exposure.
-3. **Two-Chain Finality and Vault Solvency:** Reversing a `1.0 s` finalized Savanna block requires $\ge \lfloor \frac{1}{3} W_{\text{total}} \rfloor + 1$ staked finalizer weight to sign conflicting $\mathbb{G}_2$ votes (`G-FINAL`), and pre-locked `__uint128_t` Quarter-Kelly accounting enforces $P(\text{vault shortfall}) = 0$ across `500,000+` differential and Monte Carlo fuzz iterations.
+3. **Two-Chain Finality and Vault Solvency:** Reversing a `1.0 s` finalized Savanna block requires $\ge \lfloor \frac{1}{3} W_{\text{total}} \rfloor + 1$ staked finalizer weight to sign conflicting $\mathbb{G}_2$ votes (`G-FINAL`), and pre-locked `128-bit` Quarter-Kelly accounting enforces $P(\text{vault shortfall}) = 0$ across `500,000+` differential and Monte Carlo fuzz iterations.
 
 ### 7.2 Verification Baseline and Architectural Lineage (`2017–2026`)
 
@@ -263,8 +263,8 @@ $$\Pr[\text{epoch forgery}] \le \max_{F_1 \ne F_2} \left(\varepsilon_{F_1} \cdot
 
 SP8DE evolved across five engineering iterations dictated by virtual-machine availability, finality latency, and hardware attestation:
 - **Gen I (2017–2018 — Cardano Concept to Ethereum `ERC-20`):** Originally designed (`Khronos` PVSS) for Cardano Ouroboros; because Cardano smart contracts did not yet exist, SP8DE launched its fixed `8,888,888,888` supply (`0x05aAaA829Afa407D83315cDED1d45EB16025910c`) on Ethereum `ERC-20`.
-- **Gen II–III (2023–2026 — Optical Streams & Cleanroom Antelope):** Prototyped `QCicada` *La Fortuna* streams on classic EOSIO (`180 s` LIB proved too slow for interactive cards) and established the frozen 25-file M8 baseline (`spade.migr` zero-mint `1:1` escrow; `spade.poker` demo on `0,CHIP`).
-- **Gen IV–V (2026 — Native `1.0 s` Savanna, *Paradice*, and `SP8DE_QRATCHET_V1`):** Migrated execution to Antelope Spring `1.0.3` Savanna (`0.5 s` blocks, `1.0 s` `BLS12-381` QC, `$0` marginal gas), deploying `qrandom.para`, constant-time `paradice.app`, `spade.{roul,arcade,bj21}`, bridge-free `spade.{guard,l1g,htlc}`, `spade.gov`, and standalone post-quantum `spade.cert` (`sp8de` CLI `v2.3.0`, Studio `v0.8.0`, `17` AgentSkills). *(Pre-cutover C++ headers retain symbol constants `4,SPX` / `4,QRNG` mapping `1:1` to `4,SPAX` / `4,QRC` and WASM filenames `sp8de_{roulette,arcade,blackjack}.wasm` deploying onto `spade.{roul,arcade,bj21}`.)*
+- **Gen II–III (2023–2026 — Optical Streams & Cleanroom Antelope):** Prototyped `QCicada` *La Fortuna* streams on classic EOSIO (`180 s` LIB proved too slow for interactive cards) and established the frozen 25-file M8 baseline (`spade.migr` zero-mint `1:1` escrow; `spade.poker` demo on `CHIP`).
+- **Gen IV–V (2026 — Native `1.0 s` Savanna, *Paradice*, and `SP8DE_QRATCHET_V1`):** Migrated execution to Antelope Spring `1.0.3` Savanna (`0.5 s` blocks, `1.0 s` `BLS12-381` QC, `$0` marginal gas), deploying `qrandom.para`, constant-time `paradice.app`, `spade.{roul,arcade,bj21}`, bridge-free `spade.{guard,l1g,htlc}`, `spade.gov`, and standalone post-quantum `spade.cert` (`sp8de` CLI `v2.3.0`, Studio `v0.8.0`, `17` AgentSkills). *(Pre-cutover C++ headers retain symbol constants `SPX` / `QRNG` mapping `1:1` to `SPAX` / `QRC` and WASM filenames `sp8de_{roulette,arcade,blackjack}.wasm` deploying onto `spade.{roul,arcade,bj21}`.)*
 
 ### 7.3 Honest Pre-Mainnet Closure Gates (`C-01..C-07`)
 
@@ -274,7 +274,7 @@ Code-level gates **`C-01`** (`rekeyslots` `96 B` `DLEQ`), **`C-02`** (`24h` `rek
 
 ## 8. Conclusion & References
 
-We have proposed a cryptographic execution system that begins where keys actually begin: physical randomness. By anchoring entropy in multi-operator optical shot-noise silicon (`QCicada` + *La Fortuna*), ratcheting keys every few actions across orthogonal post-quantum families (`SP8DE_QRATCHET_V1` on `spade.cert`), enforcing zero-key-visibility spending constitutions across native Ethereum and Bitcoin without custodial bridges (`spade.guard`, `spade.l1g`, `spade.htlc`), aligning hardware operators through fixed-cap staked compute (`4,SPAX`) and oracle-free **prepaid non-transferable utility credits** (`4,QRC`), and proving every timing, solvency, and privacy invariant live inside dealerless real-stakes games (*Paradice*), SP8DE eliminates trusted randomness servers, static single-family keys, and custodial bridges in a single `1.0 s` peer-to-peer protocol.
+We have proposed a cryptographic execution system that begins where keys actually begin: physical randomness. By anchoring entropy in multi-operator optical shot-noise silicon (`QCicada` + *La Fortuna*), ratcheting keys every few actions across orthogonal post-quantum families (`SP8DE_QRATCHET_V1` on `spade.cert`), enforcing zero-key-visibility spending constitutions across native Ethereum and Bitcoin without custodial bridges (`spade.guard`, `spade.l1g`, `spade.htlc`), aligning hardware operators through fixed-cap staked compute (`SPAX`) and oracle-free **prepaid non-transferable utility credits** (`QRC`), and proving every timing, solvency, and privacy invariant live inside dealerless real-stakes games (*Paradice*), SP8DE eliminates trusted randomness servers, static single-family keys, and custodial bridges in a single `1.0 s` peer-to-peer protocol.
 
 ***Don't trust the black box. Verify the light.***
 
@@ -297,4 +297,4 @@ We have proposed a cryptographic execution system that begins where keys actuall
 
 ### Legal & Regulatory Notice
 
-**SP8DE** (`sp8de.com` · `qrng.xyz`) is open-source decentralized protocol software governed under the laws of England and Wales (Apache-2.0). This document is provided strictly for technical and architectural reference and does not constitute financial, investment, legal, or tax advice, nor an offer or solicitation to buy or sell any security or regulated instrument. Native **`4,SPAX`** *(legacy ERC-20 / pre-Spin-4 C++ symbol `4,SPX`)* and **`4,QRC`** (**Quantum Randomness Credits**, *pre-Spin-4 C++ symbol `4,QRNG`*) are utility tokens used for staked network compute (`RAM`, `NET`, `CPU`), slashable hardware/guardian collateral, protocol governance, and verified quantum entropy settlement (UK FCA `PS19/22` utility perimeter). Neither token constitutes equity, debt, electronic money, or a fiat-pegged bearer instrument; **`quant.random`** and **`qrandom.para`** balances operate strictly as account-bound **prepaid non-transferable utility credits** (`INTERNAL_SCHEDULE`) providing **stable utility pricing**. Track A showcase tables (`spade.poker`) operate strictly in non-monetary demo mode (`0,CHIP`).
+**SP8DE** (`sp8de.com` · `qrng.xyz`) is open-source decentralized protocol software released under the Apache-2.0 license. This document is provided strictly for technical and architectural reference and does not constitute financial, investment, legal, or tax advice, nor an offer or solicitation to buy or sell any security or regulated instrument. Native **`SPAX`** *(legacy ERC-20 / legacy symbol `SPX`)* and **`QRC`** (**Quantum Randomness Credits**, *legacy symbol `QRNG`*) are utility tokens used for staked network compute (`RAM`, `NET`, `CPU`), slashable hardware/guardian collateral, protocol governance, and verified quantum entropy settlement. Neither token constitutes equity, debt, electronic money, or a fiat-pegged bearer instrument; **`quant.random`** and **`qrandom.para`** balances operate strictly as account-bound **prepaid non-transferable utility credits** (`INTERNAL_SCHEDULE`) providing **stable utility pricing**. Track A showcase tables (`spade.poker`) operate strictly in non-monetary demo mode (`CHIP`).

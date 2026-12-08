@@ -10089,6 +10089,63 @@ void test_swarm_s1_zk_low_02_03_and_para_low_01() {
     }
 }
 
+void test_r1_on_spx_transfer_overflow_and_u128_guards() {
+    const eosio::name self  = "para.r1ovf"_n;
+    const eosio::name tok   = "eosio.token"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name lp    = "lp.r1ovf"_n;
+    const eosio::name botc  = "botc.r1ovf"_n;
+    const eosio::name back  = "back.r1ovf"_n;
+
+    paradice::paradice_contract con(self, self);
+    paradice::paradice_contract notify_spx(self, tok);
+    eosio::test_env::clear_auth();
+    eosio::test_env::mock_now_sec() = 1850000000U;
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, tok, "quant.random"_n, "spade.migr"_n, "spade.treas"_n,
+                   eosio::sha256("SP8DE_R1OVF_CHAIN", 17U),
+                   make_mock_r1_pubkey(0x21U), make_mock_r1_pubkey(0x22U));
+
+    // 1. `lp_deposit` total_spx overflow guard (INT64_MAX ceiling)
+    const int64_t half_max = 4600000000000000000LL;
+    notify_spx.on_spx_transfer(lp, self, eosio::asset(half_max, paradice::SPX_SYMBOL), "lp_deposit:dice.lp");
+    notify_spx.on_spx_transfer(lp, self, eosio::asset(half_max, paradice::SPX_SYMBOL), "lp_deposit:dice.lp");
+    expect_throws_chk([&]() {
+        notify_spx.on_spx_transfer(lp, self, eosio::asset(100000000000000000LL, paradice::SPX_SYMBOL), "lp_deposit:dice.lp");
+    }, "R1: lp_deposit exceeding INT64_MAX must revert cleanly without overflow");
+
+    // 2. `vault_bond` overflow guard & `vault_back` exact __uint128_t widening when sum > INT64_MAX
+    paradice::devices_table devs(self, self.value);
+    devs.emplace(self, [&](auto& r) {
+        r.device_id     = 1ULL;
+        r.owner_account = botc;
+        r.device_pubkey = make_mock_r1_pubkey(0x23U);
+        r.staked_spx    = 100000000LL;
+        r.status        = 0U;
+    });
+    devs.emplace(self, [&](auto& r) {
+        r.device_id     = 2ULL;
+        r.owner_account = botc;
+        r.device_pubkey = make_mock_r1_pubkey(0x24U);
+        r.staked_spx    = 100000000LL;
+        r.status        = 0U;
+    });
+    eosio::test_env::set_auth(botc, true);
+    con.createvault(botc, 1ULL, 7000U, false, eosio::checksum256{});
+    notify_spx.on_spx_transfer(botc, self, eosio::asset(half_max, paradice::SPX_SYMBOL), "vault_bond:1");
+    notify_spx.on_spx_transfer(botc, self, eosio::asset(half_max, paradice::SPX_SYMBOL), "vault_bond:1");
+    expect_throws_chk([&]() {
+        notify_spx.on_spx_transfer(botc, self, eosio::asset(100000000000000000LL, paradice::SPX_SYMBOL), "vault_bond:1");
+    }, "R1: vault_bond exceeding INT64_MAX must revert cleanly");
+
+    con.createvault(botc, 2ULL, 7000U, false, eosio::checksum256{}); // vault_id = 2
+    notify_spx.on_spx_transfer(botc, self, eosio::asset(1000000000000000000LL, paradice::SPX_SYMBOL), "vault_bond:2");
+    notify_spx.on_spx_transfer(back, self, eosio::asset(4600000000000000000LL, paradice::SPX_SYMBOL), "vault_back:2");
+    expect_throws_chk([&]() {
+        notify_spx.on_spx_transfer(back, self, eosio::asset(4600000000000000000LL, paradice::SPX_SYMBOL), "vault_back:2");
+    }, "R1: vault_back must use exact __uint128_t widening so sum > INT64_MAX never wraps 15% ratio");
+}
+
 } // namespace
 
 static int g_test_failures = 0;
@@ -10147,6 +10204,7 @@ int main(int argc, char** argv) {
     PARADICE_RUN_TEST(test_r2_para01_02_04_08_14_15_slashing_tv_v4_and_burn_regressions);
     PARADICE_RUN_TEST(test_r2_para03_06_09_10_11_12_markets_vaults_lp_and_jackpot_regressions);
     PARADICE_RUN_TEST(test_swarm_s1_zk_low_02_03_and_para_low_01);
+    PARADICE_RUN_TEST(test_r1_on_spx_transfer_overflow_and_u128_guards);
     if (g_test_failures != 0) {
         std::cout << "PARADICE_CPP17_TESTS_FAILED count=" << g_test_failures << " of " << g_test_count << "\n";
         return 1;

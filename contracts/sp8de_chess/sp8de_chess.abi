@@ -1,0 +1,407 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "approved_pool_device",
+      "base": "",
+      "fields": [
+        { "name": "slot_id", "type": "uint8" },
+        { "name": "label", "type": "string" },
+        { "name": "is_salted", "type": "bool" },
+        { "name": "pubkey_r1", "type": "public_key" },
+        { "name": "commitment_32b", "type": "checksum256" },
+        { "name": "active", "type": "bool" }
+      ]
+    },
+    {
+      "name": "approvedev",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "label", "type": "string" },
+        { "name": "is_salted", "type": "bool" },
+        { "name": "pubkey_r1", "type": "public_key" },
+        { "name": "commitment_32b", "type": "checksum256" },
+        { "name": "new_min_quorum_k", "type": "uint8" }
+      ]
+    },
+    {
+      "name": "arcade_session_row",
+      "base": "",
+      "fields": [
+        { "name": "session_id", "type": "uint64" },
+        { "name": "player", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "session_pubkey", "type": "public_key" },
+        { "name": "allowed_actions_mask", "type": "uint32" },
+        { "name": "transfer_rights", "type": "uint8" },
+        { "name": "ttl_sec", "type": "uint32" },
+        { "name": "max_bet_spx", "type": "int64" },
+        { "name": "max_cumulative_wager_spx", "type": "int64" },
+        { "name": "cumulative_wagered_spx", "type": "int64" },
+        { "name": "created_at", "type": "time_point_sec" },
+        { "name": "expires_at", "type": "time_point_sec" },
+        { "name": "status", "type": "uint8" }
+      ]
+    },
+    {
+      "name": "authsession",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "session_pubkey", "type": "public_key" },
+        { "name": "ttl_sec", "type": "uint32" },
+        { "name": "max_bet_spx", "type": "int64" }
+      ]
+    },
+    {
+      "name": "chess_config",
+      "base": "",
+      "fields": [
+        { "name": "admin_account", "type": "name" },
+        { "name": "spx_token_contract", "type": "name" },
+        { "name": "qrandom_contract", "type": "name" },
+        { "name": "treasury_account", "type": "name" },
+        { "name": "next_table_id", "type": "uint64" },
+        { "name": "next_match_id", "type": "uint64" },
+        { "name": "next_move_log_id", "type": "uint64" },
+        { "name": "next_session_id", "type": "uint64" },
+        { "name": "accrued_rake_spx", "type": "int64" },
+        { "name": "paused", "type": "bool" },
+        { "name": "chain_id", "type": "checksum256" }
+      ]
+    },
+    {
+      "name": "chess_match_row",
+      "base": "",
+      "fields": [
+        { "name": "match_id", "type": "uint64" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "player", "type": "name" },
+        { "name": "game_mode", "type": "uint8" },
+        { "name": "bet_side", "type": "uint8" },
+        { "name": "wager_spx", "type": "int64" },
+        { "name": "rake_spx", "type": "int64" },
+        { "name": "worst_case_liability", "type": "int64" },
+        { "name": "board", "type": "int8[]" },
+        { "name": "turn_white", "type": "bool" },
+        { "name": "castling_mask", "type": "uint8" },
+        { "name": "ep_square", "type": "uint8" },
+        { "name": "halfmove_clock", "type": "uint16" },
+        { "name": "ply", "type": "uint32" },
+        { "name": "white_blitz_hits", "type": "uint16" },
+        { "name": "black_blitz_hits", "type": "uint16" },
+        { "name": "phase", "type": "uint8" },
+        { "name": "status", "type": "uint8" },
+        { "name": "forced_piece", "type": "uint8" },
+        { "name": "step_mode", "type": "uint8" },
+        { "name": "allowed_move_ids", "type": "uint16[]" },
+        { "name": "last_spin_seed", "type": "checksum256" },
+        { "name": "last_proof_digest", "type": "checksum256" },
+        { "name": "spin_committed_at", "type": "time_point_sec" },
+        { "name": "min_pool_id", "type": "uint64" },
+        { "name": "shares_commit", "type": "checksum256" },
+        { "name": "gross_payout_spx", "type": "int64" }
+      ]
+    },
+    {
+      "name": "chess_move_event",
+      "base": "",
+      "fields": [
+        { "name": "match_id", "type": "uint64" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "player", "type": "name" },
+        { "name": "ply", "type": "uint32" },
+        { "name": "phase", "type": "uint8" },
+        { "name": "status", "type": "uint8" },
+        { "name": "forced_piece", "type": "uint8" },
+        { "name": "step_mode", "type": "uint8" },
+        { "name": "from_sq", "type": "uint8" },
+        { "name": "to_sq", "type": "uint8" },
+        { "name": "wager_spx", "type": "int64" },
+        { "name": "gross_payout_spx", "type": "int64" },
+        { "name": "spin_seed", "type": "checksum256" },
+        { "name": "proof_digest", "type": "checksum256" }
+      ]
+    },
+    {
+      "name": "chess_move_log_row",
+      "base": "",
+      "fields": [
+        { "name": "log_id", "type": "uint64" },
+        { "name": "match_id", "type": "uint64" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "player", "type": "name" },
+        { "name": "ply", "type": "uint32" },
+        { "name": "forced_piece", "type": "uint8" },
+        { "name": "step_mode", "type": "uint8" },
+        { "name": "from_sq", "type": "uint8" },
+        { "name": "to_sq", "type": "uint8" },
+        { "name": "promotion", "type": "uint8" },
+        { "name": "status", "type": "uint8" },
+        { "name": "gross_payout_spx", "type": "int64" },
+        { "name": "spin_seed", "type": "checksum256" },
+        { "name": "proof_digest", "type": "checksum256" },
+        { "name": "logged_at", "type": "time_point_sec" }
+      ]
+    },
+    {
+      "name": "chess_table_row",
+      "base": "",
+      "fields": [
+        { "name": "table_id", "type": "uint64" },
+        { "name": "owner", "type": "name" },
+        { "name": "min_bet_spx", "type": "int64" },
+        { "name": "max_bet_spx", "type": "int64" },
+        { "name": "max_exposure_bps", "type": "uint16" },
+        { "name": "rake_bps", "type": "uint16" },
+        { "name": "vault_balance_spx", "type": "int64" },
+        { "name": "locked_liability_spx", "type": "int64" },
+        { "name": "matches_completed", "type": "uint64" },
+        { "name": "spins_completed", "type": "uint64" },
+        { "name": "cumulative_wager_spx", "type": "int64" },
+        { "name": "cumulative_paid_spx", "type": "int64" },
+        { "name": "cumulative_rake_spx", "type": "int64" },
+        { "name": "entropy_policy", "type": "table_entropy_policy" },
+        { "name": "active", "type": "bool" }
+      ]
+    },
+    {
+      "name": "claimrake",
+      "base": "",
+      "fields": [
+        { "name": "admin", "type": "name" }
+      ]
+    },
+    {
+      "name": "createtable",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "min_bet_spx", "type": "int64" },
+        { "name": "max_bet_spx", "type": "int64" },
+        { "name": "max_exposure_bps", "type": "uint16" },
+        { "name": "rake_bps", "type": "uint16" },
+        { "name": "initial_vault_spx", "type": "int64" },
+        { "name": "entropy_policy", "type": "table_entropy_policy" }
+      ]
+    },
+    {
+      "name": "device_entropy_share",
+      "base": "",
+      "fields": [
+        { "name": "slot_id", "type": "uint8" },
+        { "name": "device_pubkey", "type": "public_key" },
+        { "name": "raw_entropy_32b", "type": "checksum256" },
+        { "name": "sig_r1", "type": "signature" }
+      ]
+    },
+    {
+      "name": "entropy_draw_bundle",
+      "base": "",
+      "fields": [
+        { "name": "public_pool_id", "type": "uint64" },
+        { "name": "table_salt_32b", "type": "checksum256" },
+        { "name": "device_shares", "type": "device_entropy_share[]" }
+      ]
+    },
+    {
+      "name": "evchessmove",
+      "base": "",
+      "fields": [
+        { "name": "payload", "type": "chess_move_event" }
+      ]
+    },
+    {
+      "name": "expirechess",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "match_id", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        { "name": "admin_account", "type": "name" },
+        { "name": "spx_token_contract", "type": "name" },
+        { "name": "qrandom_contract", "type": "name" },
+        { "name": "treasury_account", "type": "name" }
+      ]
+    },
+    {
+      "name": "pausetable",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "active", "type": "bool" }
+      ]
+    },
+    {
+      "name": "playchess",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "match_id", "type": "uint64" },
+        { "name": "from_sq", "type": "uint8" },
+        { "name": "to_sq", "type": "uint8" },
+        { "name": "promotion", "type": "uint8" },
+        { "name": "shares_commit", "type": "checksum256" }
+      ]
+    },
+    {
+      "name": "player_balance_row",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "balance_spx", "type": "int64" }
+      ]
+    },
+    {
+      "name": "resignchess",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "match_id", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "revokedev",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "slot_id", "type": "uint8" },
+        { "name": "new_min_quorum_k", "type": "uint8" }
+      ]
+    },
+    {
+      "name": "revokesess",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "table_id", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "setchainid",
+      "base": "",
+      "fields": [
+        { "name": "admin", "type": "name" },
+        { "name": "chain_id", "type": "checksum256" }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        { "name": "admin", "type": "name" },
+        { "name": "paused", "type": "bool" }
+      ]
+    },
+    {
+      "name": "settlespin",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "match_id", "type": "uint64" },
+        { "name": "entropy_draw", "type": "entropy_draw_bundle" }
+      ]
+    },
+    {
+      "name": "startchess",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "game_mode", "type": "uint8" },
+        { "name": "bet_side", "type": "uint8" },
+        { "name": "wager_spx", "type": "int64" },
+        { "name": "shares_commit", "type": "checksum256" }
+      ]
+    },
+    {
+      "name": "startchesss",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "game_mode", "type": "uint8" },
+        { "name": "bet_side", "type": "uint8" },
+        { "name": "wager_spx", "type": "int64" },
+        { "name": "shares_commit", "type": "checksum256" },
+        { "name": "session_sig_r1", "type": "signature" }
+      ]
+    },
+    {
+      "name": "table_entropy_policy",
+      "base": "",
+      "fields": [
+        { "name": "entropy_mode", "type": "uint8" },
+        { "name": "min_staked_spx", "type": "int64" },
+        { "name": "min_quality_eff_bps", "type": "uint16" },
+        { "name": "min_quorum_k", "type": "uint8" },
+        { "name": "salt_is_committed", "type": "bool" },
+        { "name": "table_salt_or_commit", "type": "checksum256" },
+        { "name": "last_public_pool_id", "type": "uint64" },
+        { "name": "approved_devices", "type": "approved_pool_device[]" }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "base": "",
+      "fields": [
+        { "name": "player", "type": "name" },
+        { "name": "quantity", "type": "asset" }
+      ]
+    },
+    {
+      "name": "withdrawlp",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "table_id", "type": "uint64" },
+        { "name": "quantity", "type": "asset" }
+      ]
+    }
+  ],
+  "actions": [
+    { "name": "approvedev", "type": "approvedev", "ricardian_contract": "" },
+    { "name": "authsession", "type": "authsession", "ricardian_contract": "" },
+    { "name": "claimrake", "type": "claimrake", "ricardian_contract": "" },
+    { "name": "createtable", "type": "createtable", "ricardian_contract": "" },
+    { "name": "evchessmove", "type": "evchessmove", "ricardian_contract": "" },
+    { "name": "expirechess", "type": "expirechess", "ricardian_contract": "" },
+    { "name": "init", "type": "init", "ricardian_contract": "" },
+    { "name": "pausetable", "type": "pausetable", "ricardian_contract": "" },
+    { "name": "playchess", "type": "playchess", "ricardian_contract": "" },
+    { "name": "resignchess", "type": "resignchess", "ricardian_contract": "" },
+    { "name": "revokedev", "type": "revokedev", "ricardian_contract": "" },
+    { "name": "revokesess", "type": "revokesess", "ricardian_contract": "" },
+    { "name": "setchainid", "type": "setchainid", "ricardian_contract": "" },
+    { "name": "setpause", "type": "setpause", "ricardian_contract": "" },
+    { "name": "settlespin", "type": "settlespin", "ricardian_contract": "" },
+    { "name": "startchess", "type": "startchess", "ricardian_contract": "" },
+    { "name": "startchesss", "type": "startchesss", "ricardian_contract": "" },
+    { "name": "withdraw", "type": "withdraw", "ricardian_contract": "" },
+    { "name": "withdrawlp", "type": "withdrawlp", "ricardian_contract": "" }
+  ],
+  "tables": [
+    { "name": "balances", "index_type": "i64", "key_names": ["player"], "key_types": ["name"], "type": "player_balance_row" },
+    { "name": "config", "index_type": "i64", "key_names": [], "key_types": [], "type": "chess_config" },
+    { "name": "matches", "index_type": "i64", "key_names": ["match_id"], "key_types": ["uint64"], "type": "chess_match_row" },
+    { "name": "movelog", "index_type": "i64", "key_names": ["log_id"], "key_types": ["uint64"], "type": "chess_move_log_row" },
+    { "name": "sessions", "index_type": "i64", "key_names": ["session_id"], "key_types": ["uint64"], "type": "arcade_session_row" },
+    { "name": "tables", "index_type": "i64", "key_names": ["table_id"], "key_types": ["uint64"], "type": "chess_table_row" }
+  ],
+  "ricardian_clauses": [],
+  "error_messages": [],
+  "abi_extensions": [],
+  "variants": [],
+  "action_results": []
+}

@@ -75,7 +75,7 @@ $$N_{\text{P256}} / 2 = \texttt{0x7FFFFFFF\_80000000\_7FFFFFFF\_FFFFFFFF\_DE737D
 
 Every Antelope `eosio::signature` (`packed_sig.size() == 66`: `1B` variant `0x01` + `1B` header $h \in [31, 34]$ + `32B` $r_{\text{be}}$ + `32B` $s_{\text{be}}$) must satisfy $1 \le r < N_{\text{P256}}$, $1 \le s \le \lfloor N_{\text{P256}} / 2 \rfloor$, and `eosio::assert_recover_key(digest, sig, expected_pubkey)`.
 
-### 3.2 Exact Wire Layouts: `72B` `<HBBI`, `100B` Batch-A, `138B` Cert, `142B` Voucher, `183B` Bind & `101B` `rekeygen`
+### 3.2 Exact Wire Layouts: `72B` `<HBBI`, `100B` Batch-A, `138B` Cert, `142B` Voucher, `183B` Bind & `166B` `rekeygen`
 
 ```text
 [1] 72-Byte `<HBBI` Hardware Certificate (`qrandom_paradice.hpp:237-254`, `ristretto255_dleq.hpp:1651-1696`)
@@ -123,14 +123,14 @@ Offset (Dec)   Bytes   Field                     Description
 ------------   -----   -----------------------   -----------------------------------------------------------
 Total = 183 B  | Digest `m_bind = SHA256(buf[0..182])` signed by `enclave_pubkey`.
 
-[5] 101-Byte Host Enclave Rotation Preimage (`qrandom_paradice.cpp:981-1005`, Closure `C-02` `rekeygen`)
-  101 B = "SP8DE_REKEYGEN_V1" (17B) || chain_id (32B) || LE64(self) (8B) || LE64(owner) (8B) || LE32(serial) (4B) || nonce_32b (32B)
+[5] 166-Byte Host Enclave Rotation Preimage (`qrandom_paradice.hpp:497-526`, Closure `C-02` `rekeygen`)
+  166 B = "SP8DE_REKEYGEN_V2" (17B) || chain_id (32B) || LE64(self) (8B) || LE64(owner) (8B) || LE32(serial) (4B) || stick_comp33 (33B) || nonce_32b (32B) || qc51_digest_32b (32B)
   Enforces `!g_it->quarantined`, unique `bypubkey`, and `now >= last_rekey_at + MIN_REKEYGEN_COOLDOWN_SEC` (`86,400 s` = 24h) in `genkeyrots`.
 ```
 
 ### 3.3 Four-Gate NIST Automaton, *La Fortuna* Concatenation, Feldman VSS & `REJECT_LIMIT` (`C-05`)
-1. **Batch Submission & Quality Hysteresis (`qrandom_paradice.cpp:42–60, 1520–1565`):**
-   Each batch signs `SHA256("SP8DE_QCICADA_SUBMISSION_V1" (27B) || LE64(seq_num) || LE32(count) || LE16(v_0)...LE16(v_{k-1}) || frame_digest_32b)` (`1 <= count <= 256`). Quality scores $Q_{\text{raw}} \in [0, 10000]\text{ bps}$ obey:
+1. **Batch Submission & Quality Hysteresis (`qrandom_paradice.cpp:42–60, 1520–1576`):**
+   Each batch signs `SHA256("SP8DE_QCICADA_SUBMISSION_V2" (27B) || chain_id (32B) || LE64(self) (8B) || LE64(generator) (8B) || LE64(chip_id) (8B) || LE64(seq_num) (8B) || LE32(count) (4B) || LE16(v_0)...LE16(v_{k-1}) || frame_digest_32b)` (`1 <= count <= 256`). Quality scores $Q_{\text{raw}} \in [0, 10000]\text{ bps}$ obey:
    $$Q_{\text{raw}} < 8000 \lor \text{hard\_fault} \implies (\text{quarantined} \leftarrow \texttt{true},\; Q_{\text{eff}} \leftarrow 0,\; \text{streak} \leftarrow 0)$$
    $$\text{quarantined} \land Q_{\text{raw}} \ge 9000 \text{ for } 3 \text{ consecutive epochs } (e_{t} > e_{t-1}) \implies (\text{quarantined} \leftarrow \texttt{false},\; Q_{\text{eff}} \leftarrow Q_{\text{raw}})$$
 2. **Exact *La Fortuna* Byte-Exact Formula (`la_fortuna.hpp:50–83`):**
@@ -257,12 +257,12 @@ In `SHUF_KEY_COMMIT` prior to shuffling, every dealt seat $j$ invokes `commitshu
 ### 4.4 Per-Slot Shuffle-Key Offset Alignment (`rekeyslots`, Closure `C-01`) & `SP8DE_EVAL_V2`
 After all $n$ dealt seats complete `submshuffle` under $PK_{\text{shuf}} = \sum_{j} PK_{j,0}$ ($PK_{j,0} = x_{j,0} G$), ciphertext $s$ equals $(C^{(n)}_{1,s},\; M_{\pi(s)} + (\sum_j x_{j,0}) C^{(n)}_{1,s})$. In `SLOT_REKEY` (`paradice.cpp:4608–4733`, closure **`C-01`**):
 1. Each seat $j$ samples $D$ independent canonical non-zero scalars $\{x_{j,s}\}_{s=0}^{D-1}$, publishes slot public keys $PK_{j,s} = x_{j,s} G$ and offset points $W_{j,s} = (x_{j,s} - x_{j,0}) C^{(n)}_{1,s}$, and submits `dleq_batch_proof_bytes = seat_pk_shuf_32b (32B) || D * 96B_DLEQ` (**`5,024 bytes`** for $D = 52$).
-2. On-chain `rekeyslots` verifies $\sum_{j \in \text{dealt}} PK_{j,0} == PK_{\text{shuf}}$ and checks, for every slot $s \in \{0, \dots, D-1\}$, the `96-byte` Chaum-Pedersen DLEQ proof under `24-byte` context $\text{ctx}_{j,s} = \texttt{"SP8DE\_REKEY\_V2"}\;(14\text{ B}) \parallel \operatorname{LE64}(\text{hand\_id}) \parallel \texttt{u8}(\text{seat}_j) \parallel \texttt{u8}(s)$:
+2. On-chain `rekeyslots` verifies $\sum_{j \in \text{dealt}} PK_{j,0} == PK_{\text{shuf}}$ and checks, for every slot $s \in \{0, \dots, D-1\}$, the `96-byte` Chaum-Pedersen DLEQ proof under `72-byte` context $\text{ctx}_{j,s} = \texttt{"SP8DE\_REKEY\_V2"}\;(14\text{ B}) \parallel \text{chain\_id}_{32\text{B}} \parallel \operatorname{LE64}(\text{self}) \parallel \operatorname{LE64}(\text{table\_id}) \parallel \operatorname{LE64}(\text{hand\_id}) \parallel \texttt{u8}(\text{seat}_j) \parallel \texttt{u8}(s)$ before updating $C_{2,s}$:
    $$\pi_{\text{DLEQ}}\!\left(G,\;\; PK_{j,s} - PK_{j,0},\;\; C^{(n)}_{1,s},\;\; W_{j,s}\right) = 1$$
 3. Applying $\tilde{C}_{2,s} \leftarrow C^{(n)}_{2,s} + \sum_{j} W_{j,s}$ cancels every shuffle scalar $x_{j,0}$ algebraically:
    $$\tilde{C}_{2,s} = M_{\pi(s)} + \sum_{j} x_{j,0} C^{(n)}_{1,s} + \sum_{j} (x_{j,s} - x_{j,0}) C^{(n)}_{1,s} = M_{\pi(s)} + \left(\sum_{j} x_{j,s}\right) C^{(n)}_{1,s}$$
 4. **Card Reveal (`submdecshare`) & `SP8DE_EVAL_V2` Ring Showdown (`eval_snark_verifier.hpp:210–496`):**
-   - Peer decryption shares $D_{i,s} = x_{i,s} C^{(n)}_{1,s}$ are verified against `slotpks` under `27-byte` context `"SP8DE_DECSHARE_V2" (17B) || LE64(hand_id) || u8(seat_i) || u8(s)`.
+   - Peer decryption shares $D_{i,s} = x_{i,s} C^{(n)}_{1,s}$ are verified against `slotpks` under `75-byte` context `"SP8DE_DECSHARE_V2" (17B) || chain_id (32B) || LE64(self) || LE64(table_id) || LE64(hand_id) || u8(seat_i) || u8(s)`.
    - On `ACT_FOLD`, seat $j$ reveals only $\{x_{j,s} : s \in U_{\text{undealt}}\}$ (`x_{j,s} * G == PK_{j,s}`); hole scalars $(x_{j,h_0}, x_{j,h_1})$ remain secret forever (`G-BLUFF`).
    - Showdown NIZK `SP8DE_EVAL_V2` (`20B` header `"SP8DE_EVAL_V2\0" (14B) || LE16(score) || LE32(m)` + `32B` $c_0$ + $m \times 64\text{ B}$ responses $(z_{0,i}, z_{1,i})$, $1 \le \text{score} \le 7462$, $m \le 2,162$ ordered candidate pairs) strips verified peer shares $R_{2,k} = \tilde{C}_{2,s_k} - \sum_{i \ne j} D_{i,s_k}$ ($k \in \{0,1\}$), builds the `264-byte` transcript prefix, and iterates $i = 0 \dots m-1$ under `"SP8DE_EVAL_V2_RING"`:
      $$A_{1,k}^{(i)} = z_{k,i} G - c_i PK_{j,s_k}, \qquad A_{2,k}^{(i)} = z_{k,i} C^{(n)}_{1,s_k} - c_i \big(R_{2,k} - M_{\text{cand}_{i,k}}\big)$$
@@ -421,7 +421,7 @@ In `paradice.cpp:855–1135` (`slash_device_non_encumbering`) and `l1guardian.cp
 
 ### 8.5 Continuous QRNG `2..5` Rolling PQ Key Ratchet (`SP8DE_QRATCHET_V1`), `spade.cert` Wire Schemas & Theorem 8.1
 
-Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`spade.cert`** (`code/EOS-smart-contracts/spade_cert/`, `spade_cert.wasm` = **`63,710 B`**, `spade_cert.abi` = **`9,892 B`**, `12` actions, `6` tables, `0` WASI imports, `0` floats) enforces bit-for-bit wire parity with `cpp/libsp8de_pqc` and `infra/cyber_sdk/pqc_ratchet_ring.py`:
+Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`spade.cert`** (`code/EOS-smart-contracts/spade_cert/`, `spade_cert.wasm` = **`63,710 B`**, `spade_cert.abi` = **`17,328 B`**, `18` actions, `7` tables, `0` WASI imports, `0` floats) enforces bit-for-bit wire parity with `cpp/libsp8de_pqc` and `infra/cyber_sdk/pqc_ratchet_ring.py`:
 
 ```text
 [8] Pure-SHA-256 WOTS+ (`w=16, n=32, len=67`, `sp8de_wots_ratchet.cpp` & `pqc_wasm_verify.hpp`)
@@ -429,11 +429,13 @@ Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`s
   83 B   WOTS_F1  : "SP8DE_WOTS_F1"  (13B) || pub_seed_32b (32B) || LE32(leaf_idx) (4B) || u8(chain) (1B) || u8(step) (1B) || in_32b (32B)
   2196 B WOTS_PK  : "SP8DE_WOTS_PK_V1" (16B) || pub_seed_32b (32B) || LE32(leaf_idx) (4B) || end_0..end_66 (67 * 32B) -> leaf_pk_32b
 
-[9] SP8DE_QRATCHET_V1 2..5-Slot Sorted-Pair Merkle Ring & Rotation Preimages (`spade_cert.cpp`)
+[9] SP8DE_QRATCHET_V1 2..5-Slot Sorted-Pair Merkle Ring, Verify & Rotation Preimages (`spade_cert.cpp`)
   62 B   QRING_SLOT   : "SP8DE_QRING_SLOT_V1" (19B) || u8(slot_idx) || u8(family_id) || u8(tier) || LE64(epoch) || SHA256(pk_bytes) (32B)
   83 B   QRING_NODE   : "SP8DE_QRING_NODE_V1" (19B) || min(a_32b, b_32b) (32B) || max(a_32b, b_32b) (32B) -> constant 32B ring_merkle_root
-  133 B  QRING_ROTATE : "SP8DE_QRING_ROTATE_V1" (21B) || chain_id (32B) || LE64(account) (8B) || LE64(epoch) (8B) ||
-                        new_ring_root (32B) || next_qrng_challenge (32B)
+  113 B  QRING_VERIFY : "SP8DE_QRING_VERIFY_V1" (21B) || chain_id (32B) || LE64(self) (8B) || LE64(account) (8B) ||
+                        LE64(epoch) (8B) || LE32(epoch_uses) (4B) || action_digest (32B)
+  141 B  QRING_ROTATE : "SP8DE_QRING_ROTATE_V1" (21B) || chain_id (32B) || LE64(self) (8B) || LE64(account) (8B) ||
+                        LE64(epoch) (8B) || new_ring_root (32B) || next_qrng_challenge (32B)
   Family Bitmask: FAMILY_P256 = 1 (0x01) | FAMILY_MLDSA = 2 (0x02) | FAMILY_WOTS_HASH = 4 (0x04) | FAMILY_XWING_KEM = 8 (0x08)
 ```
 
@@ -441,9 +443,9 @@ Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`s
    Given prior chain key $CK_e \in \{0,1\}^{256}$, `k >= 2` independent bonded `QCicada` photonic shares mixed via $Q_{\text{mix}} = q_1 \oplus q_2 \oplus \dots \oplus q_m$, Savanna `chain_id`, account bytes `acct` ($1 \le |\text{acct}| \le 64$), epoch $e$, and slot count $n \in [2, 5]$:
    $$CK_{e+1} \parallel \text{seed}_0 \parallel \dots \parallel \text{seed}_{n-1} = \operatorname{SHAKE256}\!\Big(\texttt{"SP8DE\_QRATCHET\_V1"} \parallel CK_e \parallel Q_{\text{mix}} \parallel \text{chain\_id} \parallel \operatorname{LE64}(e) \parallel n \parallel |\text{acct}| \parallel \text{acct}\Big)$$
    Each slot $i \in \{0, \dots, n-1\}$ derives a fresh key pair in its assigned family from $\text{seed}_i$ (`2-of-3` Standard Level 3: `P-256 + ML-DSA-65 + WOTS+`; `3-of-5` Enterprise CNSA 2.0 Level 5: `P-256 + 2x ML-DSA-87 + 2x WOTS+`) and commits all $n$ slots into a single `32 B` sorted-pair `ring_merkle_root`.
-2. **On-Chain `spade.cert` Multi-Index Tables (`6`) & Consensus Actions (`12`):**
-   - **Tables:** `config` (singleton: `admin_account`, `qrandom_contract`, `token_contract`, `treasury_account`, `chain_id`, `min_ca_bond_units = 1,000,000,000` = `100,000.0000 SPAX`, `next_notary_id`, `paused`), `keyrings(account, slot_count [2..5], threshold_k [2..slot_count], required_families [popcount >= 2], security_tier [0=ML-DSA-65, 1=ML-DSA-87], epoch, wots_next_index, max_epoch_age_sec [60..86400, default 300], max_epoch_uses [1..1000, default 5], epoch_uses, ring_merkle_root, last_qrng_challenge, last_verified_digest, rotated_at, expires_at, status)`, `corpcas`, `certbatches` (depth-32 sorted-pair SHA-256 Merkle roots up to $2^{32}$ certs), `workloads`, and `notarylog`.
-   - **Actions (`12`):** `init`, `setpaused`, `initring`, `rotatering` (verifies multi-family quorum over `133 B` `SP8DE_QRING_ROTATE_V1`, enforces `new_ring_root != ring_merkle_root` and `next_qrng_challenge != last_qrng_challenge`, increments `epoch` and resets `epoch_uses = 0`), `verifyring` (enforces `now <= expires_at`, `epoch_uses < max_epoch_uses`, `>= threshold_k` proofs across `>= 2` distinct families, and strictly monotonic `wots_leaf_index >= wots_next_index` burning the leaf permanently), `emergfreeze` (`1.0 s` global ring freeze), `regcorpca`, `pubcertbatch`, `bindworkload`, `notarize`, `quarantine`, and `slashca`.
+2. **On-Chain `spade.cert` Multi-Index Tables (`7`) & Consensus Actions (`18`):**
+   - **Tables:** `config` (singleton: `admin_account`, `qrandom_contract`, `token_contract`, `treasury_account`, `chain_id`, `min_ca_bond_units = 1,000,000,000` = `100,000.0000 SPAX`, `next_notary_id`, `paused`, `bond_symbol`), `keyrings(account, slot_count [2..5], threshold_k [2..slot_count], required_families [popcount >= 2], security_tier [0=ML-DSA-65, 1=ML-DSA-87], epoch, wots_next_index, epoch_wots_min_index, max_epoch_age_sec [60..86400, default 300], max_epoch_uses [1..256, default 5], epoch_uses, epoch_used_wots_leaves, ring_merkle_root, last_qrng_challenge, last_verified_digest, rotated_at, expires_at, status, quarantined_by_admin)`, `caescrow`, `corpcas`, `certbatches` (depth-32 sorted-pair SHA-256 Merkle roots up to $2^{32}$ certs), `workloads`, and `notarylog`.
+   - **Actions (`18`):** `init`, `setsymbol`, `setpaused`, `initring`, `rotatering` (verifies multi-family quorum over `141 B` `SP8DE_QRING_ROTATE_V1`, enforces `new_ring_root != ring_merkle_root` and `next_qrng_challenge != last_qrng_challenge`, increments `epoch` and resets `epoch_uses = 0`), `verifyring` (verifies `113 B` `SP8DE_QRING_VERIFY_V1`, enforces `now <= expires_at`, `epoch_uses < max_epoch_uses`, `>= threshold_k` proofs across `>= 2` distinct families, and strictly monotonic epoch-scoped `wots_leaf_index >= epoch_wots_min_index` burning the leaf permanently), `emergfreeze` (`1.0 s` global ring freeze), `regcorpca`, `pubcertbatch`, `revokebatch`, `cascaderev`, `checkbatch`, `withdrawesc`, `bindworkload`, `notarize`, `quarantine`, `unquarantine`, and `slashca`.
    - **Exact Victim-First `slashca` Conservation (`spade_cert.cpp:619–630`):** For available CA bond $B = \text{bonded\_spax\_units}$ and verified victim harm $L$:
      $$R_{\text{victim}} = \min(B, L), \quad E = B - R_{\text{victim}}, \quad B_{\text{burn}} = \left\lfloor \frac{E \cdot 3000}{10000} \right\rfloor, \quad B_{\text{rep}} = \left\lfloor \frac{E \cdot 2000}{10000} \right\rfloor, \quad B_{\text{treas}} = E - B_{\text{burn}} - B_{\text{rep}}$$
      asserting $R_{\text{victim}} + B_{\text{burn}} + B_{\text{rep}} + B_{\text{treas}} \equiv B$ (`0` unit leak) while settling draws strictly in **`4,QRC`** **prepaid non-transferable utility credits** (`0` third token).
@@ -465,24 +467,24 @@ Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`s
 ### 9.1 Explicit Cryptographic & Operational Assumptions
 1. **Hardware Silicon Integrity:** If a physical `QCicada` stick's factory OTP die were Invasive-FIB-extracted, its `0x51` PoP could be forged; SP8DE bounds this risk via `100,000.0000 SPX` slashable operator bonds, inline 4-gate NIST drift quarantine (`< 8,000 bps`), and $k \ge 3$ multi-operator beacon mixing (`C-03`). Passing NIST SP 800-90B / 800-22 proves *statistical health*, not quantum origin in isolation.
 2. **Algebraic & Post-Quantum Hardness:** Consensus finality assumes co-CDH in `BLS12-381` (`128-bit` security); ephemeral ~`60 s` Mental Poker bluff secrecy and showdowns assume `DDH` / `DL` in constant-time hardened `Ristretto255` (`point_scalarmult_ct`); session/enclave signatures assume `ECDLP` on NIST P-256 and `secp256k1` (`OMDL` for $\nu = 2$ `MuSig2`/`FROST`). Classical ECC primitives alone are **not** quantum-resistant against a cryptanalytically relevant Shor adversary $\mathcal{Q}$; therefore Spin #4 protects long-lived seed/channel transports via **NIST FIPS 203 `ML-KEM-768` / `ML-KEM-1024` & `X-Wing`** (`Module-LWE` + `X25519`) and protects long-lived account/CA authority via **`SP8DE_QRATCHET_V1` on `spade.cert`** requiring multi-family quorum proofs spanning **NIST FIPS 204 `ML-DSA-65/87`** and **pure-`SHA-256` `WOTS+`** (`G-QRATCHET`, zero lattice and zero ECC assumption).
-3. **Client Verifier, Unified `sp8de` CLI (`v2.3.0`, upgrading `v2.2.0`), `/pqc` Console, Studio (`v0.7.0`) & Contract Binary Pins:** Browser and Android clients (**Casino APK `v2.1`**, `examples/sp8de-poker-android/`) verify `crypto/paradice_zk/paradice_verifier_full.wasm` (`74,968 B`, `14` exports, `0` WASI imports, `sha256:b2bb51080d8e559a1ac40eb1269a8851bc74f48dc8ce83ab63b924d43cd5c4e1`, fail-closed ABI v3 in `zk-bls.worker.js`; pre-`C-01` APK baseline `66,234 B` `sha256:a83b7b48d943a6873b0c4d27fa4870ba55a31743cc3b0d04af91ace5d906102f`), with Android's 6-tab UI (**Proof Lab** + 5 games) executing native Zig-compiled `libparadice_verifier_jni.so` (`crypto/paradice_zk/paradice_verifier_full.c`, `< 2 ms` per proof across `arm64-v8a` and `x86_64`). Operators and builders audit host readiness, hardware keys, `SP8DE_QRATCHET_V1` key rings, unsigned `EEP-7 esr://` payloads, game scaffolds, and all **13** contract WASMs offline via the zero-dependency **`sp8de` CLI (`v2.3.0`)** (`pyproject.toml`, `SecretFirewall` exit-code-`2` key guard), the Strict-CSP **`/pqc` & `/cert` console**, and **`SP8DE Studio v0.8.0`** (`sp8de-agent-0.8.0.vsix` + `/studio/` 3-mode workspace with **Course Episodes 1–7** and **CLI & Audit Lab**).
+3. **Client Verifier, Unified `sp8de` CLI (`v2.4.0`, upgrading `v2.2.0`/`v2.3.0`), `/pqc` Console, Studio (`v0.8.0`) & Contract Binary Pins:** Browser and Android clients (**Casino APK `v2.4.0`**, upgrading `2.1.0-casino-polished`, `examples/sp8de-poker-android/`) verify `crypto/paradice_zk/paradice_verifier_full.wasm` (`74,968 B`, `14` exports, `0` WASI imports, `sha256:b2bb51080d8e559a1ac40eb1269a8851bc74f48dc8ce83ab63b924d43cd5c4e1`, fail-closed ABI v3 in `zk-bls.worker.js`; pre-`C-01` APK baseline `66,234 B` `sha256:a83b7b48d943a6873b0c4d27fa4870ba55a31743cc3b0d04af91ace5d906102f`), with Android's 6-tab UI (**Proof Lab** + 5 games) executing native Zig-compiled `libparadice_verifier_jni.so` (`crypto/paradice_zk/paradice_verifier_full.c`, `< 2 ms` per proof across `arm64-v8a` and `x86_64`). Operators and builders audit host readiness, hardware keys, `SP8DE_QRATCHET_V1` key rings, unsigned `EEP-7 esr://` payloads, game scaffolds, and all **13** contract WASMs offline via the zero-dependency **`sp8de` CLI (`v2.4.0`)** (`pyproject.toml`, `SecretFirewall` exit-code-`2` key guard), the Strict-CSP **`/pqc` & `/cert` console**, and **`SP8DE Studio v0.8.0`** (`sp8de-agent-0.8.0.vsix` + `/studio/` 3-mode workspace with **Course Episodes 1–7** and **CLI & Audit Lab**).
 
 ### 9.2 Deterministic 13-Contract Compiled WASM32 & ABI SHA-256 Lock Matrix (`0` WASI Imports)
 
 | Artifact (`wasm32-freestanding` / ABI) | Deployed Account / Target | Byte Size | Locked SHA-256 Digest |
 | :--- | :--- | :--- | :--- |
 | **`paradice.wasm`** (`106` actions, CT `Ristretto255`) | `paradice.app` | `910,596 B` | `sha256:677f83e1f40e898ed7222b569f9d5cf27634d238d40ea702da8de8642c390657` |
-| **`paradice.abi`** | `paradice.app` | `135,019 B` | `sha256:2b70a5267e80f4ff4c030f85aee7ea273dc4848ac1e3383f93a117d4fd12aa48` |
+| **`paradice.abi`** | `paradice.app` | `132,649 B` | `sha256:b1ecb2bca38d665c0ae18d2d140075f4e4f8fc42f9cf92c28d66304cd8a41f7b` |
 | **`qrandom_paradice.wasm`** (`46` actions, CT `Ristretto255`) | `qrandom.para` | `222,288 B` | `sha256:ec627f1e639f57e2e9de89c715266bc6beacd2fffa566267158d952aca501b93` |
-| **`qrandom_paradice.abi`** | `qrandom.para` | `31,052 B` | `sha256:a87e1c36f09e1740118a063a9a63caa4362aa8d5ef0172c21c122b0d3f5d6b0c` |
+| **`qrandom_paradice.abi`** | `qrandom.para` | `48,473 B` | `sha256:3388bbc051a90a0ff8c8967b7084f6381811d619e1a4a3d860c45bdb566ddf6c` |
 | **`sp8de_roulette.wasm`** (`13` actions) | `spade.roul` | `68,930 B` | `sha256:220daead786ecdd255a0cad52671dfed0d4020534ee571611cb1c8437eee92d3` |
-| **`sp8de_roulette.abi`** | `spade.roul` | `10,652 B` | `sha256:58ba85f367166da443fc3e222f1b1575bc89b11df81ad4fce91f0291d912b8c6` |
+| **`sp8de_roulette.abi`** | `spade.roul` | `18,789 B` | `sha256:0728064407567d2a5fd3b5e061cb68784b87bb96fd8b27c25d25282cd03da46e` |
 | **`sp8de_arcade.wasm`** (`20` actions) | `spade.arcade` | `101,826 B` | `sha256:03c81e84bf0c9c04bdd3d3c7c6a56e278d03216f2a05d9a88a6857ebb56a065a` |
-| **`sp8de_arcade.abi`** | `spade.arcade` | `15,654 B` | `sha256:c7715aa6bf7134f40211a13a9615bd441fb0e88d7a58364e1a4b2c6911b7cf36` |
+| **`sp8de_arcade.abi`** | `spade.arcade` | `27,692 B` | `sha256:ae4bdd1b3380b00a71c7f8b950544ce52077d6661d802f5bfb3c557f1961c191` |
 | **`sp8de_blackjack.wasm`** (`21` actions) | `spade.bj21` | `114,193 B` | `sha256:acba44c3d6695e080d2ab98d60ee89b305479345c58f1a44e9074ad926601cdc` |
-| **`sp8de_blackjack.abi`** | `spade.bj21` | `14,553 B` | `sha256:02e00281d1f72017efa85beea87138f3bbe8024c73ba44ec5d7960f0ab273ba2` |
-| **`spade_cert.wasm`** (`12` actions, `SP8DE_QRATCHET_V1` + PKI) | `spade.cert` | `63,710 B` | `sha256:787c0ce66a42d8c323f042443b890bd61588c1634a3335ab60db56300092ee80` |
-| **`spade_cert.abi`** | `spade.cert` | `9,892 B` | `sha256:e505c75e23e70dd76887ad05715a57e6b0217f354210ef1d5aa7fd472947e78f` |
+| **`sp8de_blackjack.abi`** | `spade.bj21` | `23,341 B` | `sha256:acd7adc97997e4f554506323099a24eb835c62e6a78c701f2cc907f2562662b1` |
+| **`spade_cert.wasm`** (`18` actions, `SP8DE_QRATCHET_V1` + PKI) | `spade.cert` | `63,710 B` | `sha256:787c0ce66a42d8c323f042443b890bd61588c1634a3335ab60db56300092ee80` |
+| **`spade_cert.abi`** | `spade.cert` | `17,328 B` | `sha256:f8ce2322596183ae90da3b6a57100cc41bcc7a34c1e3cbbc38c60bd9a9d39212` |
 | **`paradice_verifier_full.wasm`** (`14` exports) | Browser & Android Client | `74,968 B` | `sha256:b2bb51080d8e559a1ac40eb1269a8851bc74f48dc8ce83ab63b924d43cd5c4e1` |
 | **`agentguard.wasm`** (`14` actions) | `spade.guard` | `48,548 B` | `sha256:0ae84616e32c27f5d384d3a98689c45f116ee95413810ce9fbe7990bd4be73a2` |
 | **`l1guardian.wasm`** (`15` actions) | `spade.l1g` / `spade.frost` | `81,678 B` | `sha256:a15d030c57b3ae60d82fa280b254808955e7edad6baf0c6d656f39db2de21e1a` |
@@ -497,7 +499,7 @@ Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`s
 | Closure ID | Subsystem & Invariant | Current Verification Status (December 2026) | Remaining Pre-Mainnet Requirement |
 | :--- | :--- | :--- | :--- |
 | **`C-01`** | `paradice.cpp::rekeyslots` per-slot `PK_{j,s} - PK_{j,0}` `96B` DLEQ (`5,024B` batch) & `SP8DE_EVAL_V2` | **CLOSED IN CODE & TESTED:** Host C++17 (CT `point_scalarmult_ct`), C++20, Python, and `74,968 B` fail-closed WASM 4-way differential suites green (`0` stubs). | Include in external third-party audit scope (`C-07`). |
-| **`C-02`** | `qrandom_paradice` per-batch P-256 sigs + `24h` (`86,400 s`) `rekeygen` cooldown (`genkeyrots`) | **CLOSED IN CODE & TESTED:** `MIN_REKEYGEN_COOLDOWN_SEC = 86400U` & `"SP8DE_REKEYGEN_V1"` verified in CTests. | Live soak verification across multi-host testnet epochs. |
+| **`C-02`** | `qrandom_paradice` per-batch P-256 sigs + `24h` (`86,400 s`) `rekeygen` cooldown (`genkeyrots`) | **CLOSED IN CODE & TESTED:** `MIN_REKEYGEN_COOLDOWN_SEC = 86400U`, `"SP8DE_REKEYGEN_V2"` (`166 B`), and `"SP8DE_QCICADA_SUBMISSION_V2"` verified in CTests. | Live soak verification across multi-host testnet epochs. |
 | **`C-03`** | Multi-operator geographic `QCicada` generator diversity (`>= 3` independent operators) | **IN PROGRESS (TESTNET OPS):** Multi-host streaming active across `sp8de-savanna-testnet-01` and `quantra`. | Enroll $\ge 3$ independent external geographic operators prior to mainnet genesis. |
 | **`C-04`** | Savanna `1.0 s` 2-chain QC parent linkage (`parent_block_id == qc1_block_id` on Spring `finality_data_t`) | **CLOSED IN CODE & TESTED:** Enforced in `p0_daemon/ship_ws_client.py` and `Sp8deQuantumSmartAccount.sol` (`forge test` adversarial parent-mismatch tests green). | Deploy Prague `Sp8deQuantumSmartAccount` verifier suite to public Sepolia & mainnet. |
 | **`C-05`** | Spin & Go `REJECT_LIMIT_U32 = 4,294,000,000` (`2.850000x` RTP) + live `buycred` burn-on-use accounting | **CLOSED IN CODE & TESTED:** Zero modulo bias & atomic credit debit verified in C++17 host tests. | Monitor live testnet `epoch_fee_pool_units` and `spin.lp` solvency telemetry. |
@@ -507,7 +509,7 @@ Shipped in **Spin #4 (`v2.4`)**, standalone `13th` Antelope WASM32 contract **`s
 ---
 
 ### Reproducible Specification & PDF Lock Commands
-Every numeric constant, byte width (`62B` / `72B` / `82B` / `83B` / `84B` / `100B` / `133B` / `138B` / `142B` / `146B` / `183B` / `217B` / `288B`), rejection threshold (`REJECT_LIMIT_U32 = 4,294,000,000` and Roulette `L_37 = 4,294,967,289`), `86,400 s` cooldown, `4000/3000/2000/1000` + `5000` bps split, domain separation string (`SP8DE_POOL_DEV_V1`, `SP8DE_HYBRID_POOL_V1`, `SP8DE_ROULETTE_V1`, `SP8DE_QRATCHET_V1`, `SP8DE_QRING_SLOT_V1`, `SP8DE_QRING_ROTATE_V1`), `G-UNLINK` & `G-QRATCHET` specification, 13-contract WASM SHA-256 digest, and print-ready PDF manifest entry in both flagship papers is continuously asserted against C++17 and Solidity source code in CI via:
+Every numeric constant, byte width (`62B` / `72B` / `75B` / `82B` / `83B` / `84B` / `100B` / `113B` / `138B` / `141B` / `142B` / `146B` / `166B` / `183B` / `217B` / `288B`), rejection threshold (`REJECT_LIMIT_U32 = 4,294,000,000` and Roulette `L_37 = 4,294,967,289`), `86,400 s` cooldown, `4000/3000/2000/1000` + `5000` bps split, domain separation string (`SP8DE_POOL_DEV_V1`, `SP8DE_HYBRID_POOL_V1`, `SP8DE_ROULETTE_V1`, `SP8DE_QRATCHET_V1`, `SP8DE_QRING_SLOT_V1`, `SP8DE_QRING_VERIFY_V1`, `SP8DE_QRING_ROTATE_V1`), `G-UNLINK` & `G-QRATCHET` specification, 13-contract WASM SHA-256 digest, and print-ready PDF manifest entry in both flagship papers is continuously asserted against C++17 and Solidity source code in CI via:
 
 ```bash
 python3 scripts/verify_paper_constants.py

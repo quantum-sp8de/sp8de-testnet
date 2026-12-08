@@ -1,0 +1,1231 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "activateshoe",
+      "base": "",
+      "fields": [
+        {
+          "name": "dealer",
+          "type": "name"
+        },
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "h_shoe",
+          "type": "checksum256"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "approved_pool_device",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "is_salted",
+          "type": "bool"
+        },
+        {
+          "name": "pubkey_r1",
+          "type": "public_key"
+        },
+        {
+          "name": "commitment_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "approvedev",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "is_salted",
+          "type": "bool"
+        },
+        {
+          "name": "pubkey_r1",
+          "type": "public_key"
+        },
+        {
+          "name": "commitment_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "new_min_quorum_k",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "arcade_session_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "allowed_actions_mask",
+          "type": "uint32"
+        },
+        {
+          "name": "transfer_rights",
+          "type": "uint8"
+        },
+        {
+          "name": "ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_cumulative_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_wagered_spx",
+          "type": "int64"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "authsession",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "session_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "ttl_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bj_balance_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "balance_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bj_hand_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "base_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "total_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "is_split",
+          "type": "bool"
+        },
+        {
+          "name": "active_box",
+          "type": "uint8"
+        },
+        {
+          "name": "box0_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "box1_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "box0_stake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "box1_stake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "dealer_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "gross_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "vault_delta_spx",
+          "type": "int64"
+        },
+        {
+          "name": "phase",
+          "type": "uint8"
+        },
+        {
+          "name": "insurance_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "action_deadline",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "bj_hand_settle_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "is_split",
+          "type": "bool"
+        },
+        {
+          "name": "box0_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "box1_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "dealer_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "total_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "gross_payout_spx",
+          "type": "int64"
+        },
+        {
+          "name": "rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "vault_delta_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bj_shoe_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "dealer",
+          "type": "name"
+        },
+        {
+          "name": "h_shoe",
+          "type": "checksum256"
+        },
+        {
+          "name": "shoe_seed_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "n_pool",
+          "type": "checksum256"
+        },
+        {
+          "name": "committed_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "min_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "cut_card_index",
+          "type": "uint16"
+        },
+        {
+          "name": "cursor",
+          "type": "uint16"
+        },
+        {
+          "name": "active_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "dealt_cards",
+          "type": "bytes"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "bj_shoe_verify_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "dealer",
+          "type": "name"
+        },
+        {
+          "name": "cards_dealt",
+          "type": "uint16"
+        },
+        {
+          "name": "h_shoe",
+          "type": "checksum256"
+        },
+        {
+          "name": "derived_seed",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "bj_table_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "min_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_exposure_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "vault_balance_spx",
+          "type": "int64"
+        },
+        {
+          "name": "locked_liability_spx",
+          "type": "int64"
+        },
+        {
+          "name": "hands_completed",
+          "type": "uint64"
+        },
+        {
+          "name": "shoes_verified",
+          "type": "uint64"
+        },
+        {
+          "name": "cumulative_wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_paid_spx",
+          "type": "int64"
+        },
+        {
+          "name": "cumulative_rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "entropy_policy",
+          "type": "table_entropy_policy"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "blackjack_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "next_table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "accrued_rake_spx",
+          "type": "int64"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "claimrake",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "commitshoe",
+      "base": "",
+      "fields": [
+        {
+          "name": "dealer",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shoe_seed_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "cut_card_index",
+          "type": "uint16"
+        },
+        {
+          "name": "shares_commit",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "createtable",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "min_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_bet_spx",
+          "type": "int64"
+        },
+        {
+          "name": "max_exposure_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "rake_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "initial_vault_spx",
+          "type": "int64"
+        },
+        {
+          "name": "entropy_policy",
+          "type": "table_entropy_policy"
+        }
+      ]
+    },
+    {
+      "name": "dealbj",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "dealbjs",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "wager_spx",
+          "type": "int64"
+        },
+        {
+          "name": "session_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "device_entropy_share",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "device_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "raw_entropy_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "doublebj",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "entropy_draw_bundle",
+      "base": "",
+      "fields": [
+        {
+          "name": "public_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "table_salt_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "device_shares",
+          "type": "device_entropy_share[]"
+        }
+      ]
+    },
+    {
+      "name": "evbjhand",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "bj_hand_settle_event"
+        }
+      ]
+    },
+    {
+      "name": "evshoesettle",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "bj_shoe_verify_event"
+        }
+      ]
+    },
+    {
+      "name": "expirehand",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "hitbj",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "insurebj",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "openshoe",
+      "base": "",
+      "fields": [
+        {
+          "name": "dealer",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "h_shoe",
+          "type": "checksum256"
+        },
+        {
+          "name": "shoe_seed_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "cut_card_index",
+          "type": "uint16"
+        },
+        {
+          "name": "entropy_draw",
+          "type": "entropy_draw_bundle"
+        }
+      ]
+    },
+    {
+      "name": "pausetable",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "revealshoe",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "shoe_id",
+          "type": "uint64"
+        },
+        {
+          "name": "shoe_312b",
+          "type": "bytes"
+        },
+        {
+          "name": "salt_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "dealer_secret_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "revokedev",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "slot_id",
+          "type": "uint8"
+        },
+        {
+          "name": "new_min_quorum_k",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "revokesess",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "setchainid",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "splitbj",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "standbj",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "supplycards",
+      "base": "",
+      "fields": [
+        {
+          "name": "dealer",
+          "type": "name"
+        },
+        {
+          "name": "hand_id",
+          "type": "uint64"
+        },
+        {
+          "name": "cards",
+          "type": "bytes"
+        },
+        {
+          "name": "card_salts",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "merkle_proofs",
+          "type": "checksum256[]"
+        }
+      ]
+    },
+    {
+      "name": "table_entropy_policy",
+      "base": "",
+      "fields": [
+        {
+          "name": "entropy_mode",
+          "type": "uint8"
+        },
+        {
+          "name": "min_staked_spx",
+          "type": "int64"
+        },
+        {
+          "name": "min_quality_eff_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "min_quorum_k",
+          "type": "uint8"
+        },
+        {
+          "name": "salt_is_committed",
+          "type": "bool"
+        },
+        {
+          "name": "table_salt_or_commit",
+          "type": "checksum256"
+        },
+        {
+          "name": "last_public_pool_id",
+          "type": "uint64"
+        },
+        {
+          "name": "approved_devices",
+          "type": "approved_pool_device[]"
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "base": "",
+      "fields": [
+        {
+          "name": "player",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "withdrawlp",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "table_id",
+          "type": "uint64"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "activateshoe",
+      "type": "activateshoe",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "approvedev",
+      "type": "approvedev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "authsession",
+      "type": "authsession",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimrake",
+      "type": "claimrake",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "commitshoe",
+      "type": "commitshoe",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "createtable",
+      "type": "createtable",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "dealbj",
+      "type": "dealbj",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "dealbjs",
+      "type": "dealbjs",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "doublebj",
+      "type": "doublebj",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evbjhand",
+      "type": "evbjhand",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evshoesettle",
+      "type": "evshoesettle",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "expirehand",
+      "type": "expirehand",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "hitbj",
+      "type": "hitbj",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "insurebj",
+      "type": "insurebj",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "openshoe",
+      "type": "openshoe",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pausetable",
+      "type": "pausetable",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revealshoe",
+      "type": "revealshoe",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokedev",
+      "type": "revokedev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokesess",
+      "type": "revokesess",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setchainid",
+      "type": "setchainid",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "splitbj",
+      "type": "splitbj",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "standbj",
+      "type": "standbj",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "supplycards",
+      "type": "supplycards",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdraw",
+      "type": "withdraw",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdrawlp",
+      "type": "withdrawlp",
+      "ricardian_contract": ""
+    }
+  ],
+  "tables": [
+    {
+      "name": "balances",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bj_balance_row"
+    },
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "blackjack_config"
+    },
+    {
+      "name": "hands",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bj_hand_row"
+    },
+    {
+      "name": "sessions",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "arcade_session_row"
+    },
+    {
+      "name": "shoes",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bj_shoe_row"
+    },
+    {
+      "name": "tables",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bj_table_row"
+    }
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

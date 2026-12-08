@@ -1,0 +1,6 @@
+/* SP8DE Print Page Box — Crisp White-Blue (#FFFFFF / #F6F9FC) */
+@page {
+  size: A4 portrait;
+  margin: 13mm 14mm 14mm 14mm;
+  background: #FFFFFF;
+}

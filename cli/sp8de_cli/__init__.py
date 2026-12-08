@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unified Installable `sp8de` CLI (`v2.3.0`) — Zero-Key-Visibility Developer & Operator Suite."""
+"""Unified Installable `sp8de` CLI (`v2.4.0`) — Zero-Key-Visibility Developer & Operator Suite."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 
 CANONICAL_CHAIN_ID: str = "5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9"
 M8_FROZEN_TOTAL_FILES: int = 25

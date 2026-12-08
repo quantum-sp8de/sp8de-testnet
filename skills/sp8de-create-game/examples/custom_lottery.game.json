@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "license": "Apache-2.0",
+  "slug": "custom_lottery",
+  "contract_account": "spade.lotto",
+  "pascal_name": "CustomLottery",
+  "display_name": "Quantum Multi-Tier Jackpot Lottery",
+  "archetype": "lottery",
+  "domain_tag": "SP8DE_LOTTERY_V1",
+  "outcome_modulus": 100000,
+  "reject_limit": 4294900000,
+  "house_edge_bps": 100,
+  "rake_bps": 0,
+  "max_exposure_bps": 2500,
+  "min_bet_units": 10000,
+  "max_bet_units": 20000000,
+  "initial_vault_units": 50000000000,
+  "default_pool_mode": 0,
+  "min_public_stake_units": 1000000000,
+  "min_public_quality_bps": 9500,
+  "min_quorum_k": 1,
+  "session_permission": "spade.play",
+  "max_session_ttl_sec": 7200,
+  "utility_credit_posture": "prepaid non-transferable utility credits with stable utility pricing",
+  "lottery_tiers": [
+    { "tier_id": 0, "name": "GRAND_JACKPOT_EXACT", "range_start": 0, "range_end": 1, "gross_mult_bps": 25000000 },
+    { "tier_id": 1, "name": "SECOND_PRIZE_BAND", "range_start": 1, "range_end": 26, "gross_mult_bps": 1000000 },
+    { "tier_id": 2, "name": "THIRD_PRIZE_BAND", "range_start": 26, "range_end": 526, "gross_mult_bps": 200000 },
+    { "tier_id": 3, "name": "FOURTH_PRIZE_BAND", "range_start": 526, "range_end": 10526, "gross_mult_bps": 84000 }
+  ]
+}

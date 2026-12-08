@@ -41,7 +41,7 @@
   <text x="60" y="358" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="12.5" font-weight="800">spade.arcade · 101,826 B WASM</text>
   <text x="60" y="384" fill="#ffffff" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="15" font-weight="700">Фотонный 16-битный Plinko и Feldman VSS Crash</text>
   <text x="60" y="408" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Plinko (8R / 12R / 16R): траектория из 16 бит света b0..b15</text>
-  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Quantum Crash: обратная CDF на __uint128_t (99.00% RTP)</text>
+  <text x="60" y="429" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Quantum Crash: обратная CDF на 128-bit (99.00% RTP)</text>
   <text x="60" y="450" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Неотменяемый сид Feldman (t, n) VSS + кэшаут @spade.play</text>
   <text x="60" y="471" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="12">• Поддержка всех 4 режимов EntropyPoolMode (0..3)</text>
   <text x="60" y="498" fill="#f3d678" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">sha256:03c81e8423fec58b392f6754522a15b9... · 250k+ фаззинг</text>
@@ -80,5 +80,5 @@
   <text x="984" y="470" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Навык sp8de-create-game + Курс (эпизоды 1–7)</text>
   <text x="984" y="490" fill="#cbd5e1" font-family="Inter, DejaVu Sans, Segoe UI, sans-serif" font-size="11.8">• Офлайн sp8de CLI v2.2.0 и 100k аудитор игр</text>
 
-  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Примечание: текущие файлы v2.2 (sp8de_roulette/arcade/blackjack.wasm) развёртываются на валидные имена Antelope (spade.roul, spade.arcade, spade.bj21) в Spin #4.</text>
+  <text x="44" y="556" fill="#94a3b8" font-family="JetBrains Mono, DejaVu Sans Mono, Consolas, monospace" font-size="11">Примечание: текущие файлы v2.2 (sp8de_roulette/arcade/blackjack.wasm) развёртываются на валидные имена Antelope (spade.roul, spade.arcade, spade.bj21) на Savanna.</text>
 </svg>

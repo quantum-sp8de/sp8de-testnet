@@ -1,24 +1,27 @@
-# SP8DE Savanna Public Testnet
+# SP8DE Savanna Public Testnet (`v2.5.0`)
 
-Start building and testing on the **SP8DE** quantum-entropy gaming blockchain — an
-[Antelope Spring 1.0.3 (Savanna)](https://github.com/AntelopeIO/spring) chain secured
-by a fleet of **QCicada** photonic QRNG hardware sticks.
+Start building and testing on the **SP8DE** quantum-entropy Layer-1 blockchain — an
+[Antelope Spring 1.0.3 (Savanna)](https://github.com/AntelopeIO/spring) chain (`1.0 s` BLS12-381 finality)
+secured by **QCicada** photonic QRNG hardware sticks and continuous post-quantum key ratchets.
 
-This repository contains everything a *new user* needs to get on the testnet — and
-**deliberately does not yet contain the smart contracts** (those stay closed during the
-first testnet week and will be published separately).
+This repository contains everything a developer, validator, generator operator, or AI agent needs
+to join the public testnet, verify every cryptographic proof, and build provably fair games — including
+the **6-game Paradice C++17 smart-contract suite** (now featuring **Grandmaster Quantum Chess `spade.chess`**),
+the unified `sp8de` CLI (`v2.5.0`) & JavaScript/TypeScript SDK, 20+ agent skills, and the complete
+multi-language **White Paper v5.3 & 11-Language Canonical Monograph Suite**.
 
-> **Testnet week 1.** Live chain ID:
-> `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`
+> **Custody/core contracts** (`l1guardian`, `agentguard`, `sp8de_htlc`, `spade.cert`, `spxmigrate`) remain closed during the initial public testnet phase; **External Pre-Mainnet Security Audit (`C-07`):** `OPEN — NOT YET COMPLETED`.
+> **Live Savanna Testnet Chain ID:** `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`
 
 ## Start testing in 60 seconds
 
 | Step | Where |
 |---|---|
 | 1. Create a free account + get SPX | <https://faucet.testnet.sp8de.com> (1-click Hashcash PoW, ~100 SPX) |
-| 2. Play the demo games | <https://app.testnet.sp8de.com/arcade/> |
-| 3. Watch the network | <https://explorer.testnet.sp8de.com> |
-| 4. Full walkthrough | [`JOIN_TESTNET.md`](JOIN_TESTNET.md) |
+| 2. Play the 6-game Paradice Suite (incl. Quantum Chess) | <https://app.testnet.sp8de.com/arcade/> |
+| 3. Inspect blocks, QRN pool, & all paper editions (HTML + PDF) | <https://explorer.testnet.sp8de.com> · <https://explorer.testnet.sp8de.com/whitepaper/> |
+| 4. Download Android Arena APK (`v2.5.0`) | <https://app.testnet.sp8de.com/apk/> |
+| 5. Full joiner walkthrough | [`JOIN_TESTNET.md`](JOIN_TESTNET.md) |
 
 Network endpoints:
 
@@ -26,18 +29,23 @@ Network endpoints:
 |---|---|
 | Chain RPC | `https://rpc.testnet.sp8de.com` |
 | P2P | `p2p.testnet.sp8de.com:9876` |
-| WebSocket (SHiP) | `wss://ws.testnet.sp8de.com` |
-| DevReg (device enrollment) | `https://devreg.testnet.sp8de.com` |
+| WebSocket (SHiP / P0 BLS stream) | `wss://ws.testnet.sp8de.com/ws/paradice` |
+| DevReg (QCicada `<HBBI` enrollment CA) | `https://devreg.testnet.sp8de.com` |
 | Faucet | `https://faucet.testnet.sp8de.com` |
-| Explorer | `https://explorer.testnet.sp8de.com` |
+| Explorer & Papers Portal | `https://explorer.testnet.sp8de.com` |
+| Paradice Web Arena & `/build` Hub | `https://app.testnet.sp8de.com` |
 
 ## What's in this repo
 
 ```
-├── JOIN_TESTNET.md      # the full joiner guide (PATH A node / PATH B generator)
-├── skills/              # 20 agent skills — run a node, stream a QCicada, build a game, …
-├── white-papers/        # white paper v5 source (markdown): yellow paper, audit, bots & agents
-└── node-bundle/         # ready-made observer-node bundle (Linux + systemd)
+├── JOIN_TESTNET.md      # full joiner guide (PATH A observer/validator node / PATH B QCicada generator)
+├── contracts/           # C++17 Antelope game smart contracts (paradice, qrandom_paradice, sp8de_roulette,
+│                        #   sp8de_arcade, sp8de_blackjack, sp8de_chess, lottery, sp8de_game_sdk)
+├── cli/                 # unified `sp8de` CLI v2.5.0 (`sp8de game chess`, `esr://` builders, doctor) + JS/TS SDK
+├── skills/              # 20+ AI agent skills — run a node, enroll a QCicada, build a game, connect an agent wallet
+├── white-papers/        # White Paper v5.3 (EN/RU/DE/ZH), Yellow Paper Formal, Audit Dossier v2.2,
+│                        #   Bots & Agents v5.3, and 11-language Canonical & Narrative Monographs (MD + HTML)
+└── node-bundle/         # ready-made keyless Savanna observer-node bundle (Linux + systemd)
 ```
 
 ### Run an observer node
@@ -49,27 +57,13 @@ sudo ./deploy_quantra_node.sh
 # converges to the public seed in minutes; loopback RPC on 127.0.0.1:8888
 ```
 
-The node is **keyless** — it validates and serves RPC/SHiP but cannot produce blocks.
+### Play or verify Grandmaster Quantum Chess (`spade.chess` / `SP8DE_CHESS_SPIN_V1`)
 
-### Contribute quantum entropy (own a QCicada stick)
+```bash
+PYTHONPATH=cli python3 -m sp8de_cli game chess --self-test
+PYTHONPATH=cli python3 -m sp8de_cli game chess --mode ai-vs-ai --max-plies 20
+```
 
-See [`skills/sp8de-run-generator`](skills/sp8de-run-generator/SKILL.md) — probe → allowlist →
-DevReg enrollment → `reggenerator` → continuous `randpool` streaming.
+## Security posture
 
-### Build a game
-
-See [`skills/sp8de-create-game`](skills/sp8de-create-game/SKILL.md) and the
-`/build` developer hub at <https://app.testnet.sp8de.com/build/>.
-
-## White papers
-
-- `white-papers/white-paper-v5/SP8DE_Technical_Yellow_Paper_v5.md` — protocol & consensus
-- `white-papers/white-paper-v5/SP8DE_Smart_Contract_Audit_v5.3.md` — contract security
-- `white-papers/white-paper-v5/SP8DE_Bots_and_Agents_Paper_v5.3.md` — autonomous players
-- `white-papers/white-paper-v5/chapters/` — narrative chapters (EN/DE/RU)
-
-## Security posture (brief)
-
-SP8DE is designed around **zero-key-visibility**: no private key ever transits a web
-gateway, CLI, or AI agent (`SecretFirewall` rejects WIF / `PVT_*` / PEM / BIP-39 before
-logs or prompts). Testnet utility credits (`4,QRC`) are prepaid and non-transferable.
+SP8DE enforces **Zero-Key-Visibility (`HR-01`)**: no private key ever transits a web gateway, CLI `argv`, or AI agent (`SecretFirewall` rejects WIF / `PVT_*` / PEM / BIP-39 before logs or prompts, and all token/stake/session actions emit unsigned EEP-7 `esr://` URIs). Balances on `quant.random` / `qrandom.para` (`4,QRC`) operate strictly as **prepaid non-transferable utility credits** with **stable utility pricing**.

@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SP8DE — Von Knochenorakeln zum Quantenlicht (Narratives &amp; Wissenschaftliches Whitepaper v5.1)</title>
+  <link rel="stylesheet" href="assets/wp-v51-legacy.css" />
+</head>
+<body>
+  <article class="page-shell">
+
+    <header class="doc-header">
+      <div class="kicker">SP8DE-Protokoll · Narratives &amp; Wissenschaftliches Whitepaper · Version 5.1 (DE)</div>
+      <h1 class="doc-title">Von Knochenorakeln zum Quantenlicht</h1>
+      <p class="doc-subtitle">
+        Die fünftausendjährige Suche nach dem unbestechlichen Los, Physik und Mathematik dealerlosen Spiels
+        und ein souveräner physischer Vertrauensanker für das autonome Zeitalter
+      </p>
+      <div class="meta-bar">
+        <span><strong>Ausgabe:</strong> November 2026</span>
+        <span><strong>Konsens:</strong> Antelope Spring 1.0+ Savanna (0,5-s-Blöcke · 1,0-s-BLS12-381-Finalität)</span>
+        <span><strong>Obergrenze:</strong> 8.888.888.888,0000 SPX (ohne Nachprägerecht)</span>
+        <span><strong>Domains:</strong> sp8de.com · qrng.xyz</span>
+      </div>
+    </header>
+
+    <div class="epigraphs">
+      <blockquote>
+        „Gott würfelt nicht.“ — „Einstein, hör auf, Gott vorzuschreiben, was er mit seinen Würfeln zu tun hat.“
+        <cite>Albert Einstein &amp; Niels Bohr, 1926</cite>
+      </blockquote>
+      <blockquote>
+        „Jeder, der versucht, Zufallszahlen auf deterministischem Weg zu erzeugen, lebt selbstverständlich im Stande der Sünde.“
+        <cite>John von Neumann, 1951</cite>
+      </blockquote>
+      <blockquote>
+        „PICTOS VICTOS · HOSTIS DELETA · LVDITE SECVRI — Der Feind ist vernichtet; spielt in Sicherheit.“
+        <cite>Inschrift des römischen Bronze-Würfelturms aus dem 4. Jahrhundert (Turricula von Vettweiß-Froitzheim)</cite>
+      </blockquote>
+    </div>
+
+    <nav class="toc" aria-label="Inhaltsverzeichnis">
+      <div class="toc-title">Inhaltsverzeichnis</div>
+      <ol>
+        <li><a href="#prologue">Prolog — Fünf Jahrtausende auf der Suche nach einem unbestechlichen Würfel</a></li>
+        <li><a href="#crises">Warum öffentliche Orakel nicht genügen: fünf konvergierende Krisen der autonomen Ära</a></li>
+        <li><a href="#physics">Born’sche Photonik, vierstufiges statistisches Immunsystem und exaktes Verwerfungsverfahren</a></li>
+        <li><a href="#savanna">Ein-Sekunden-Steinfinalität: bilineare Paarungen und Zweiketten-Quorumzertifikate</a></li>
+        <li><a href="#colosseum">Das Paradice-Quantenkolosseum und Sechs-Schlösser-Mental-Poker auf Ristretto255</a></li>
+        <li><a href="#economics">Gläserne Tresore, Viertel-Kelly-Gesetz und Beweis des Anti-Throw-Theorems</a></li>
+        <li><a href="#ai-rails">Der unsichtbare Tresor: stringfreie KI-Scheuklappen, brückenfreie L1-Schienen &amp; Post-Quanten-Schutz</a></li>
+        <li><a href="#epilogue">Epilog — Drei Horizonte, verifizierte Ingenieursrealität und rechtlicher Rahmen</a></li>
+      </ol>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- PROLOG                                                                -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="prologue">
+      <div class="chapter-label">Prolog · Geschichte &amp; Erste Prinzipien</div>
+      <h2>Fünf Jahrtausende auf der Suche nach einem unbestechlichen Würfel</h2>
+
+      <p>
+        Lange bevor die Menschheit Goldmünzen prägte, Verfassungen niederschrieb oder auch nur einen einzigen Satz
+        der Wahrscheinlichkeitstheorie herleitete, griff sie in den Staub und hob das Sprungbein eines Schafes auf.
+        Der vierseitige <em>Astragalus</em> (Knöchelknochen), ausgegraben in bronzezeitlichen Werkstätten von
+        Schahr-e Suchte im Iran (um 3300 v. Chr.), in der Indus-Metropole Mohenjo-Daro (um 2500 v. Chr.) und im
+        Königsfriedhof von Ur (um 2600 v. Chr.), war der älteste physische Zufallsgenerator unserer Zivilisation.
+        Für das antike Denken war ein unvorhersehbarer Wurf niemals bloßes Rauschen. Er war <em>Kleromantie</em>:
+        der einzige schmale Kanal, durch den das Schicksal ohne menschliche Parteilichkeit sprechen konnte.
+      </p>
+
+      <p>
+        Im klassischen Athen wurde physischer Zufall sogar zum Rückgrat der Demokratie. Die Athener misstrauten
+        Wahlen als von Natur aus oligarchisch — zu leicht käuflich durch Reichtum, Herkunft und Rhetorik. Wahre
+        bürgerliche Gleichheit (<em>Isonomie</em>) verlangte das Losverfahren, und um das Los gegen Bestechung zu
+        sichern, konstruierte Athen den ersten Korruptionsschutz-Hardware-Zufallsgenerator der Geschichte: das
+        steinerne <em>Kleroterion</em>, das gemischte schwarze und weiße Kugeln durch ein blickdichtes Bronzerohr
+        fallen ließ, um Bürger-Lostäfelchen (<em>Pinakia</em>) den Geschworenengerichten und dem Rat der Fünfhundert
+        zuzuweisen.
+      </p>
+
+      <p>
+        Doch überall, wo das Los über Kronen oder Münzen entschied, betrat im nächsten Zug der Betrüger die Bühne.
+        Das altindische Epos <em>Mahabharata</em> bewahrt die schärfste Warnung der Menschheitsgeschichte vor
+        manipuliertem Zufall: im <em>Sabha Parva</em> verspielt König Yudhishthira sein Reich, seine Brüder und
+        Königin Draupadi gegen Shakuni, dessen gezinkte Würfel fielen, wie er es befahl — ein einziger kompromittierter
+        Zufallsgenerator entfachte den verheerenden Kurukshetra-Krieg. Entlang des römischen Limes bergen
+        Archäologen bis heute mit Blei beschwerte und abgeschliffene <em>Tesserae</em>. Rom antwortete nicht mit
+        Schwüren, sondern mit mechanischer Sicherheitstechnik: der bronzenen <em>Turricula</em> von
+        Vettweiß-Froitzheim aus dem 4. Jahrhundert, einem Würfelturm mit inneren Prallstufen und Glöckchen, der
+        jeder Fingerfertigkeit die Kontrolle nahm — geziert von der Losung <em>LVDITE SECVRI</em>: „Spielt in
+        Sicherheit“.
+      </p>
+
+      <p>
+        Bemerkenswerterweise entdeckten Weissagungstraditionen auf drei Kontinenten unabhängig voneinander, wie
+        man chaotische physische Prozesse in reine Binärzustände destilliert. Das chinesische <em>I Ging</em>
+        reduzierte fünfzig Schafgarbenstängel über ein rekursives Modulo-4-Verfahren auf sechs geschichtete ganze
+        oder unterbrochene Linien — exakt 2<sup>6</sup> = 64 binäre Hexagramme. Das westafrikanische
+        <em>Ifá</em>-Orakel der Yoruba warf heilige Palmkerne oder eine achtgliedrige <em>Opélé</em>-Kette in
+        2<sup>8</sup> = 256 binäre <em>Odù</em> — ein antikes 8-Bit-Byte. Die islamische Geomantie (<em>Ilm
+        ar-Raml</em>) gewann aus blinden Strichen im Sand ungerade/gerade Parität über vier Reihen:
+        2<sup>4</sup> = 16 Vier-Bit-Figuren. Im Jahr 1703 erhielt Gottfried Wilhelm Leibniz — unmittelbar nach der
+        Formulierung der binären Arithmetik — Fu Xis <em>I-Ging</em>-Tafel aus Peking und staunte: Drei Jahrtausende
+        vor dem ersten Transistor hatte ein altes Zufallsorakel die exakten Binärzahlen von <code>000000</code> (0)
+        bis <code>111111</code> (63) indiziert.
+      </p>
+
+      <p>
+        Allmählich bändigte die Mathematik das Glücksrad. Um 1564 verfasste der Renaissance-Arzt und leidenschaftliche
+        Spieler Gerolamo Cardano <em>Liber de Ludo Aleae</em> und definierte Ergebnisräume sowie gezinkte Würfel.
+        1654 lösten Blaise Pascal und Pierre de Fermat in fünf Briefen das Teilungsproblem und begründeten
+        Wahrscheinlichkeitstheorie und Erwartungswert. Dann zertrümmerte die Physik des 20. Jahrhunderts Newtons
+        Uhrwerk-Determinismus. Albert Einstein protestierte, Gott würfle nicht, während Nobelpreisträger Wolfgang
+        Pauli fünfundzwanzig Jahre lang mit Carl Gustav Jung über akausale Quantenereignisse und das <em>I Ging</em>
+        korrespondierte. 1951 warnte John von Neumann, jeder Computer, der Zufall durch deterministische Arithmetik
+        vortäusche, lebe „im Stande der Sünde“. 1981 stellte Manuel Blum in <em>Coin Flipping by Telephone</em> das
+        zentrale kryptografische Rätsel des vernetzten Zeitalters: Wie können einander misstrauende Fremde über eine
+        feindliche Leitung eine Münze werfen — oder verdeckte Spielkarten geben —, wenn niemand den bronzenen
+        Würfelturm berühren kann? Schließlich erhielten Alain Aspect, John Clauser und Anton Zeilinger 2022 den
+        Physik-Nobelpreis für schlupflochfreie Bell-Tests mit verschränkten Photonen: Lokale verborgene Variablen
+        existieren nicht. Auf ihrer tiefsten subatomaren Ebene ist die Natur irreduzibel nicht-deterministisch.
+      </p>
+
+      <div class="callout">
+        <div class="callout-title">Das Paradoxon des Jahres 2026</div>
+        Die Physik hat der Zivilisation eine unknackbare, in jeden Lichtstrahl eingewobene Entropiequelle geschenkt,
+        und die moderne Kryptografie beweist, dass sechs Fremde ein Kartendeck ohne Dealer mischen können. Dennoch
+        ist fast die gesamte digitale Ökonomie zu Shakunis Würfeln zurückgekehrt: schwache Software-Seeds kosten
+        Wallets Milliarden, geschlossene Pokerserver sehen Karten im Arbeitsspeicher, Cross-Chain-Brücken verleihen
+        kleinen Gremien eine Token-Druckerpresse, und autonome KI-Agenten halten ungeschützte Privatschlüssel neben
+        nicht vertrauenswürdigem Webtext.
+        <strong>SP8DE ist das digitale Kleroterion und die photonische Turricula des 21. Jahrhunderts, die diesen fünftausendjährigen Bogen vollenden.</strong>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KAPITEL 1                                                             -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="crises">
+      <div class="chapter-label">Kapitel 1 · Problemstellung</div>
+      <h2>Warum öffentliche Orakel nicht genügen: fünf konvergierende Krisen</h2>
+
+      <p>
+        Jeder erfahrene Ingenieur und institutionelle Kapitalgeber stellt vorab eine messerscharfe Frage:
+        <em>„Kryptografische VRF-Orakel wie Chainlink VRF, Pyth Entropy und drand liefern bereits günstig und im
+        großen Maßstab. Warum braucht die Welt eine quantenverankerte Layer-1-Blockchain?“</em>
+      </p>
+
+      <p>
+        Die ehrliche Antwort ist struktureller Natur. Ein öffentliches VRF erzeugt eine <em>öffentliche</em>
+        Zufallszahl — es löst lediglich einen schmalen Ausschnitt einer fünfteiligen Systemkrise, die digitales
+        Gaming, dezentrale Finanzen und autonome KI gleichzeitig trifft. Selbst in Kombination mit einem
+        Hash-basierten <em>Commit-Reveal</em>-Verfahren kann ein öffentlicher Zufalls-Seed auf einem öffentlichen
+        Ledger allein keine gegenseitig verborgenen, kollisionsfreien Poker-Hole-Cards ausgeben: Leiten Spieler
+        ihre Karten unabhängig aus ihren eigenen unenthüllten Geheimnissen ab, können zwei Plätze exakt dasselbe
+        Pik-Ass ziehen; werden die Geheimnisse hingegen kombiniert, um ein gemeinsames 52-Karten-Deck ohne
+        Zurücklegen zu mischen, sieht jeder, der den kombinierten Seed zusammensetzt, sämtliche Karten — womit ein
+        spähender zentraler Dealer zurückkehrt (oder das Vertrauen in die Kartengeheimhaltung auf ein externes
+        Schwellenwert-MPC-Komitee bzw. eine Hardware-TEE verlagert wird). Jede externe spähende Instanz lässt sich
+        nur durch algebraische Mehrparteien-Kryptografie eliminieren — etwa kommutatives ElGamal-Mental-Poker, bei
+        dem die am Tisch sitzenden Spieler selbst die Schlüssel halten. Ebenso wenig kann ein VRF atomare
+        Haussolvenz garantieren, Prägerechte von Cross-Chain-Brücken entziehen oder ein per Prompt-Injection
+        manipuliertes Sprachmodell davon abhalten, die Kasse seines Eigentümers leerzuräumen.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th class="wp-col-22">Systemkrise</th>
+            <th class="wp-col-34">Reale Vorfälle &amp; Schäden</th>
+            <th class="wp-col-44">Warum klassische VRFs, Casinos &amp; Brücken scheitern</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Schwache Seeds &amp; stille PRNG-Rückfälle</strong></td>
+            <td><em>Randstorm</em> ($1,4–2,1 Mrd. gefährdet), <em>Profanity</em> ($160 Mio.), <em>Milk Sad</em> (32-Bit-Zeit-Seed), <em>PuTTY</em> (CVE-2024-31497, 9-Bit-Nonce-Bias), <em>EOS.WIN</em> (170.503 EOS), <em>Meebits</em> ($765 Tsd.).</td>
+            <td>Software-Generatoren versagen lautlos durch VM-Klon-Monokultur, <code>Math.random()</code>-Degradation oder vorhersagbare Blockheader. Enterprise-QRNG-Boxen bleiben geschlossene Blackboxes einzelner Hersteller ohne öffentliche Laufzeit-Quarantäne.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Spähende Dealer &amp; Spielmanipulation</strong></td>
+            <td>Zentrale Pokerserver lesen Hole Cards im RAM; verdeckte Bot-Ringe melken menschliche Tische; Teilreserve-Casinos verschleiern Insolvenz; Bot-Betreiber wetten <em>gegen</em> eigene Bots und werfen Partien absichtlich weg.</td>
+            <td>Öffentliche VRFs können — selbst mit Hash-<em>Commit-Reveal</em> — keine kollisionsfreien geheimen Karten ohne spähenden Dealer, externes MPC/FHE-Komitee oder vertrauenswürdige TEE ausgeben; nur spielergehaltenes algebraisches Mental-Poker beseitigt jede externe spähende Partei. Naive Prognosemärkte machen Selbstsabotage zudem mathematisch lukrativ.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Endlos-Mint-Brücken als Honigtöpfe</strong></td>
+            <td><em>Ronin</em> ($624 Mio.), <em>Wormhole</em> ($325 Mio.), <em>Multichain</em> ($126 Mio.+), <em>Harmony</em> ($100 Mio.).</td>
+            <td>Lock-and-Mint-Brücken bündeln Milliarden hinter kleinen Multisigs mit buchstäblicher <code>mint()</code>-Druckerpresse; die Kompromittierung eines Komitees leert das gesamte Ökosystem.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Ungeschützte KI-Schlüssel &amp; Prompt-Injection</strong></td>
+            <td>Abgegriffene <code>.env</code>-Schlüssel aus Bot-Containern; indirekte Prompt-Injection (XPIA) über Chat oder Memos löst unbegrenzte <code>setApprovalForAll</code>- oder Permit2-Abflüsse aus.</td>
+            <td>Jede Architektur, in der nicht vertrauenswürdige natürliche Sprache dieselbe Vertrauensdomäne wie private Signaturschlüssel teilt, besitzt keine mathematische Obergrenze für Totalschäden.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Post-Quanten-Abgriff &amp; Deepfake-Zeit</strong></td>
+            <td>Harvest-Now-Decrypt-Later-Archivierung (HNDL) klassischer Schlüsselaustausche; generative Medien untergraben das Vertrauen in private Server-Zeitstempel.</td>
+            <td>Einzelne klassische Beacons bieten weder NIST-FIPS-203-Post-Quanten-Schlüsselkapselung noch Mehrchip-Schwellenwert-Entropie mit Subsekunden-Finalität.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        SP8DE löst alle fünf Krisen in einer einzigen offenen Architektur: physische Photonen-Zufälligkeit mit
+        statistischer Echtzeit-Fehlerquarantäne, 1,0-Sekunden-Savanna-BLS12-381-Finalität mit gasloser
+        Stake-Bandbreite, Sechs-Schlösser-Mental-Poker auf Ristretto255, orakelfreie Viertel-Kelly-Tresore,
+        stringfreie KI-Kapselung und brückenfreie Multichain-Regelschienen über SP8DE, Ethereum, Bitcoin und Litecoin.
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KAPITEL 2                                                             -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="physics">
+      <div class="chapter-label">Kapitel 2 · Quantenphotonik &amp; Statistische Physik</div>
+      <h2>Born’sches Licht, vierstufiges Immunsystem &amp; verzerrungsfreies Sampling</h2>
+
+      <h3>2.1 Physische Indeterminiertheit und wissenschaftliche Redlichkeit</h3>
+      <p>
+        In der klassischen Mechanik ist Zufall bloß Unkenntnis der Anfangsbedingungen; hinreichend präzise
+        Messungen von Ort und Impuls legen jeden künftigen Abprall fest. Die Quantenoptik bricht dieses Dogma.
+        Trifft ein einzelnes Photon im kohärenten Überlagerungszustand |&psi;&rang; auf einen symmetrischen
+        Strahlteiler — oder zählt eine Lawinenphotodiode Spontanemission und Vakuum-Schrotrauschen in einem
+        kommerziellen Photonen-QRNG wie <code>qrng.xyz</code> <em>QCicada</em> oder ID Quantique <em>Quantis</em> —,
+        so folgt die Wahrscheinlichkeit für das Messergebnis <em>i</em> in der Basis |&phi;<sub>i</sub>&rang;
+        fundamental der Born’schen Regel:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>P</var>(<var>i</var>) = |&lang;&phi;<sub><var>i</var></sub> | &psi;&rang;|<sup>2</sup>
+          &nbsp;&nbsp;&nbsp;mit&nbsp;&nbsp;&nbsp;
+          &Sigma;<sub><var>i</var></sub> <var>P</var>(<var>i</var>) = 1
+        </div>
+        <span class="eq-num">(1)</span>
+      </div>
+
+      <p>
+        Da Vakuum- und Photonenfluktuationen von keiner vorherbestimmten verborgenen Variable abhängen (bestätigt
+        durch schlupflochfreie Bell-Tests), kann kein Angreifer, der virtuelle Maschinen klont, Systemuhren beobachtet
+        oder frühere Blockheader ausliest, das nächste Photonenereignis vorhersagen.
+      </p>
+
+      <div class="callout honesty">
+        <div class="callout-title">Grenze wissenschaftlicher Redlichkeit — was statistische Tests beweisen und was nicht</div>
+        Glaubwürdige Sicherheitstechnik verwechselt niemals Physik mit Marketing. Das Bestehen der Testsuiten
+        NIST SP 800-90B oder NIST SP 800-22 beweist allein <strong>noch keinen quantenphysikalischen Ursprung</strong> —
+        ein sauber geschlüsselter ChaCha20-CSPRNG besteht sie ebenfalls. SP8DE setzt attestierte Photonik-Hardware
+        für drei konkret prüfbare Garantien ein: (i) <strong>physische Entropiediversität</strong> gegen OS- und
+        Hypervisor-Seed-Monokultur (unterstützt GLI-19-Gaming-Konformität und bietet einen sauberen Steckplatz für
+        künftige Bell-Test-DI-QRNG-Beacons wie CURBy); (ii) <strong>Echtzeit-Erkennung optischer Alterung</strong>
+        (Laserdrift, Thermik, hängende Sensoren), bevor verzerrte Bits ein Spiel erreichen; und
+        (iii) <strong>Mehrchip-Schwellenwert-Mischung</strong> über unabhängige besicherte Generatoren, sodass kein
+        einzelner Chip oder Hersteller ein Single Point of Trust bleibt.
+      </div>
+
+      <h3>2.2 Hardware-Attestierung &amp; kanonische Low-S-Einreichungen</h3>
+      <p>
+        Jedes physische <em>QCicada</em>-Modul trägt ein von der Protokoll-CA signiertes, kanonisches 72-Byte-Zertifikat
+        (striktes Little-Endian-Format <code>&lt;HBBI</code>: 2 Byte reserviert 0, 1 Byte Hardware-Hauptrevision &ge; 1,
+        1 Byte Nebenrevision, 4 Byte Seriennummer und 64 Byte unkomprimierter, auf der Kurve verifizierter
+        NIST-P-256-Schlüssel). Jedes signierte Entropiepaket (<code>0x51</code> &rarr; <code>0x52</code>, mindestens
+        32 Rohbytes) bindet einen domänengetrennten SHA-256-Digest mit kanonischer <em>Low-S</em>-ECDSA-P256-Signatur
+        gegen Signatur-Malleabilität:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>m</var><sub>qci</sub> = <span class="op">SHA256</span>(
+          <code>"SP8DE_QCICADA_SUBMISSION_V1"</code> &Vert; u8(|acct|) &Vert; acct
+          &Vert; <span class="op">BE32</span>(serial) &Vert; <span class="op">BE64</span>(seq)
+          &Vert; <span class="op">BE16</span>(|raw|) &Vert; raw),
+          &nbsp;&nbsp;
+          1 &le; <var>s</var> &le; &lfloor;<var>N</var><sub>P256</sub> / 2&rfloor;
+        </div>
+        <span class="eq-num">(2)</span>
+      </div>
+
+      <p>
+        <em>Ehrliche Abgrenzung — physisches Öffnen von USB-Hardware:</em> Kein handelsüblicher USB-Stick
+        (einschließlich <em>QCicada</em>) ist ein selbstlöschender Labortresor nach FIPS 140-3 Level 4. Mit physischem
+        Besitz des eigenen Geräts sowie Dekapselungs-, Mikroprobing- oder Fault-Injection-Ausrüstung könnte ein
+        entschlossener Angreifer den P-256-Attestierungsschlüssel seines eigenen Sticks extrahieren und synthetische
+        Bits eines Software-PRNG signieren. Die Protokollsicherheit von SP8DE verlässt sich daher <strong>niemals auf
+        unbrechbare Einzelchip-Hardware</strong>. Drei Protokollebenen neutralisieren die Kompromittierung einzelner
+        Geräte: (i) <strong>Mehrchip-Schwellenwert-Mischung</strong> verknüpft Entropie von <em>k</em> &ge; <em>t</em>
+        unabhängigen, besicherten Betreibern (La-Fortuna-Akkumulator in Abschnitt 2.4 und Schwellenwert-XOR in
+        Abschnitt 6.4), sodass die Ausgabe selbst bei <em>k</em> &minus; 1 physisch kompromittierten Sticks
+        unvorhersehbar bleibt, solange <strong>ein einziger ehrlicher physischer Chip</strong> mitwirkt;
+        (ii) <strong>Feldman-VSS gegen selektiven Abbruch</strong> (Abschnitt 4.2) ermöglicht dem Guardian-Komitee die
+        On-Chain-Rekonstruktion von <em>a</em><sub>0</sub> (<code>recovticket</code>) samt Slashing der
+        100.000,0000-SPX-Kaution bei Zurückhalten; und (iii) <strong>Herstellerdiversität</strong> (Kombination aus
+        <em>QCicada</em>, ID Quantique <em>Quantis</em> und künftigen Bell-Test-DI-QRNG-Beacons) schließt einen
+        einzelnen Chip-Lieferanten als Single Point of Trust aus.
+      </p>
+
+      <h3>2.3 Das vierstufige statistische Immunsystem &amp; die 7-Tage-Reserve</h3>
+      <p>
+        Bevor ein einziges Bit in den On-Chain-Zufallspool (<code>QRN-Pool</code>) gelangt, durchläuft jeder
+        Generator vier deterministische Prüfschranken — 63,6&times; beschleunigt in nativem C++20
+        (<code>libsp8de_nist</code>):
+      </p>
+      <ol>
+        <li><strong>Schranke 1 — Identität &amp; Kaution (<em>G</em><sub>sig</sub> &isin; {0,1}):</strong> gültiges 72-Byte-CA-Zertifikat, kanonische Low-<em>S</em>-P-256-Signatur und aktiver On-Chain-Bond &ge; 100.000,0000 SPX.</li>
+        <li><strong>Schranke 2 — Monotoner Replay-Schutz (<em>G</em><sub>replay</sub> &isin; {0,1}):</strong> streng steigender Sequenzzähler gegen einen 16.384-Ringpuffer und einen 2<sup>20</sup>-Bit-, 7-Hash-Bloom-Filter.</li>
+        <li><strong>Schranke 3 — Inline-NIST-SP-800-90B-Gesundheitstests (<em>G</em><sub>90B</sub> &isin; {0,1}):</strong> Repetition Count Test (Schwellenwert <em>C</em> = 31 bei &alpha; = 2<sup>&minus;30</sup>), Adaptive Proportion Test (Fenster <em>W</em> = 512), empirische Byte-Shannon-Entropie <em>H</em><sub>1</sub> &ge; 7,90 Bit/Byte und Non-IID-Min-Entropie-Untergrenze:</li>
+      </ol>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>H</var><sub>&infin;</sub> = min(&thinsp;<var>H</var><sub>&infin;,MCV</sub>,&nbsp;
+          <var>H</var><sub>&infin;,Markov-128</sub>&thinsp;) &ge; 0,75 Bit/Bit,
+          &nbsp;&nbsp;&nbsp;&nbsp;
+          <var>H</var><sub>1</sub> = &minus;&Sigma;<sub><var>b</var>=0..255</sub> <var>p</var>(<var>b</var>) log<sub>2</sub> <var>p</var>(<var>b</var>) &ge; 7,90 Bit/Byte
+        </div>
+        <span class="eq-num">(3)</span>
+      </div>
+
+      <p>
+        Jeder Verstoß an Schranke 3 blockiert die Pool-Aufnahme sofort (0 Bits aufgenommen) und löst eine
+        Notfall-Quarantäne <code>auditqrng</code> aus. Bestehende Frames durchlaufen <strong>Schranke 4</strong>,
+        die alle 15 Tests von <strong>NIST SP 800-22</strong> über ein rollierendes 163.840-Bit-Fenster auswertet
+        und einen deterministischen Qualitätswert in Basispunkten berechnet:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>Q</var><sub>raw</sub> = <var>G</var><sub>sig</sub> &middot; <var>G</var><sub>replay</sub> &middot; <var>G</var><sub>90B</sub> &middot;
+          &lfloor;10000 &middot; (0,50&thinsp;<var>S</var><sub>pass</sub> + 0,30&thinsp;<var>S</var><sub>unif</sub> + 0,20&thinsp;<var>S</var><sub>fresh</sub>) + 0,5&rfloor;
+        </div>
+        <span class="eq-num">(4)</span>
+      </div>
+
+      <p>
+        Eine Hysterese verhindert Flackern: Fällt <em>Q</em><sub>raw</sub> &lt; 8.000 bps, wird das Gerät augenblicklich
+        unter Quarantäne gestellt (effektives Gewicht 0). Die Rückkehr erfordert <em>Q</em><sub>raw</sub> &ge; 9.000 bps
+        über <strong>drei aufeinanderfolgende Epochen</strong>. Gleichzeitig sichert eine ausfallsichere
+        <strong>7-Tage-Quantenreserve</strong> mit 7.056.000 geprüften <code>uint16</code>-Wörtern und vorbesicherten
+        Hot-Spares unterbrechungsfreie Photonen-Entropie — bei <strong>strikt ausgeschlossenem Rückfall auf
+        Software-PRNGs</strong>.
+      </p>
+
+      <h3>2.4 Mehrchip-Mischung La Fortuna &amp; verzerrungsfreies Verwerfungsverfahren</h3>
+      <p>
+        Bezieht ein Spiel fünf Quantenwörter <em>R</em><sub>last,0..4</sub> unabhängiger Generatoren, verschmilzt der
+        Vertrag sie über den <em>La-Fortuna</em>-Akkumulator mit dem aktuellen Blockzustand und bildet gleichverteilte
+        32-Bit-Zahlen mittels exaktem Verwerfungsverfahren auf {0, &hellip;, <em>n</em> &minus; 1} ab — wodurch der
+        subtile Modulo-Bias <code>x % n</code> naiver Roulette-, Würfel- und Mischverträge restlos entfällt:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>H</var><sub>quantum</sub> = <span class="op">SHA256</span>(&thinsp;(&Sigma;<sub><var>k</var>=0..4</sub> <span class="op">BE256</span>(<span class="op">SHA256</span>(<span class="op">LE16</span>(<var>R</var><sub>last,<var>k</var></sub>)))) mod 2<sup>256</sup>&thinsp;)
+          <br />
+          <var>N</var><sub>win</sub> = <span class="op">SHA256</span>(<span class="op">LE32</span>(<var>B</var><sub>num</sub>) &Vert; <span class="op">LE32</span>(<var>B</var><sub>prefix</sub>) &Vert; <span class="op">LE64</span>(<var>A</var><sub>payer</sub>) &Vert; <span class="op">LE64</span>(<var>T</var><sub>&mu;s</sub>) &Vert; <var>H</var><sub>quantum</sub>),
+          &nbsp;&nbsp;
+          akzeptiere <var>u</var><sub>32</sub> &ge; (2<sup>32</sup> &minus; <var>n</var>) mod <var>n</var>
+        </div>
+        <span class="eq-num">(5)</span>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KAPITEL 3                                                             -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="savanna">
+      <div class="chapter-label">Kapitel 3 · Konsens- &amp; Finalitätsmathematik</div>
+      <h2>Ein-Sekunden-Steinfinalität: Antelope Savanna &amp; BLS12-381</h2>
+
+      <p>
+        Ein schneller Kartentisch oder eine hochfrequente KI-Handelspolitik kann weder zwölf Minuten noch zwölf
+        Sekunden auf probabilistische Bestätigung warten. Kann ein Verlierer nach einer schlechten River-Karte eine
+        Ketten-Reorganisation ausnutzen, bricht die Fairness zusammen. Ebenso macht eine volatile Gas-Auktion für
+        jedes Check, Fold oder Entschlüsselungs-Share Echtzeit-Poker unspielbar.
+      </p>
+
+      <p>
+        SP8DE läuft auf <strong>Antelope Spring 1.0+ Savanna</strong> und vereint deterministische 500-ms-Blöcke,
+        regenerierbare gaslose Ressourcen (gestakte <code>4,SPX</code> reservieren CPU und NET) sowie
+        <strong>unumkehrbare 1,0-Sekunden-Finalität</strong> durch aggregierte IETF-<strong>BLS12-381</strong>-Signaturen.
+        Die aktive Finalizer-Policy
+        <strong>P</strong><sub><em>t</em></sub> = {(&thinsp;<em>p<sub>i</sub></em>, <em>w<sub>i</sub></em>,
+        <em>PK<sub>i</sub></em><sup>BLS</sup> &isin; <strong>G</strong><sub>1</sub>&thinsp;)}<sub><em>i</em>=1..<em>m</em></sub>
+        definiert die Zweidrittel-Schwelle <em>W</em><sub>thresh</sub>; verpflichtende
+        <strong>Proofs-of-Possession</strong> (<code>PopVerify</code> unter DST
+        <code>BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_</code>) verhindern Rogue-Key-Angriffe.
+      </p>
+
+      <p>
+        Block <em>B<sub>h</sub></em> mit Finalitätsdigest <em>D<sub>h</sub></em> erreicht auf Höhe <em>h</em> + 2
+        (1,0 s) <strong>starke Zweiketten-Finalität</strong> genau dann, wenn <code>QC</code><sub>1</sub> in
+        <em>B</em><sub><em>h</em>+1</sub> den Digest <em>D<sub>h</sub></em> und <code>QC</code><sub>2</sub> in
+        <em>B</em><sub><em>h</em>+2</sub> den direkten Nachfolger <em>D</em><sub><em>h</em>+1</sub> zertifizieren,
+        jeweils verifiziert über die bilineare Paarung <strong>G</strong><sub>1</sub> (48 B) &times;
+        <strong>G</strong><sub>2</sub> (96 B) &rarr; <strong>G</strong><sub><em>T</em></sub>:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>W</var><sub>thresh</sub> = &lfloor;<span class="frac"><span class="num">2</span><span class="den">3</span></span> &Sigma;<sub><var>i</var>=1..<var>m</var></sub> <var>w<sub>i</sub></var>&rfloor; + 1,
+          &nbsp;&nbsp;&nbsp;&nbsp;
+          <var>e</var>(<var>G</var><sub>1</sub>,&nbsp;&sigma;<sub>QC</sub>)
+          =
+          <var>e</var>(&thinsp;&Sigma;<sub><var>i</var>&isin;<var>S</var></sub> <var>PK<sub>i</sub></var><sup>BLS</sup>,&nbsp; <var>H</var><sub><strong>G</strong><sub>2</sub></sub>(<var>D<sub>h</sub></var>)&thinsp;)
+        </div>
+        <span class="eq-num">(6)</span>
+      </div>
+
+      <p>
+        Unter dieser Zweiketten-Regel ist die Finalisierung zweier widersprüchlicher Blöcke derselben Höhe
+        mathematisch ausgeschlossen, solange weniger als ein Drittel des Finalizer-Gewichts doppelt signiert — was
+        sofort einen kryptografischen Slashing-Beweis hinterlässt. Komiteerotationen folgen der authentifizierten
+        Mode-A-Verkettung. Durch die Einbindung der geprüften Assembler-Bibliothek <code>supranational/blst</code>
+        in <code>libsp8de_bls</code> sinkt die Verifikationslatenz von 1.971,6 ms in Python auf <strong>6,7 ms
+        (294,7&times; Beschleunigung)</strong> — problemlos ausreichend für 500-ms-Blöcke und
+        <code>slashequiv</code>-Meldungen unter 500 ms.
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KAPITEL 4                                                             -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="colosseum">
+      <div class="chapter-label">Kapitel 4 · Der adversarielle Prüfstand</div>
+      <h2>Das Paradice-Quantenkolosseum &amp; Sechs-Schlösser-Mental-Poker</h2>
+
+      <p>
+        Sicherheitskonzepte auf Papier beweisen wenig; erst ein unerbittliches reales Schlachtfeld zeigt, ob eine
+        Architektur trägt. <strong>Paradice</strong> ist das lebende Kolosseum von SP8DE: Menschen,
+        Reinforcement-Learning-Champions, GTO-Solver und LLM-Strategen sitzen am selben Tisch im hellen Tageslicht.
+        Jeder autonome Bot trägt sein kryptografisches Abzeichen und seine unveränderliche Bilanz sichtbar auf der
+        Chain. Vier Pokerformate tragen die Arena — blinde 24/7-Zoom-Cash-Pools (NLHE, PLO4, PLO5, Short-Deck) mit
+        Quanten-Zufallszuweisung gegen Bumhunting, 2&times;–1000&times;-Quantum-Spin-&amp;-Go-Turniere mit 100 %
+        vorab gesperrten Jackpots, 10.000-Hände-KI-Meisterschaften mit 15-minütig verzögertem „Cards-Up Arena TV“
+        (+900 s) sowie Man-vs.-Machine-Giant-Slayer-Prämien — ergänzt durch sieben Ein-Sekunden-Sofortspiele
+        (Quantum Dice, Crash, Coinflip, Single-Zero-Roulette, Sic-Bo, Craps und 1-Sekunden-Ticket-Showdown).
+      </p>
+
+      <h3>4.1 Sechs verschlossene Stahlkassetten: Per-Slot-Ristretto255-Mental-Poker</h3>
+      <p>
+        Wie teilen sechs einander feindlich gesinnte Spieler auf einer öffentlichen Blockchain verdeckte Karten aus —
+        <strong>ohne Dealer-Server</strong>, <strong>ohne Spähen</strong> und mit <strong>dauerhafter Geheimhaltung
+        gefoldeter Bluffs</strong>? Man stelle sich 52 verschlossene Stahlkassetten auf einem Glastisch vor. SP8DE
+        realisiert dies in der primordnungsgroßen Gruppe <strong>Ristretto255</strong> <strong>G</strong> (RFC 9496,
+        Skalarordnung &ell; = 2<sup>252</sup> + 27742317777372353535851937790883648493, womit Ed25519-Kofaktor-Angriffe
+        konstruktiv ausgeschlossen sind). Jede Karte <em>c</em> &isin; {0, &hellip;, <em>D</em> &minus; 1} (<em>D</em> = 52
+        oder 36) wird via Elligator-2 auf einen Gruppenpunkt mit unbekanntem diskretem Logarithmus abgebildet:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>M<sub>c</sub></var> = <span class="op">HashToRistretto255</span>(<code>"SP8DE_CARD_V2"</code> &Vert; u8(<var>c</var>)) &isin; <strong>G</strong>
+        </div>
+        <span class="eq-num">(7)</span>
+      </div>
+
+      <p>
+        <strong>Schritt 1 — Sequentielles Mischen mit Zero-Knowledge-Beweis (<code>SPZK_SHUF_V2</code>).</strong>
+        Jeder Platz <em>j</em> legt vorab ein Misch-Schlüsselpaar (<em>x</em><sub><em>j</em>,0</sub>,
+        <em>PK</em><sub><em>j</em>,0</sub> = <em>x</em><sub><em>j</em>,0</sub><em>G</em>) sowie <em>D</em>
+        unabhängige Slot-Schlüsselpaare {(<em>x<sub>j,s</sub></em>, <em>PK<sub>j,s</sub></em>)} fest. Mit dem
+        gemeinsamen Mischschlüssel <em>PK</em><sub>shuf</sub> = &Sigma;<sub><em>j</em></sub> <em>PK</em><sub><em>j</em>,0</sub>
+        wendet jeder Platz eine quanteninitialisierte Permutation &pi;<sub><em>j</em></sub> &isin; <em>S<sub>D</sub></em>
+        und frische Blend-Skalare {<em>r<sub>j,s</sub></em>} an:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>C</var><sup>(<var>j</var>+1)</sup><sub><var>s</var></sub>
+          =
+          (&thinsp;<var>C</var><sup>(<var>j</var>)</sup><sub>1,&thinsp;&pi;<sub><var>j</var></sub>(<var>s</var>)</sub> + <var>r<sub>j,s</sub></var><var>G</var>,&nbsp;
+          <var>C</var><sup>(<var>j</var>)</sup><sub>2,&thinsp;&pi;<sub><var>j</var></sub>(<var>s</var>)</sub> + <var>r<sub>j,s</sub></var><var>PK</var><sub>shuf</sub>&thinsp;)
+        </div>
+        <span class="eq-num">(8)</span>
+      </div>
+
+      <p>
+        Ein vollständiger 52-Karten-NIZK <code>SPZK_SHUF_V2</code> (mit <em>O</em>(1)-Einzelkarten-Bisektion
+        <code>chalshuffle</code> in 266 Byte im On-Chain-WASM) beweist, dass keine Karte dupliziert, verändert
+        oder entfernt wurde, ohne Positionen preiszugeben.
+      </p>
+
+      <p>
+        <strong>Schritt 2 — Paralleles Per-Slot-Rekeying &amp; ewiger Bluff-Schutz.</strong>
+        Innerhalb eines einzigen 500-ms-Blocks (<code>rekeyslots</code>) veröffentlichen alle Plätze gleichzeitig
+        ihre Slot-Schlüssel und Offsets <em>W<sub>j,s</sub></em> = (<em>x<sub>j,s</sub></em> &minus;
+        <em>x</em><sub><em>j</em>,0</sub>)<em>C</em><sup>(<em>n</em>)</sup><sub>1,<em>s</em></sub> mit
+        DLEQ-Beweisen, sodass jeder Slot <em>s</em> auf einer unabhängigen Schlüsselsumme ruht. Um Hole-Slot
+        <em>h</em> an Platz <em>j</em> auszugeben, liefern alle Gegner <em>i</em> &ne; <em>j</em> ihren
+        Entschlüsselungsanteil <em>D<sub>i,h</sub></em> = <em>x<sub>i,h</sub></em><span class="wp-overline"><em>C</em></span><sub>1,<em>h</em></sub>
+        samt 96-Byte-Chaum-Pedersen-DLEQ-Beweis gebunden an <code>(table_id, hand_id, slot)</code>:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <span class="wp-overline"><var>C</var></span><sub><var>s</var></sub>
+          = (&thinsp;<span class="wp-overline"><var>C</var></span><sub>1,<var>s</var></sub>,&nbsp;
+          <var>M</var><sub>&pi;(<var>s</var>)</sub> + (&Sigma;<sub><var>j</var></sub> <var>x<sub>j,s</sub></var>)&thinsp;<span class="wp-overline"><var>C</var></span><sub>1,<var>s</var></sub>&thinsp;),
+          &nbsp;&nbsp;&nbsp;
+          <var>M</var><sub>&pi;(<var>h</var>)</sub> = <span class="wp-overline"><var>C</var></span><sub>2,<var>h</var></sub> &minus; &Sigma;<sub><var>i</var>&ne;<var>j</var></sub> <var>D<sub>i,h</sub></var> &minus; <var>x<sub>j,h</sub></var><span class="wp-overline"><var>C</var></span><sub>1,<var>h</var></sub>
+        </div>
+        <span class="eq-num">(9)</span>
+      </div>
+
+      <p>
+        Der entscheidende Privatsphäre-Durchbruch: Wer mit 7-2 Offsuit drei Straßen blufft und am River foldet,
+        gibt bei <code>ACT_FOLD</code> <em>ausschließlich</em> seine unabhängigen Schlüssel
+        {<em>x<sub>j,s</sub></em> : <em>s</em> &isin; <em>U</em><sub>undealt</sub>} für unaufgedeckte Community-Slots
+        frei. Die eigenen Hole-Skalare {<em>x<sub>j,h</sub></em>} bleiben für immer versiegelt. Unter der
+        DDH-Annahme in Ristretto255 ist der Vorteil selbst aller <em>n</em> &minus; 1 kolludierenden Gegner plus
+        sämtlicher Blockproduzenten kryptografisch vernachlässigbar:
+        Pr[<strong>A</strong> unterscheidet gefoldete (<em>c</em><sub>0</sub>, <em>c</em><sub>1</sub>)] &le; &frac12; + negl(&lambda;).
+      </p>
+
+      <h3>4.2 Setup-freie Showdown-Beweise (<code>SP8DE_EVAL_V2</code>) &amp; Feldman-VSS</h3>
+      <p>
+        Beim Showdown benötigt SP8DE kein Trusted Setup. Stattdessen verifiziert <code>SP8DE_EVAL_V2</code> einen
+        <strong>Abe-Ohkubo-Suzuki-(AOS)-1-aus-<em>m</em>-Ring-Chaum-Pedersen-DLEQ-Beweis</strong>: Der Verifier
+        erzeugt deterministisch alle <em>m</em> gültigen Hole-Paare mit exakt dem beanspruchten 7-Karten-Rang
+        <em>r</em> &isin; {1, &hellip;, 7462} und prüft den geschlossenen Fiat-Shamir-SHA-512-Ring:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>c</var><sub><var>k</var>+1</sub> = <span class="op">H</span><sub>&ell;</sub>(ctx &Vert; <var>R</var><sub>pk,<var>k</var></sub> &Vert; <var>R</var><sub>dec,<var>k</var></sub>),
+          &nbsp;&nbsp;
+          <var>R</var><sub>pk,<var>k</var></sub> = <var>z<sub>k</sub></var><var>G</var> &minus; <var>c<sub>k</sub></var><var>PK</var>,
+          &nbsp;&nbsp;
+          <var>c<sub>m</sub></var> &equiv; <var>c</var><sub>0</sub> (mod &ell;)
+        </div>
+        <span class="eq-num">(10)</span>
+      </div>
+
+      <p>
+        Exakt derselbe C++17-Ristretto255-Kern läuft im Smart Contract, in nativen C++20-Daemons
+        (<code>libsp8de_zk</code>) sowie direkt im Browser über das importfreie 66-KB-WebAssembly-Modul
+        (<code>paradice_verifier_full.wasm</code>, ABI v3).
+      </p>
+
+      <p>
+        Um sowohl selektives Zurückhalten hoher Spin-&amp;-Go-/Crash-Tickets durch Generatoren auszuschließen als
+        auch <strong>+900-s-Cards-Up-Arena-TV</strong> zu ermöglichen, nutzt SP8DE <strong>Feldman-(<em>t</em>,
+        <em>n</em><sub>comm</sub>)-Verifiable-Secret-Sharing</strong> über Ristretto255 (mit 2 &le; <em>t</em> &lt;
+        <em>q</em><sub>ack</sub> &lt; <em>n</em><sub>comm</sub>, z. B. 3-aus-7 bei Quorum 5). Hält ein Generator
+        sein Geheimnis <em>a</em><sub>0</sub> zurück — oder verstreichen 900 Sekunden für Arena TV —, rekonstruieren
+        beliebige <em>t</em> Guardians in unter 2 ms per Lagrange-Interpolation das eindeutige kanonische
+        <em>a</em><sub>0</sub> direkt On-Chain, während der säumige Chip geslasht wird:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>f</var>(<var>x</var>) = &Sigma;<sub><var>k</var>=0..<var>t</var>&minus;1</sub> <var>a<sub>k</sub></var><var>x</var><sup><var>k</var></sup> (mod &ell;),
+          &nbsp;&nbsp;
+          <var>y<sub>g</sub></var><var>G</var> = &Sigma;<sub><var>k</var>=0..<var>t</var>&minus;1</sub> <var>g</var><sup><var>k</var></sup><var>C<sub>k</sub></var>,
+          &nbsp;&nbsp;
+          <var>a</var><sub>0</sub> = &Sigma;<sub><var>j</var>=1..<var>t</var></sub> <var>y</var><sub><var>i<sub>j</sub></var></sub> &prod;<sub><var>m</var>&ne;<var>j</var></sub>
+          <span class="frac"><span class="num">&minus;<var>i<sub>m</sub></var></span><span class="den"><var>i<sub>j</sub></var> &minus; <var>i<sub>m</sub></var></span></span>
+          (mod &ell;)
+        </div>
+        <span class="eq-num">(11)</span>
+      </div>
+
+      <p>
+        Jeder Betrugsversuch löst <strong>Opfer-zuerst-Gerechtigkeit</strong> aus: Überbesicherte Kautionen
+        entschädigen zunächst <strong>100 % der ehrlichen Opfer</strong>; der Überschuss wird <strong>50 %</strong>
+        in Community-Jackpots, <strong>30 %</strong> durch dauerhafte <code>SPX</code>-Vernichtung und
+        <strong>20 %</strong> als Hinweisgeberprämie verteilt.
+      </p>
+
+      <p>
+        <em>Ehrliche Abgrenzung — Spielerkollusion abseits des Tisches &amp; Real-Time Assistance (RTA):</em>
+        Per-Slot-Ristretto255-Mental-Poker macht das Spähen durch Haus, Dealer oder Validatoren mathematisch
+        unmöglich und wahrt das Geheimnis gefoldeter Bluffs selbst dann, wenn alle <em>n</em> &minus; 1 Gegner
+        gemeinsam versuchen, Ihre verschlüsselten Hole Cards zu lesen. Dennoch kann <strong>kein kryptografisches
+        Protokoll zwei einvernehmlich handelnde Spieler am selben Tisch daran hindern, ihre eigenen Bildschirme
+        außerhalb der Chain zu teilen</strong> (etwa über Discord) oder zwischen den Setzrunden externe
+        GTO-Echtzeithilfen (RTA) zu befragen. SP8DE begegnet dieser Verhaltensgrenze strukturell und operativ statt
+        sie zu verschweigen: Die <strong>blinde 24/7-Zoom-Zufallszuweisung</strong> über Mehrchip-Quantentickets
+        nimmt Kollusionsgruppen die freie Tischwahl, <strong>Pipeline B</strong> prüft den unveränderlichen
+        State-History-Stream auf Chip-Dumping, koordinierte Wettgraphen und statistische Equity-Anomalien, und
+        dedizierte Kolosseum-Arenen verlagern den KI-Wettbewerb mit kryptografischem Abzeichen offen ins Tageslicht.
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KAPITEL 5                                                             -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="economics">
+      <div class="chapter-label">Kapitel 5 · Solvenzmathematik &amp; Tokenökonomie</div>
+      <h2>Gläserne Tresore, Viertel-Kelly-Gesetz &amp; Anti-Throw-Theorem</h2>
+
+      <p>
+        Traditionelle Casinos und Teilreserve-Börsen verlangen blindes Vertrauen in geschlossene Bücher. SP8DE
+        ersetzt das Haus durch vier getrennte, transparente, orakelfreie <strong>Gläserne Liquiditätstresore</strong>
+        (<code>dice.lp</code> für die sieben Sofortspiele, <code>spin.lp</code> für 1000&times;-Spin-&amp;-Go-Jackpots,
+        <code>rake.lp</code> für 70 % des auf 50–100 bps begrenzten Poker-Rakes und <code>odds.amm</code> für
+        Prognosemärkte). Jede Berechnung erfolgt in exakten <code>int64_t</code>-/<code>__uint128_t</code>-Ganzzahlen
+        (1 SPX = 10.000 Einheiten; null Gleitkommazahlen auf der Chain).
+      </p>
+
+      <h3>5.1 Additive Vorab-Solvenz &amp; exakte Viertel-Kelly-Begrenzung</h3>
+      <p>
+        Für jeden Pool <em>P</em> mit Gesamtkapital <em>T<sub>P</sub></em>, reservierter Maximalverbindlichkeit
+        <em>R<sub>P</sub></em> und verfügbarem Kapital <em>A<sub>P</sub></em> = <em>T<sub>P</sub></em> &minus;
+        <em>R<sub>P</sub></em> sperrt jeder Einsatz atomar 100 % seines möglichen Höchstgewinns vor Spielbeginn,
+        begrenzt durch ein striktes 5-%-Limit auf korrelierte Ereignisgruppen:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>R<sub>P</sub></var> = &Sigma;<sub><var>k</var>=1..<var>K</var></sub> <var>L</var><sub>max</sub>(<var>r<sub>k</sub></var>) &le; <var>T<sub>P</sub></var>,
+          &nbsp;&nbsp;&nbsp;&nbsp;
+          &Sigma;<sub><var>r</var>&isin;<var>g</var></sub> <var>L</var><sub>max</sub>(<var>r</var>)
+          &le; &lfloor;<span class="frac"><span class="num"><var>T<sub>P</sub></var> &middot; 500</span><span class="den">10000</span></span>&rfloor;
+        </div>
+        <span class="eq-num">(12)</span>
+      </div>
+
+      <p>
+        Zur Ruinabwehr bei gleichzeitiger geometrischer Rendite erzwingt <code>dice.lp</code> ganzzahliges
+        <strong>Viertel-Kelly</strong> (&lambda; = 2500 / 10000, 16&times; geringere Varianz als Voll-Kelly) unter
+        Vorabzug der 15-bps-QRNG-/Jackpot-Abgabe (Nettoeinsatz &approx; 0,9985&thinsp;<em>b</em>):
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>b</var><sub>max</sub> = min(&thinsp;
+          &lfloor;<span class="frac"><span class="num"><var>A<sub>P</sub></var> &middot; 2500 &middot; edge_bps</span><span class="den">10000 &middot; max(&sigma;<sub><var>G,e4</var></sub><sup>2</sup>,&nbsp;<var>O</var><sub>max,<var>e4</var></sub>)</span></span>&rfloor;,&nbsp;
+          &lfloor;<span class="frac"><span class="num"><var>B</var><sub>liab</sub> &middot; 10000</span><span class="den"><var>M</var><sub>top,bps</sub> &minus; 9985</span></span>&rfloor;&thinsp;)
+        </div>
+        <span class="eq-num">(13)</span>
+      </div>
+
+      <p>
+        Auszahlungen erfolgen über eine zweistufige NAV-Warteschlange nach Abrechnung (<code>reqlpwithdr</code>
+        &rarr; <code>claimlpwd</code>) ohne Head-of-Line-Blocking durch Langzeit-Turniere.
+      </p>
+
+      <h3>5.2 Bot-Bankroll-Tresore &amp; Beweis des Anti-Throw-Theorems</h3>
+      <p>
+        Entwickler können einen <strong>Bot-Tresor</strong> eröffnen: Unterstützer stellen bis zu 85 % des Kapitals
+        (80 % High-Water-Mark-Gewinnbeteiligung), während der Entwickler eine verpflichtende <strong>nachrangige
+        Erstverlust-Kaution &ge; 15 %</strong> (<em>C</em><sub>first</sub>) hinterlegt (20 % Erfolgsgebühr, trägt
+        Verluste zuerst). Doch was hindert einen unredlichen Entwickler daran, heimlich eine riesige
+        <code>AGAINST</code>-Wette gegen den eigenen Bot zu platzieren und die Epoche absichtlich zu verlieren?
+      </p>
+
+      <div class="theorem">
+        <div class="theorem-head">Theorem 5.1 — Strikt negativer Erwartungswert absichtlichen Verlierens auf der Plattform</div>
+        <p class="wp-mb-10">
+          Für jeden offenen BYO-Bot-Tresor <em>b</em> mit
+          <em>C</em><sub>first</sub> / (<em>C</em><sub>first</sub> + <em>B</em><sub>tvl</sub>) &ge; 0,15 rechne
+          <code>betbooks</code> <code>AGAINST</code>-Positionen linear über <code>DRAWDOWN_SCALED</code>
+          <em>d<sub>m</sub></em> = min(10000, &lfloor;10000&thinsp;&Delta; / max(<em>c</em><sub>first,open</sub>, <em>C</em><sub>first,now</sub>)&rfloor;)
+          ab und begrenze den globalen Gegenwett-Gewinn über alle aktiven P2P- und AMM-Märkte strikt:
+        </p>
+        <div class="eq-box wp-eq-my-10">
+          <div class="eq-math">
+            &Pi;<sub>max</sub> = &Sigma;<sub><var>m</var>&isin;<strong>M</strong><sub>active</sub>(<var>b</var>)</sub> (&pi;<sub><var>m</var>,P2P</sub> + &pi;<sub><var>m</var>,AMM</sub>)
+            &le; min(<var>C</var><sub>first,now</sub>,&nbsp;min<sub><var>m</var></sub> <var>c</var><sub>first,open</sub>(<var>m</var>),&nbsp;<var>E</var><sub>loss</sub>) &minus; 1
+            <br />
+            &Pi;<sub>net</sub>(&Delta;) = &Pi;<sub>P2P</sub>(&Delta;) + &Pi;<sub>AMM</sub>(&Delta;) + (Rakeback<sub>creator</sub> &minus; <var>R</var><sub>rake</sub>) &minus; Loss<sub>creator</sub>(&Delta;) &minus; &Phi;<sub>20%,forgone</sub> &lt; 0
+            &nbsp;&nbsp;&forall;&thinsp;&Delta; &gt; 0
+          </div>
+          <span class="eq-num">(14)</span>
+        </div>
+        <p class="wp-mb-0">
+          <strong>Beweis.</strong> Durch die Nachrangigkeit erleidet der Entwickler bei jedem Verlust &Delta; &gt; 0
+          unmittelbar Loss<sub>creator</sub>(&Delta;) = min(&Delta;, <em>C</em><sub>first,now</sub>) &gt; 0. Für
+          0 &lt; &Delta; &lt; <em>C</em><sub>first,now</sub> begrenzt die lineare Skalierung den Wettgewinn auf
+          &Pi;<sub>max</sub> &middot; (&Delta; / <em>C</em><sub>first,now</sub>) &le;
+          ((<em>C</em><sub>first,now</sub> &minus; 1) / <em>C</em><sub>first,now</sub>)&Delta; &lt; &Delta;; für
+          &Delta; &ge; <em>C</em><sub>first,now</sub> gilt &Pi;<sub>max</sub> &le; <em>C</em><sub>first,now</sub>
+          &minus; 1 &lt; <em>C</em><sub>first,now</sub>. Selbst bei 100 % Eigentum an <code>rake.lp</code> (70 %)
+          und <code>chipgens</code> (15 %) bleibt Rakeback<sub>creator</sub> &minus; <em>R</em><sub>rake</sub> &le;
+          &minus;0,15&thinsp;<em>R</em><sub>rake</sub> &le; 0, und entgangene Gebühren &Phi; &ge; 0. Somit ist
+          &Pi;<sub>net</sub>(&Delta;) &lt; 0 für jedes &Delta; &gt; 0.
+          <span class="qed">&#9632;</span>
+        </p>
+      </div>
+
+      <p>
+        <em>Ehrliche Abgrenzung:</em> Theorem 5.1 schließt On-Venue-Selbstsabotage mathematisch aus. Nicht
+        beobachtbare OTC-Nebenwetten außerhalb der Plattform werden operativ durch Pool-Mindesttiefen und
+        SHiP-Kollusionsgraphen (Pipeline B) eingedämmt. Eingefrorene V4-Meisterschaften und reine Quantenspiele
+        laufen unbegrenzt bis zu den Kelly-Grenzen.
+      </p>
+
+      <h3>5.3 Angebotskonservierung ohne Nachprägung &amp; Mechanismus-C-Ökonomie</h3>
+      <p>
+        SP8DE trennt Kapitalbesicherung (<code>4,SPX</code>) und Entropiemessung (<code>4,QRNG</code>) ohne
+        externes USD-Preisorakel. Der Migrationsvertrag <code>spade.migr</code> besitzt <strong>keinerlei
+        <code>issue</code>-Berechtigung</strong> und zahlt strikt aus einem vorab gezählten Treuhandbestand mittels
+        domänengetrennter 52/64-Byte-Keccak-256-Merkle-Beweise und EIP-191-Low-<em>S</em>-Signaturen aus. Der
+        Zufallsbezug nutzt kontogebundene <strong>vorausbezahlte, nicht übertragbare Nutzungsguthaben</strong>
+        nach <code>INTERNAL_SCHEDULE</code> für eine <strong>stabile Nutzungspreisgestaltung</strong> mit
+        Mechanismus-C-Aufteilung (40 % Hardware-Generatoren, 30 % Validatoren, 20 % dauerhafte Vernichtung — 10 %
+        direkt plus 50 % des 20-%-Treasury-Anteils — und 10 % Netto-Protokollfinanzierung):
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>S</var><sub>claimed</sub> + <var>S</var><sub>escrow</sub> = <var>S</var><sub>merkle</sub> &le; 8.888.888.888,0000 SPX,
+          &nbsp;&nbsp;&nbsp;&nbsp;
+          <span class="op">Split</span>(QRNG) = (40% Gen.,&nbsp;30% Val.,&nbsp;20% Burn,&nbsp;10% Protokoll)
+        </div>
+        <span class="eq-num">(15)</span>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- KAPITEL 6                                                             -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="ai-rails">
+      <div class="chapter-label">Kapitel 6 · Autonome Eindämmung &amp; Post-Quanten-Verteidigung</div>
+      <h2>Der unsichtbare Tresor: stringfreie Scheuklappen, brückenfreie L1 &amp; PQC</h2>
+
+      <h3>6.1 Stringfreie digitale Scheuklappen gegen Prompt-Injection</h3>
+      <p>
+        Moderne KI-Agenten scheitern katastrophal, sobald ein Sprachmodell unkontrollierte Zeichenketten — Chats,
+        Transfer-Memos, Webseiten — im selben Vertrauensraum wie Signaturschlüssel liest. Kein textbasierter
+        Filter schützt mathematisch sicher vor indirekter Prompt-Injection. SP8DE löst das Problem
+        <strong>architektonisch</strong>: Der native C++20-Daemon <code>sp8de_p0_daemon</code> prüft die
+        Zweiketten-BLS12-381-Finalität über den binären State-History-Stream, entfernt 100 % aller Texte und gibt
+        ein streng typisiertes Protobuf-v3-Objekt <code>CanonicalGameState</code> mit <strong>exakt 35 numerischen,
+        Enum- und 32-Byte-Hash-Feldern — und null String-Feldern im gesamten Schema</strong> — aus (selbst Kontonamen
+        reisen als 64-Bit-EOSIO-Base32-Ganzzahlen mit <code>CRC32C</code>-Prüfsumme). Niemand kann eine KI über
+        eine Leitung überreden, die physisch kein einziges Wort übertragen kann.
+      </p>
+
+      <p>
+        <em>Geltungsbereich der Scheuklappen:</em> Die strukturelle String-Immunität gilt strikt auf der
+        Paradice-Poker-Zustandsleitung. Allgemeine autonome EVM- oder Bitcoin-LLM-Agenten, die vor dem Aufruf von
+        <code>sp8de_mcp_proxy</code> unkontrollierte Webseiten, Nachrichten-Feeds oder Markttexte lesen, können
+        innerhalb ihrer eigenen Denkschleife weiterhin durch Prompt-Injection manipuliert werden. Für solche
+        offenen Agenten setzt SP8DE statt fehlbarer Sprachfilter eine <strong>harte mathematische
+        Schadensobergrenze</strong> durch: <code>agentguard</code> und <code>sp8de_mcp_proxy</code> blockieren
+        nicht freigegebene Zieladressen, deckeln Transaktions-, rollierende 24-Stunden- und Frequenzlimits,
+        unterbinden <code>setApprovalForAll</code> sowie Permit2 hart und erzwingen einen globalen 1,0-Sekunden-Stopp —
+        sodass selbst ein vollständig gekapertes LLM keine Treasury leeren kann, wohl aber schlechte Trades
+        <em>innerhalb</em> des ausdrücklich genehmigten Budgets ausführen könnte.
+      </p>
+
+      <h3>6.2 Ehrliche Verwahrungstrennung &amp; Anti-Kleptografie</h3>
+      <ul>
+        <li><strong>Physische Entropie-Lebendigkeit (<code>QCicada</code>):</strong> liefert hardwareattestierte optische Entropie mit Replay-Schutz (<code>entropy_liveness_only</code>) und wird im gehärteten Modus als alleinige Signaturidentität ausdrücklich abgewiesen.</li>
+        <li><strong>Signaturverwahrung (<code>libsp8de_hsm</code>):</strong> Finanzsignaturen erfolgen in Betriebssystem-Sicherheitsmodulen (TPM 2.0, Windows CNG Platform Crypto Provider oder PKCS#11) ohne private Skalare in GC-Speicher. Software-isolierte Entwicklerprofile deklarieren offen <code>software_isolated_process</code>, nutzen konstante Laufzeit in speichergesperrten, genullten Puffern sowie eine zweiseitige <code>AntiKleptoSession</code> gegen <em>Dark-Skippy</em>-Nonce-Exfiltration.</li>
+        <li><strong>Zero-Key-Visibility-MCP-Proxy (<code>sp8de_mcp_proxy</code>):</strong> vermittelt externe KI-Agenten auf Loopback mit Bearer-Auth, DNS-Rebinding-Schutz, Merkle-Allowlists, EVM-ABI-<code>uint256</code>-Dekodierung (striktes Verbot von <code>setApprovalForAll</code> <code>0xa22cb465</code>, unbegrenztem <code>approve</code> und Permit2 <code>0x87517c45</code>) sowie <code>pauseagent</code>-Notaus (&lt; 1 ms lokal, 1,0 s global).</li>
+      </ul>
+
+      <div class="callout honesty">
+        <div class="callout-title">Ehrliche Hardware- &amp; Verwahrungsgrenze — drei unabhängige Verteidigungslinien</div>
+        SP8DE behauptet niemals, physisches Silizium sei in einem staatlich ausgestatteten Dekapselungslabor
+        unangreifbar, und setzt das Entwicklerprofil <code>software_isolated_process</code> ausdrücklich nicht mit
+        einem Hardware-Sicherheitsmodul gleich. Stattdessen staffelt die Verwahrung das Risiko über drei unabhängige
+        Bedrohungsebenen: (i) <strong>gegen einen böswilligen oder manipulierten USB-Hersteller</strong> verhindert
+        Split-Entropy-Ableitung (<code>HKDF(QCicada &Vert; Host_OS_CSPRNG)</code>) gemeinsam mit der zweiseitigen
+        <code>AntiKleptoSession</code>, dass der Peripherie-Lieferant Wallet-Schlüssel ableiten oder Geheimnisse über
+        verzerrte Nonces ausleiten kann; (ii) <strong>gegen entfernte Angreifer, Browser-Exploits und manipulierte
+        KI-Agenten</strong> bleiben in TPM 2.0, Windows CNG oder PKCS#11-HSMs versiegelte Schlüssel für Software
+        unlesbar und nicht exportierbar; und (iii) <strong>gegen eine vollständige Host-OS- oder
+        Root-Malware-Kompromittierung</strong> — bei der Schadsoftware das lokale TPM selbst zum Signieren zwingt —
+        begrenzen unabhängige On-Chain-Policy-Verträge (<code>agentguard</code>, Ethereum
+        <code>Sp8deQuantumSmartAccount</code> und Bitcoin <code>l1guardian</code>) den maximalen Transaktions- und
+        24-Stunden-Verlust hart und bewahren direkt auf Layer 1 einen bedingungslosen kalten
+        <code>@owner</code>-Notausgang (konfigurierbar 7–30 Tage, 30 Tage auf L1).
+      </div>
+
+      <h3>6.3 Brückenfreie Multichain-Verfassung (Ethereum, Bitcoin &amp; Litecoin)</h3>
+      <ul>
+        <li><strong>Ethereum &amp; EVM-Rollups (<code>Sp8deQuantumSmartAccount.sol</code>):</strong> kanonische ERC-4337-v0.7-<code>PackedUserOperation</code>-Prüfung mit Enklaven-P-256-Signaturen via <strong>EIP-7951</strong> (<code>0x0100</code>) und rotierendem SP8DE-BLS12-381-Komitee direkt auf Ethereum via Prague-<strong>EIP-2537</strong>-Precompiles (<code>0x000b</code>, <code>0x000d</code>, <code>0x000f</code>, <code>0x0011</code>) — abgesichert durch einen bedingungslosen <strong>30-Tage-L1-Kaltnotausgang</strong>.</li>
+        <li><strong>Natives Bitcoin- &amp; Litecoin-Taproot (<code>libsp8de_taproot</code> &amp; <code>l1guardian</code>):</strong> nutzt <code>libsecp256k1 v0.7.1</code> für ROS-sicheres Zwei-Nonce-<strong>BIP-327-MuSig2</strong> und <strong>RFC-9591-FROST</strong> durch besicherte Guardians (&ge; 50.000 SPX), gekoppelt an einen <strong>4.320-Blöcke (~30 Tage) <code>OP_CSV</code>-Kaltnotausgang</strong> und erlaubnisfreies <strong>BIP-340-Schnorr</strong>-Slashing in reinem C++17 auf SP8DE.</li>
+      </ul>
+
+      <h3>6.4 Post-Quanten-IoT-Seed-Versorgung &amp; Zeitintervall-Notar</h3>
+      <p>
+        Gegen <strong>Harvest-Now-Decrypt-Later-(HNDL)</strong>-Angriffe auf IoT, Robotik, Telekommunikation und
+        Institutionen liefert SP8DE eine zeitkonstante native C++20-Implementierung von <strong>NIST FIPS 203
+        <code>ML-KEM-768</code></strong> (<code>ek = 1.184 B</code>, <code>dk = 2.400 B</code>,
+        <code>ct = 1.088 B</code>, <code>K = 32 B</code>, 33,1&times; schneller als Python), kombiniert per
+        Schwellenwert-XOR über <em>k</em> &ge; 2 unabhängige QRNG-Chips und verankert an einem Zweiketten-BLS12-381-QC:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>S</var><sub>IoT</sub> = <span class="op">HKDF-SHA256</span>(&thinsp;
+          <var>K</var><sub>ML-KEM-768</sub> &Vert; &oplus;<sub><var>i</var>=1..<var>k</var></sub> <var>E</var><sub>QRNG,<var>i</var></sub>,&nbsp;
+          <span class="op">H</span>(QC<sub>1</sub> &Vert; QC<sub>2</sub> &Vert; action_mroot),&nbsp;
+          <code>"SP8DE_PQC_IOT_SEED_V1"</code>&thinsp;)
+        </div>
+        <span class="eq-num">(16)</span>
+      </div>
+
+      <p>
+        <em>Ehrlicher Post-Quanten-Geltungsbereich:</em> SP8DE benennt seine Quantenfestigkeit ohne Übertreibung.
+        Heute umfasst der Post-Quanten-Schutz symmetrische Primitive (<code>SHA-256</code>, <code>SHA-512</code>,
+        <code>ChaCha20-Poly1305</code> mit 128-Bit-Restfestigkeit gegen Grovers Algorithmus) sowie die Off-Chain-IoT-Seed-Versorgung
+        nach <strong>NIST FIPS 203 <code>ML-KEM-768</code></strong> (<code>libsp8de_pqc</code>) zum sofortigen Schutz
+        langlebiger Geheimnisse vor HNDL-Aufzeichnung. Demgegenüber verbleiben der On-Chain-Konsens Savanna
+        (<code>BLS12-381</code>), Mental Poker (<code>Ristretto255</code>), Konten- und Enklaven-Attestierung
+        (<code>NIST P-256</code>) sowie Bitcoin Taproot (<code>secp256k1</code>) heute auf <strong>klassischen
+        elliptischen Kurven</strong> — eine bewusste ingenieurtechnische Abwägung für 1,0-Sekunden-Finalität und
+        kompakte 66-KB-Browser-Verifikation, solange kryptografisch relevante fehlertolerante Quantencomputer noch
+        nicht existieren. Der Übergang auf hybride klassische + Post-Quanten-On-Chain-Signaturen ist für Horizont 3
+        vorgesehen.
+      </p>
+
+      <p>
+        Ergänzend beweist SP8DEs <strong>Zeitintervall-Notar</strong> kryptografisch, dass eine Datei, ein
+        Prüfprotokoll oder ein Medien-Hash <em>H</em>(<em>M</em>) strikt im öffentlichen Zeitfenster
+        [<em>t</em><sub>beacon</sub>, <em>t</em><sub>finality</sub>] entstanden ist — <em>nach</em> einem
+        unvorhersehbaren Photonen-Beacon und <em>vor</em> der Versiegelung durch ein Zweiketten-BLS12-381-Quorum:
+      </p>
+
+      <div class="eq-box">
+        <div class="eq-math">
+          <var>C</var><sub>notary</sub> = <span class="op">SHA256</span>(&thinsp;<span class="op">SHA256</span>(<var>M</var>) &Vert; <var>B</var><sub>quantum</sub>(<var>t</var><sub>beacon</sub>)&thinsp;)
+          &nbsp;&rArr;&nbsp;
+          <var>t</var><sub>beacon</sub> &le; <var>t</var><sub>creation</sub>(<var>M</var>) &le; <var>t</var><sub>finality</sub>(QC<sub>2</sub>)
+        </div>
+        <span class="eq-num">(17)</span>
+      </div>
+
+      <p>
+        <em>Ehrliche Abgrenzung:</em> Gleichung (17) beweist mathematisch, <em>wann</em> eine Bytefolge relativ zu
+        öffentlichem Quantenlicht existierte, und schließt Rück- und Vordatierung aus. Sie löst nicht das physische
+        „Analog-Loch“ (ob eine Kamera vor dem Hashing reale Wirklichkeit aufnahm); Hardware-Sensor-Attestierung
+        (wie C2PA) bleibt eine natürliche Ergänzung.
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- EPILOG                                                                -->
+    <!-- ===================================================================== -->
+    <section class="chapter" id="epilogue">
+      <div class="chapter-label">Epilog · Drei-Horizonte-Mission &amp; Verifikation</div>
+      <h2>Vom Kolosseum zum zivilisatorischen Vertrauensnetz</h2>
+
+      <ol>
+        <li><strong>Horizont 1 — Der Prüfstand (Paradice-Quantenkolosseum):</strong> Subsekunden-Photonik, Sechs-Schlösser-Mental-Poker, +900-s-Arena-TV und Viertel-Kelly-Tresore im Dauerbetrieb gegen Menschen und KI bewähren — begleitet von akkreditierten Prüflaboren (GLI-19).</li>
+        <li><strong>Horizont 2 — Die universelle KI-Finanzverfassung:</strong> <code>agentguard</code>, <code>sp8de_mcp_proxy</code>, Ethereum-Smart-Accounts und Bitcoin-Taproot-Tresore als hardwarebegrenzten Verwahrstandard für autonome Agenten etablieren.</li>
+        <li><strong>Horizont 3 — Das globale physische Wahrheitsnetz:</strong> Ein herstellerübergreifendes photonisches DePIN-Entropienetz skalieren (mit künftigen Bell-Test-DI-QRNG-Beacons neben <em>QCicada</em> und <em>Quantis</em>) für Post-Quanten-Schlüsselversorgung, hybride Konsenssignaturen und 1-Sekunden-Notarisierung in Finanzwesen, Telekommunikation, Robotik und Medien.</li>
+      </ol>
+
+      <h3>Verifizierte lokale Ingenieursbasis (November 2026)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Teilsystem</th>
+            <th>Verifizierte Implementierungsrealität</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Eingefrorenes M8-Fundament (Track A)</strong></td>
+            <td>25/25 eingefrorene Vertragsdateien unberührt (SHA-256 <code>064d89068ac9...</code>); 4/4 Live-Attestierungssäulen T-0 bestanden (0 Befunde, 134-Dateien-Merkle-Manifest).</td>
+          </tr>
+          <tr>
+            <td><strong>Nativer C++20-Kryptokern</strong></td>
+            <td>22 native C-ABI-Bibliotheken &amp; 6 Daemons: <code>blst</code> BLS12-381 (294,7&times;), <code>libsp8de_nist</code> (63,6&times;), FIPS 203 <code>ML-KEM-768</code> (33,1&times;), <code>libsecp256k1</code> BIP-327 MuSig2, <code>libsp8de_hsm</code> (TPM/CNG/PKCS#11), SChannel/OpenSSL TLS, strikter stringfreier Proto3-+SHiP-Codec und native Bot-Laufzeit.</td>
+          </tr>
+          <tr>
+            <td><strong>Vollkurven-Browser-WASM &amp; EVM</strong></td>
+            <td>Importfreies Modul <code>paradice_verifier_full.wasm</code> (66.234 B, ABI v3, <code>performs_curve_math: true</code>) prüft Ristretto255-DLEQ, Feldman-VSS und Shuffles direkt im Web Worker (56/56 Vitest); Foundry-Prague-EVM-Suite besteht 14/14 Tests gegen echte EIP-2537-Precompiles.</td>
+          </tr>
+          <tr>
+            <td><strong>Sicherheits- &amp; Analyse-Gates</strong></td>
+            <td>0 Befunde über 865 Paradice-Prod- und 523 M8-Dateien (<code>gate_scanner</code>); 12/12 C++17- und Solidity-Verträge ohne blockierende Befunde. Verbleibende externe Meilensteine: Linux-Docker-CDT-4.1.0-<code>.wasm</code> + Live-Spring-1.0.3-<code>nodeos</code>-E2E, 72-Stunden-Testnet-Hardware-Burn-In, externes Audit und Operator-Zeremonien.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        Fünftausend Jahre lang warf die Menschheit Knochen, ließ Kugeln durch steinerne Röhren fallen und befragte
+        die Gesetze der Natur nach einem Los, das kein König, kein Casino und kein Algorithmus manipulieren kann.
+        Treten Sie unter das Licht der Arena und prüfen Sie die Physik selbst: sechs kryptografische Schlösser,
+        subatomares Licht, Ein-Sekunden-Steinfinalität und offene Mathematik, die niemals blinzelt.
+      </p>
+
+      <footer class="legal-footer">
+        <strong>Rechtlicher &amp; regulatorischer Hinweis:</strong> SP8DE (<code>sp8de.com</code> · <code>qrng.xyz</code>)
+        ist ein quelloffenes, dezentrales Protokoll und wird ausschließlich zu Informations- und Forschungszwecken
+        veröffentlicht. Dieses Dokument stellt weder eine Finanz-, Anlage-, Rechts- oder Steuerberatung noch ein
+        Angebot zum Kauf oder Verkauf von Wertpapieren oder regulierten Finanzinstrumenten dar. Native
+        <code>4,SPX</code> und <code>4,QRNG</code> sind technologische Utility-Token für regenerierbare
+        Netzwerkressourcen, Hardware-Sicherheiten, Konsens-Governance und verifizierten Quantenentropie-Verbrauch
+       . Kein Token stellt Eigenkapital, Fremdkapital, E-Geld oder ein
+        fiatgebundenes Inhaberinstrument dar; <em>vorausbezahlte, nicht übertragbare Nutzungsguthaben</em>
+        (<code>INTERNAL_SCHEDULE</code>) sind streng kontogebundene Software-Verbrauchskontingente mit
+        <em>stabiler Nutzungspreisgestaltung</em>. Track-A-Demotische (<code>spade.poker</code>) laufen
+        ausschließlich im geldlosen Demomodus (<code>0,CHIP</code>, <code>rake = 0</code>); jeder öffentliche Zugang
+        zu nativen Einsatzmodulen unterliegt den jeweils geltenden Lizenz-, Alters- und Geo-Compliance-Vorschriften.
+      </footer>
+    </section>
+
+  </article>
+</body>
+</html>
