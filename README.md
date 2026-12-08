@@ -17,7 +17,7 @@ multi-language **White Paper v5.3 & 11-Language Canonical Monograph Suite**.
 
 | Step | Where |
 |---|---|
-| 1. Create a free account + get SPX | <https://faucet.testnet.sp8de.com> (1-click Hashcash PoW, ~100 SPX) |
+| 1. Create a free account + get SPX | <https://faucet.testnet.sp8de.com> (1-click Hashcash PoW, 5,000.0000 SPX + 100 starter utility credits) |
 | 2. Play the 6-game Paradice Suite (incl. Quantum Chess) | <https://app.testnet.sp8de.com/arcade/> |
 | 3. Inspect blocks, QRN pool, & all paper editions (HTML + PDF) | <https://explorer.testnet.sp8de.com> · <https://explorer.testnet.sp8de.com/whitepaper/> |
 | 4. Download Android Arena APK (`v2.5.0`) | <https://app.testnet.sp8de.com/apk/> |

@@ -5,8 +5,8 @@
 
 ## Flaggschiff- & Institutionelle Mehrbändige Publikationssuite
 
-* [Kanonisches Protokoll-Whitepaper — Monographie 2026 DE / EN / RU (Bitcoin-2008-Stil)](SP8DE_Whitepaper_DE.md) ([DE HTML](SP8DE_Whitepaper_DE.html) · [Daylight PDF](SP8DE_Whitepaper_DE.pdf) · [Carbon PDF](SP8DE_Whitepaper_DE_Carbon.pdf))
-* [Kanonische Narrativ-Ausgabe — Von heiligen Knöchelchen zum Quantenlicht (DE / EN / RU)](SP8DE_Whitepaper_Narrative_DE.md) ([DE HTML](SP8DE_Whitepaper_Narrative_DE.html) · [DE PDF](SP8DE_Whitepaper_Narrative_DE.pdf) · [DE Carbon PDF](SP8DE_Whitepaper_Narrative_DE_Carbon.pdf) · [EN MD](SP8DE_Whitepaper_Narrative.md) · [EN PDF](SP8DE_Whitepaper_Narrative.pdf) · [RU MD](SP8DE_Whitepaper_Narrative_RU.md) · [RU PDF](SP8DE_Whitepaper_Narrative_RU.pdf))
+* [Kanonisches Protokoll-Whitepaper — Monographie 2026 DE / EN / RU (Bitcoin-2008-Stil)](SP8DE_Whitepaper_DE.md) ([DE HTML](SP8DE_Whitepaper_DE.html) · [Daylight PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_DE.pdf) · [Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_DE_Carbon.pdf))
+* [Kanonische Narrativ-Ausgabe — Von heiligen Knöchelchen zum Quantenlicht (DE / EN / RU)](SP8DE_Whitepaper_Narrative_DE.md) ([DE HTML](SP8DE_Whitepaper_Narrative_DE.html) · [DE PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative_DE.pdf) · [DE Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative_DE_Carbon.pdf) · [EN MD](SP8DE_Whitepaper_Narrative.md) · [EN PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative.pdf) · [RU MD](SP8DE_Whitepaper_Narrative_RU.md) · [RU PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative_RU.pdf))
 
 * [Flaggschiff I: SP8DE Cypherpunk Engineering Whitepaper — Post-Quanten `SP8DE_QRATCHET_V1` & `spade.cert` (SP8DE-WP-HUMAN-DE)](SP8DE_White_Paper_Human_DE.md)
 * [Flaggschiff II: SP8DE Formales Kryptographie- & Protokoll-Yellow-Paper (SP8DE-YP-FORMAL-DE)](SP8DE_Yellow_Paper_Formal_DE.md)
@@ -18,11 +18,11 @@
 
 ## Druckfertige A4-PDF-Ausgaben im Doppeldesign (`Black-Carbon` & `White-Blue`)
 
-* [Flaggschiff Whitepaper (Human DE) — Black-Carbon PDF](SP8DE_White_Paper_Human_DE_Black_Carbon.pdf)
-* [Flaggschiff Whitepaper (Human DE) — White-Blue PDF](SP8DE_White_Paper_Human_DE_White_Blue.pdf)
-* [Flaggschiff Yellow Paper (Formal DE) — Black-Carbon PDF](SP8DE_Yellow_Paper_Formal_DE_Black_Carbon.pdf)
-* [Flaggschiff Yellow Paper (Formal DE) — White-Blue PDF](SP8DE_Yellow_Paper_Formal_DE_White_Blue.pdf)
-* [Smart-Contract-Audit-Dossier (v2.2 DE) — Black-Carbon PDF](SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_Black_Carbon.pdf)
-* [Smart-Contract-Audit-Dossier (v2.2 DE) — White-Blue PDF](SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_White_Blue.pdf)
-* [Narrativ-Whitepaper (v5.3 DE) — Black-Carbon PDF](SP8DE_White_Paper_v5_Narrative_DE_Black_Carbon.pdf)
-* [Narrativ-Whitepaper (v5.3 DE) — White-Blue PDF](SP8DE_White_Paper_v5_Narrative_DE_White_Blue.pdf)
+* [Flaggschiff Whitepaper (Human DE) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_Human_DE_Black_Carbon.pdf)
+* [Flaggschiff Whitepaper (Human DE) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_Human_DE_White_Blue.pdf)
+* [Flaggschiff Yellow Paper (Formal DE) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Yellow_Paper_Formal_DE_Black_Carbon.pdf)
+* [Flaggschiff Yellow Paper (Formal DE) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_Yellow_Paper_Formal_DE_White_Blue.pdf)
+* [Smart-Contract-Audit-Dossier (v2.2 DE) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_Black_Carbon.pdf)
+* [Smart-Contract-Audit-Dossier (v2.2 DE) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_DE_White_Blue.pdf)
+* [Narrativ-Whitepaper (v5.3 DE) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_v5_Narrative_DE_Black_Carbon.pdf)
+* [Narrativ-Whitepaper (v5.3 DE) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_v5_Narrative_DE_White_Blue.pdf)

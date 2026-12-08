@@ -5,8 +5,8 @@
 
 ## Флагманский и многотомный публикационный комплект
 
-* [Каноническая Белая книга — Монография 2026 RU / EN / DE (стиль Bitcoin 2008/09)](SP8DE_Whitepaper_RU.md) ([RU HTML](SP8DE_Whitepaper_RU.html) · [RU PDF](SP8DE_Whitepaper_RU.pdf) · [RU Carbon PDF](SP8DE_Whitepaper_RU_Carbon.pdf) · [EN MD](SP8DE_Whitepaper.md) · [EN PDF](SP8DE_Whitepaper.pdf) · [DE MD](SP8DE_Whitepaper_DE.md) · [DE PDF](SP8DE_Whitepaper_DE.pdf))
-* [Нарративная редакция на базе Канонической Белой книги — От священных игральных костей до квантового света (RU / EN / DE)](SP8DE_Whitepaper_Narrative_RU.md) ([RU HTML](SP8DE_Whitepaper_Narrative_RU.html) · [RU PDF](SP8DE_Whitepaper_Narrative_RU.pdf) · [RU Carbon PDF](SP8DE_Whitepaper_Narrative_RU_Carbon.pdf) · [EN MD](SP8DE_Whitepaper_Narrative.md) · [EN PDF](SP8DE_Whitepaper_Narrative.pdf) · [DE MD](SP8DE_Whitepaper_Narrative_DE.md) · [DE PDF](SP8DE_Whitepaper_Narrative_DE.pdf))
+* [Каноническая Белая книга — Монография 2026 RU / EN / DE (стиль Bitcoin 2008/09)](SP8DE_Whitepaper_RU.md) ([RU HTML](SP8DE_Whitepaper_RU.html) · [RU PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_RU.pdf) · [RU Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_RU_Carbon.pdf) · [EN MD](SP8DE_Whitepaper.md) · [EN PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper.pdf) · [DE MD](SP8DE_Whitepaper_DE.md) · [DE PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_DE.pdf))
+* [Нарративная редакция на базе Канонической Белой книги — От священных игральных костей до квантового света (RU / EN / DE)](SP8DE_Whitepaper_Narrative_RU.md) ([RU HTML](SP8DE_Whitepaper_Narrative_RU.html) · [RU PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative_RU.pdf) · [RU Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative_RU_Carbon.pdf) · [EN MD](SP8DE_Whitepaper_Narrative.md) · [EN PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative.pdf) · [DE MD](SP8DE_Whitepaper_Narrative_DE.md) · [DE PDF](https://sp8de.com/whitepaper/SP8DE_Whitepaper_Narrative_DE.pdf))
 * [Флагман I: Инженерная Белая книга SP8DE — Post-Quantum `SP8DE_QRATCHET_V1` & `spade.cert` (SP8DE-WP-HUMAN-RU)](SP8DE_White_Paper_Human_RU.md)
 * [Флагман II: Формальная криптографическая и протокольная Yellow Paper (SP8DE-YP-FORMAL-RU)](SP8DE_Yellow_Paper_Formal_RU.md)
 * [Флагман III: Досье аудита 18 контрактов и 500k+ фаззинга (SP8DE-AUDIT-DOSSIER-v2.2-RU)](SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU.md)
@@ -17,11 +17,11 @@
 
 ## Печатные A4 PDF на русском языке (`Black-Carbon` и `White-Blue`)
 
-* [Флагманская Белая книга (Human RU) — Black-Carbon PDF](SP8DE_White_Paper_Human_RU_Black_Carbon.pdf)
-* [Флагманская Белая книга (Human RU) — White-Blue PDF](SP8DE_White_Paper_Human_RU_White_Blue.pdf)
-* [Формальная Yellow Paper (Formal RU) — Black-Carbon PDF](SP8DE_Yellow_Paper_Formal_RU_Black_Carbon.pdf)
-* [Формальная Yellow Paper (Formal RU) — White-Blue PDF](SP8DE_Yellow_Paper_Formal_RU_White_Blue.pdf)
-* [Досье аудита смарт-контрактов (v2.2 RU) — Black-Carbon PDF](SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_Black_Carbon.pdf)
-* [Досье аудита смарт-контрактов (v2.2 RU) — White-Blue PDF](SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_White_Blue.pdf)
-* [Нарративная Белая книга (v5.3 RU) — Black-Carbon PDF](SP8DE_White_Paper_v5_Narrative_RU_Black_Carbon.pdf)
-* [Нарративная Белая книга (v5.3 RU) — White-Blue PDF](SP8DE_White_Paper_v5_Narrative_RU_White_Blue.pdf)
+* [Флагманская Белая книга (Human RU) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_Human_RU_Black_Carbon.pdf)
+* [Флагманская Белая книга (Human RU) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_Human_RU_White_Blue.pdf)
+* [Формальная Yellow Paper (Formal RU) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Yellow_Paper_Formal_RU_Black_Carbon.pdf)
+* [Формальная Yellow Paper (Formal RU) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_Yellow_Paper_Formal_RU_White_Blue.pdf)
+* [Досье аудита смарт-контрактов (v2.2 RU) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_Black_Carbon.pdf)
+* [Досье аудита смарт-контрактов (v2.2 RU) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_Smart_Contract_Audit_Dossier_v2.2_RU_White_Blue.pdf)
+* [Нарративная Белая книга (v5.3 RU) — Black-Carbon PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_v5_Narrative_RU_Black_Carbon.pdf)
+* [Нарративная Белая книга (v5.3 RU) — White-Blue PDF](https://sp8de.com/whitepaper/SP8DE_White_Paper_v5_Narrative_RU_White_Blue.pdf)
