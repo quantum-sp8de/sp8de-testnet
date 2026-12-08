@@ -27,13 +27,13 @@ Network endpoints:
 
 | Endpoint | URL |
 |---|---|
-| Chain RPC | `https://rpc.testnet.sp8de.com` |
+| Chain RPC | <https://rpc.testnet.sp8de.com> |
 | P2P | `p2p.testnet.sp8de.com:9876` |
 | WebSocket (SHiP / P0 BLS stream) | `wss://ws.testnet.sp8de.com/ws/paradice` |
-| DevReg (QCicada `<HBBI` enrollment CA) | `https://devreg.testnet.sp8de.com` |
-| Faucet | `https://faucet.testnet.sp8de.com` |
-| Explorer & Papers Portal | `https://explorer.testnet.sp8de.com` |
-| Paradice Web Arena & `/build` Hub | `https://app.testnet.sp8de.com` |
+| DevReg (QCicada `<HBBI` enrollment CA) | <https://devreg.testnet.sp8de.com> |
+| Faucet | <https://faucet.testnet.sp8de.com> |
+| Explorer & Papers Portal | <https://explorer.testnet.sp8de.com> |
+| Paradice Web Arena & `/build` Hub | <https://app.testnet.sp8de.com> |
 
 ## What's in this repo
 

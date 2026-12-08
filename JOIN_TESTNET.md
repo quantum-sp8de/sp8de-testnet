@@ -26,13 +26,13 @@ you control a key without revealing it.
 
 | Endpoint | URL / address | Purpose |
 |---|---|---|
-| Chain RPC | `https://rpc.testnet.sp8de.com` | `/v1/chain/*` queries, tx push |
+| Chain RPC | <https://rpc.testnet.sp8de.com> | `/v1/chain/*` queries, tx push |
 | WebSocket (SHiP) | `wss://ws.testnet.sp8de.com` | live block/trace stream |
 | P2P | `p2p.testnet.sp8de.com:9876` | Antelope peer protocol (open to world) |
-| Explorer | `https://explorer.testnet.sp8de.com` | blocks, accounts, QRN pool, migration |
-| DevReg | `https://devreg.testnet.sp8de.com` | device enrollment CA (`/api/devreg/*`) |
-| Faucet | `https://faucet.testnet.sp8de.com` | testnet SPX/QRNG drip |
-| App | `https://app.testnet.sp8de.com` | 5-game frontend (`/colosseum`, `/arcade`, `/build`, `/apk`, `/pqc`, `/studio`) |
+| Explorer | <https://explorer.testnet.sp8de.com> | blocks, accounts, QRN pool, migration |
+| DevReg | <https://devreg.testnet.sp8de.com> | device enrollment CA (`/api/devreg/*`) |
+| Faucet | <https://faucet.testnet.sp8de.com> | testnet SPX/QRNG drip |
+| App | <https://app.testnet.sp8de.com> | 5-game frontend (`/colosseum`, `/arcade`, `/build`, `/apk`, `/pqc`, `/studio`) |
 | Chain ID | `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9` | — |
 
 > **CLI & Client Tooling (`v2.4.0`):** Use `./sp8de` (Linux/macOS) or `.\launcher\sp8de.cmd` (Windows) for read-only `doctor`, `hw status`, `hw test`, and `chain status` checks (`docs/CLI_REFERENCE.md`), Android Casino APK `v2.4.0` (`/apk`), and SP8DE Studio VSIX `v0.8.0` (`ide/vscode-sp8de-agent/sp8de-agent-0.8.0.vsix`). Note: external pre-mainnet audit `C-07` remains `OPEN — NOT YET COMPLETED`.
