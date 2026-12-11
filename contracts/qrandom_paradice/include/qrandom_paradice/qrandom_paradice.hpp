@@ -1438,6 +1438,7 @@ private:
     void auto_prune_consumed_pool(qrandom_config& cfg, uint32_t needed_slots);
     void auto_prune_old_results(qrandom_config& cfg, uint32_t max_erase);
     int64_t compute_internal_schedule_price_units(const qrandom_config& cfg, const price_config& pcfg) const;
+    int64_t resolve_price_units(qrandom_config& cfg) const;
 
     eosio::checksum256 verify_qc51_frame_only(
         const eosio::public_key&    stick_pubkey_r1,

@@ -243,7 +243,7 @@ void qrandom_paradice_contract::on_spx_transfer(
 
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice config not initialized");
-    const auto cfg = cfg_tbl.get();
+    auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
     eosio::check(memo.size() <= 128U, "memo exceeds 128 bytes");
 
@@ -264,13 +264,15 @@ void qrandom_paradice_contract::on_spx_transfer(
         );
         if (memo == "buycred" || memo.rfind("buycred:", 0U) == 0U) {
             const eosio::name beneficiary = (memo == "buycred") ? from : parse_beneficiary(8U);
+            const int64_t price_units = resolve_price_units(cfg);
+            cfg_tbl.set(cfg, get_self());
             eosio::check(
-                cfg.random_price.amount > 0LL &&
-                    quantity.amount >= cfg.random_price.amount &&
-                    (quantity.amount % cfg.random_price.amount) == 0LL,
+                price_units > 0LL &&
+                    quantity.amount >= price_units &&
+                    (quantity.amount % price_units) == 0LL,
                 "QRNG buycred transfer must be an exact positive multiple of stable utility price"
             );
-            const uint64_t credits_bought = static_cast<uint64_t>(quantity.amount / cfg.random_price.amount);
+            const uint64_t credits_bought = static_cast<uint64_t>(quantity.amount / price_units);
             mint_paid_utility_credits(beneficiary, credits_bought, quantity.amount, 0LL);
             return;
         }
@@ -429,6 +431,12 @@ int64_t qrandom_paradice_contract::compute_internal_schedule_price_units(
         return std::max(pcfg.min_price_units, std::min(base_units, pcfg.max_price_units));
     }
 
+    // Internal QRN-Pool utilization schedule (zero external USD feeds):
+    // Below target depth the utility price steps up linearly toward +max_step_bps at empty;
+    // above target depth it steps down linearly toward -max_step_bps at the hard pool capacity.
+    // The surplus leg must stay inside the REACHABLE depth range: gating it behind
+    // depth > 2 * target (which equals the capacity) made it dead code and left the
+    // pool's entire approach to overflow without any price signal.
     int64_t target_units = base_units;
     if (cfg.unconsumed_count < pcfg.target_pool_depth) {
         const uint64_t deficit = static_cast<uint64_t>(pcfg.target_pool_depth) - cfg.unconsumed_count;
@@ -438,13 +446,50 @@ int64_t qrandom_paradice_contract::compute_internal_schedule_price_units(
         target_units = static_cast<int64_t>(
             (static_cast<__uint128_t>(base_units) * (10000ULL + bump_bps)) / 10000ULL
         );
-    } else if (cfg.unconsumed_count > static_cast<uint64_t>(pcfg.target_pool_depth) * 2ULL) {
+    } else if (cfg.unconsumed_count > static_cast<uint64_t>(pcfg.target_pool_depth)) {
+        const uint64_t excess = cfg.unconsumed_count - static_cast<uint64_t>(pcfg.target_pool_depth);
+        const uint64_t span =
+            (static_cast<uint64_t>(MAX_RANDPOOL_ROWS) > static_cast<uint64_t>(pcfg.target_pool_depth))
+                ? static_cast<uint64_t>(MAX_RANDPOOL_ROWS) - static_cast<uint64_t>(pcfg.target_pool_depth)
+                : 1ULL;
+        uint64_t cut_bps = (excess * static_cast<uint64_t>(pcfg.max_step_bps)) / span;
+        if (cut_bps > static_cast<uint64_t>(pcfg.max_step_bps)) {
+            cut_bps = static_cast<uint64_t>(pcfg.max_step_bps);
+        }
         target_units = static_cast<int64_t>(
-            (static_cast<__uint128_t>(base_units) * static_cast<__uint128_t>(10000U - pcfg.max_step_bps)) /
-            10000ULL
+            (static_cast<__uint128_t>(base_units) * (10000ULL - cut_bps)) / 10000ULL
         );
     }
-    return std::max(pcfg.min_price_units, std::min(target_units, pcfg.max_price_units));
+
+    // The schedule band itself must always be expressible; a governance clamp tighter
+    // than the band would silently neutralize the controller.
+    const int64_t band_hi = (base_units * (10000LL + static_cast<int64_t>(pcfg.max_step_bps))) / 10000LL;
+    const int64_t band_lo = (base_units * (10000LL - static_cast<int64_t>(pcfg.max_step_bps))) / 10000LL;
+    const int64_t eff_min = std::min(pcfg.min_price_units, band_lo);
+    const int64_t eff_max = std::max(pcfg.max_price_units, band_hi);
+    return std::max(eff_min, std::min(target_units, eff_max));
+}
+
+int64_t qrandom_paradice_contract::resolve_price_units(qrandom_config& cfg) const {
+    // random_price is a cache of a pure function of chain state; refresh it lazily on
+    // every price-consuming action so a dead keeper cannot silently mis-price purchases
+    // past max_staleness_sec (the parameter was previously declared but never enforced).
+    pricecfg_singleton pcfg_tbl(get_self(), get_self().value);
+    auto pcfg = pcfg_tbl.get_or_default(price_config{});
+    const int64_t computed = compute_internal_schedule_price_units(cfg, pcfg);
+    const eosio::time_point_sec now = now_sec();
+    const uint32_t stale_sec = pcfg.max_staleness_sec;
+    const bool never_set = pcfg.last_price_update.sec_since_epoch() == 0U;
+    const bool stale =
+        stale_sec > 0U &&
+        (never_set ||
+         (now.sec_since_epoch() - pcfg.last_price_update.sec_since_epoch()) > stale_sec);
+    if (stale || cfg.random_price.amount != computed) {
+        cfg.random_price = eosio::asset(computed, QRNG_SYMBOL);
+        pcfg.last_price_update = now;
+        pcfg_tbl.set(pcfg, get_self());
+    }
+    return computed;
 }
 
 void qrandom_paradice_contract::setpricecfg(
@@ -1929,7 +1974,7 @@ void qrandom_paradice_contract::buycred(
     require_auth(caller);
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
-    const auto cfg = cfg_tbl.get();
+    auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
     eosio::check(
         caller == beneficiary || caller == cfg.paradice_contract || caller == cfg.admin_account,
@@ -1937,7 +1982,9 @@ void qrandom_paradice_contract::buycred(
     );
     eosio::check(eosio::is_account(beneficiary), "beneficiary account does not exist");
     eosio::check(credits_amount > 0ULL && credits_amount <= 1000000000ULL, "invalid credits_amount");
-    eosio::check(cfg.random_price.amount > 0LL, "random_price must be positive");
+    const int64_t price_units = resolve_price_units(cfg);
+    cfg_tbl.set(cfg, get_self());
+    eosio::check(price_units > 0LL, "random_price must be positive");
 
     spxpricecfg_singleton spxcfg_tbl(get_self(), get_self().value);
     const auto spxcfg = spxcfg_tbl.get_or_default(spx_price_config{});
@@ -1945,7 +1992,7 @@ void qrandom_paradice_contract::buycred(
 
     const __uint128_t qrng_cost_128 =
         static_cast<__uint128_t>(credits_amount) *
-        static_cast<__uint128_t>(cfg.random_price.amount);
+        static_cast<__uint128_t>(price_units);
     const __uint128_t spx_cost_128 =
         static_cast<__uint128_t>(credits_amount) *
         static_cast<__uint128_t>(spxcfg.spx_credit_price.amount);

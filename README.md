@@ -34,10 +34,12 @@ Network endpoints:
 | Faucet | <https://faucet.testnet.sp8de.com> |
 | Explorer & Papers Portal | <https://explorer.testnet.sp8de.com> |
 | Paradice Web Arena & `/build` Hub | <https://app.testnet.sp8de.com> |
+| Contract releases & live WASM hashes | [`RELEASES.md`](RELEASES.md) |
 
 ## What's in this repo
 
 ```
+├── RELEASES.md          # live contract release record (deployed WASM hashes, upgrade history)
 ├── JOIN_TESTNET.md      # full joiner guide (PATH A observer/validator node / PATH B QCicada generator)
 ├── contracts/           # C++17 Antelope game smart contracts (paradice, qrandom_paradice, sp8de_roulette,
 │                        #   sp8de_arcade, sp8de_blackjack, sp8de_chess, lottery, sp8de_game_sdk)
