@@ -20,7 +20,7 @@ verification_command: "python agent_skills/skills/sp8de-create-game/scripts/audi
 
 # SP8DE Provably Fair Game Builder Skill (`sp8de-create-game`)
 
-Deterministic Apache-2.0 engineering blueprint teaching **Antigravity CLI (`agy`)**, **Antigravity IDE**, **Claude Code**, **Cursor**, and **Codex** how to scaffold, compile, and verify a complete provably fair SP8DE game (`C++17` Antelope WASM32 smart contract + `Kotlin` Jetpack Compose `Canvas` screen + strict-CSP `React + TypeScript` Web component) from a single natural-language prompt on `chain_id: 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`.
+Deterministic Apache-2.0 engineering blueprint teaching **Antigravity CLI (`agy`)**, **Antigravity IDE**, **Claude Code**, **Cursor**, and **Codex** how to scaffold, compile, and verify a complete provably fair SP8DE game (`C++17` Antelope WASM32 smart contract + `Kotlin` Jetpack Compose `Canvas` screen + strict-CSP `React + TypeScript` Web component) from a single natural-language prompt on `chain_id: 225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`.
 
 ## Trigger Conditions
 
@@ -156,5 +156,5 @@ Confirm `ok == true` (`0` static findings, `0` integer conservation delta across
 ```bash
 sp8de game audit --project-dir ./my_quantum_roulette --rounds 100000 --json
 python agent_skills/skills/sp8de-create-game/scripts/audit_sp8de_game.py --project-dir ./my_quantum_roulette --rounds 100000 --json
-python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc.testnet.sp8de.com --json
+python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc-testnet.sp8de.com --json
 ```

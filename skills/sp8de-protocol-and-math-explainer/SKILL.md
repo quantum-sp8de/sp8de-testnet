@@ -14,7 +14,7 @@ safety_invariants:
   - HR-04
   - VULN-01
   - VULN-03
-verification_command: "python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc.testnet.sp8de.com --json"
+verification_command: "python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc-testnet.sp8de.com --json"
 ---
 
 # SP8DE Protocol Architecture & Cryptographic Math Tutor (`sp8de-protocol-and-math-explainer`)
@@ -70,17 +70,17 @@ python scripts/build_copilot_corpus.py --query "la fortuna mental poker taproot"
 ```bash
 python agent_skills/scripts/sp8de_deploy_verify.py \
   --role observer \
-  --rpc-url https://rpc.testnet.sp8de.com \
+  --rpc-url https://rpc-testnet.sp8de.com \
   --json
 ```
 
 ## Mandatory Post-Deploy Verification
 
-Whenever tying mathematical explanations to live network state, verify live Savanna finality (`chain_id == 5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`, `head - lib <= 4`, `producer_api_plugin` HTTP `404`):
+Whenever tying mathematical explanations to live network state, verify live Savanna finality (`chain_id == 225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`, `head - lib <= 4`, `producer_api_plugin` HTTP `404`):
 
 ```bash
 python agent_skills/scripts/sp8de_deploy_verify.py \
   --role observer \
-  --rpc-url https://rpc.testnet.sp8de.com \
+  --rpc-url https://rpc-testnet.sp8de.com \
   --json
 ```

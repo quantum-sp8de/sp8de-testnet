@@ -42,7 +42,7 @@ import sys
 import zlib
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-CANONICAL_CHAIN_ID = "5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9"
+CANONICAL_CHAIN_ID = "225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296"
 EXIT_OK = 0
 EXIT_INVALID_SPEC = 2
 EXIT_SECRET_DETECTED = 30

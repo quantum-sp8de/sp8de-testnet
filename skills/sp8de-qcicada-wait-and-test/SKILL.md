@@ -112,4 +112,4 @@ python scripts/qcicada_usb_wait_and_verify.py \
   --json
 ```
 
-When transitioning from standalone USB hardware testing to live on-chain generator deployment, also run the post-deploy chain & `<HBBI` verifier (`agent_skills/scripts/sp8de_deploy_verify.py --role generator --rpc-url https://rpc.testnet.sp8de.com --account <12char_account> --cert-payload-hex <144_hex> --json`) and confirm `"passed": true`.
+When transitioning from standalone USB hardware testing to live on-chain generator deployment, also run the post-deploy chain & `<HBBI` verifier (`agent_skills/scripts/sp8de_deploy_verify.py --role generator --rpc-url https://rpc-testnet.sp8de.com --account <12char_account> --cert-payload-hex <144_hex> --json`) and confirm `"passed": true`.

@@ -6,20 +6,33 @@ description: Deploy and verify an SP8DE Savanna testnet sync/observer node on Li
 # SP8DE Testnet — Run a Sync/Observer Node
 
 Deploys a full-validation observer node that syncs from the public seed
-`p2p.testnet.sp8de.com:9876` and serves local RPC on `127.0.0.1:8888`.
+`p2p-testnet.sp8de.com:9876` and serves local RPC on `127.0.0.1:8888`.
 The node holds **no keys** and cannot sign or produce anything.
 
 Prerequisite skill: `sp8de-join-testnet` (role detection + custody rules).
 
+## REBIRTH REVISION (2026-12-17) — read before anything else
+
+The chain was reborn post-quantum-from-genesis (chain id `225325e62dbf0a96…`).
+**Stock Antelope Spring nodeos — including 1.0.5 — CANNOT sync this chain.**
+Blocks carry hybrid ML-DSA-65+K1 signatures and `0x5051` Dual-QC finality
+extensions that stock nodeos cannot validate. Sync nodes MUST run the
+**quantelope build**, distributed as a docker image with the joiner packet:
+
+- primary path: `artifacts/testnet/joiner-packet/` — `docs/run-sync-node.md`,
+  docker-compose + reference config + byte-exact genesis, image
+  `quantelope:v1.0.3-pqc` (~97 MB compressed tarball)
+- the bare-metal systemd flow below remains valid in its operational logic
+  (ports, verification, layout) but only with a quantelope nodeos binary —
+  treat it as the advanced path, docker as the default
+
 ## 0. Preconditions
 
 - Linux x86_64 (tested path). Windows → WSL2 or VM.
-- `nodeos` installed — **Antelope Spring 1.0.x** (`nodeos --version`).
-  If missing, STOP and tell the user to install Antelope Spring first
-  (official AntelopeIO releases or the repo's `infra/` toolchain); do not
-  improvise a build.
+- Docker (default path) OR a quantelope `nodeos` binary (advanced path).
+  If neither: STOP — do not install stock Spring, it cannot validate this chain.
 - ~60 GB free disk (chain grows; `state_history_plugin` is the heavy part).
-- Passwordless or interactive `sudo` for the systemd install step.
+- Passwordless or interactive `sudo` for the systemd install step (advanced path).
 
 ## 1. Get the public node bundle
 
@@ -58,7 +71,7 @@ not improvise a genesis file.
 nodeos --version                    # must be Spring 1.0.x
 df -h /var/lib | tail -1            # >60G free
 ss -tlnp | grep -E ':9876|:8888' || echo "ports free"
-curl -s --max-time 5 https://rpc.testnet.sp8de.com/v1/chain/get_info \
+curl -s --max-time 5 https://rpc-testnet.sp8de.com/v1/chain/get_info \
   | grep -o '"head_block_num":[0-9]*'   # seed is live
 ```
 
@@ -93,8 +106,8 @@ journalctl -u sp8de-sync-node -n 50 --no-pager | grep -iE 'connect|sync|error'
 ```
 
 Pass criteria:
-- `chain_id` == `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`
-- `head_block_num` within ~50 of `https://rpc.testnet.sp8de.com`'s head and **advancing**
+- `chain_id` == `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
+- `head_block_num` within ~50 of `https://rpc-testnet.sp8de.com`'s head and **advancing**
 - No repeating `fork`/`validation` errors in the journal
 
 First sync from genesis takes a while (hundreds of MB→GB of blocks).
@@ -135,7 +148,7 @@ contribution.
 | Symptom | Check |
 |---|---|
 | `genesis mismatch` / `irreversible fork` | Wrong genesis.json — must be the public bundle's live-chain genesis, unmodified |
-| `head_block_num` stuck at 0/1 | p2p seed unreachable: `nc -zv p2p.testnet.sp8de.com 9876`; check local firewall/ISP |
+| `head_block_num` stuck at 0/1 | p2p seed unreachable: `nc -zv p2p-testnet.sp8de.com 9876`; check local firewall/ISP |
 | `get_info` connection refused | Service not up: `systemctl status`; journal for plugin errors |
 | Sync very slow | Normal for full validation + state_history; ensure >100Mbit and SSD |
 | `state_history` errors | Remove `plugin = eosio::state_history_plugin` from config.ini, restart |

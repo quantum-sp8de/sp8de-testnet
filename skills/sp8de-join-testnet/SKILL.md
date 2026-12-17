@@ -14,6 +14,17 @@ Canonical human runbook: `docs/JOIN_TESTNET.md`. Public share bundle:
 `artifacts/testnet/public_joiner_packet/` when available. This skill is the
 agent-executable version of those documents.
 
+
+## REBIRTH REVISION (2026-12-17) — service availability on the reborn chain
+
+Chain reborn post-quantum-from-genesis, id `225325e62dbf0a96…` (all endpoint
+references in this skill already updated). Live NOW: public RPC
+(`rpc-testnet.sp8de.com`), faucet (`faucet-testnet.sp8de.com`), quantum beacons
+flowing from 3 physical QCicada sticks (verify: examples/verify_beacons.py in
+the joiner packet). NOT yet redeployed: **DevReg** (devreg-testnet.sp8de.com) —
+generator self-onboarding is unavailable until it lands; node-running and
+randomness-consuming are unaffected.
+
 ## NON-NEGOTIABLE KEY-CUSTODY RULES
 
 These override everything else. Violating them is a security incident.
@@ -59,14 +70,14 @@ Then invoke the matching sub-skill:
 
 | Endpoint | Value | Purpose |
 |---|---|---|
-| Chain RPC | `https://rpc.testnet.sp8de.com` | Public `/v1/chain/*` read routes plus transaction push |
-| P2P seed | `p2p.testnet.sp8de.com:9876` | Antelope peer protocol; world-open TCP/9876 |
+| Chain RPC | `https://rpc-testnet.sp8de.com` | Public `/v1/chain/*` read routes plus transaction push |
+| P2P seed | `p2p-testnet.sp8de.com:9876` | Antelope peer protocol; world-open TCP/9876 |
 | SHiP/P0 WebSocket | `wss://ws.testnet.sp8de.com/ws/paradice` | Live public stream used by explorer/app |
 | Explorer | `https://explorer.testnet.sp8de.com` | Blocks, accounts, entropy telemetry |
-| Faucet | `https://faucet.testnet.sp8de.com` | Testnet account/SPX bootstrap, PoW-18 |
+| Faucet | `https://faucet-testnet.sp8de.com` | Testnet account/SPX bootstrap, PoW-18 |
 | DevReg | `https://devreg.testnet.sp8de.com` | QCicada device enrollment API |
 | App | `https://app.testnet.sp8de.com` | Public testnet app / Quantra Hub |
-| Live `chain_id` | `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9` | Must match exactly |
+| Live `chain_id` | `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296` | Must match exactly |
 
 Public RPC paths currently allowlisted at the edge:
 
@@ -87,7 +98,7 @@ hardening, not a user error.
 Always verify liveness first:
 
 ```bash
-curl -s https://rpc.testnet.sp8de.com/v1/chain/get_info
+curl -s https://rpc-testnet.sp8de.com/v1/chain/get_info
 ```
 
 The response must contain the exact chain ID above and a positive, advancing

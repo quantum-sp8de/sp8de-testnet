@@ -1,71 +1,95 @@
-# SP8DE Savanna Public Testnet (`v2.5.0`)
+# SP8DE Quantelope Public Testnet
 
-Start building and testing on the **SP8DE** quantum-entropy Layer-1 blockchain — an
-[Antelope Spring 1.0.3 (Savanna)](https://github.com/AntelopeIO/spring) chain (`1.0 s` BLS12-381 finality)
-secured by **QCicada** photonic QRNG hardware sticks and continuous post-quantum key ratchets.
+Start building and testing on the **SP8DE** quantum-entropy Layer-1 blockchain — a
+post-quantum Savanna chain (`1.0 s` finality) secured by **QCicada** photonic QRNG
+hardware sticks, hybrid ML-DSA-65+K1 cryptography, and continuous post-quantum key ratchets.
 
-This repository contains everything a developer, validator, generator operator, or AI agent needs
-to join the public testnet, verify every cryptographic proof, and build provably fair games — including
-the **6-game Paradice C++17 smart-contract suite** (now featuring **Grandmaster Quantum Chess `spade.chess`**),
-the unified `sp8de` CLI (`v2.5.0`) & JavaScript/TypeScript SDK, 20+ agent skills, and the complete
-multi-language **White Paper v5.3 & 11-Language Canonical Monograph Suite**.
-
-> **Custody/core contracts** (`l1guardian`, `agentguard`, `sp8de_htlc`, `spade.cert`, `spxmigrate`) remain closed during the initial public testnet phase; **External Pre-Mainnet Security Audit (`C-07`):** `OPEN — NOT YET COMPLETED`.
-> **Live Savanna Testnet Chain ID:** `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`
+> **REBIRTH NOTICE (December 2026):** the testnet was reborn post-quantum-from-genesis.
+> Every block carries hybrid ML-DSA-65+K1 signatures with Dual-QC finality; entropy shares
+> are ML-KEM-768 encrypted to on-chain validator keys. Chain ID **`225325e62dbf0a96…`**
+> (below). The previous classical chain is retired history — accounts and state did not carry over.
+>
+> **Live chain ID:** `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
 
 ## Start testing in 60 seconds
 
 | Step | Where |
 |---|---|
-| 1. Create a free account + get SPX | <https://faucet.testnet.sp8de.com> (1-click Hashcash PoW, 5,000.0000 SPX + 100 starter utility credits) |
-| 2. Play the 6-game Paradice Suite (incl. Quantum Chess) | <https://app.testnet.sp8de.com/arcade/> |
-| 3. Inspect blocks, QRN pool, & all paper editions (HTML + PDF) | <https://explorer.testnet.sp8de.com> · <https://explorer.testnet.sp8de.com/whitepaper/> |
-| 4. Download Android Arena APK (`v2.5.0`) | <https://app.testnet.sp8de.com/apk/> |
+| 1. Create a free account + get SPX | <https://faucet-testnet.sp8de.com> (Hashcash PoW, starter SPX + utility credits) |
+| 2. Verify live quantum beacons yourself | `python consumer/verify_beacons.py --rpc https://rpc-testnet.sp8de.com --latest 5` — no install beyond python |
+| 3. Consume randomness in your app | [`consumer/README.md`](consumer/README.md) — full purchase + custody-verification loop |
+| 4. Run a sync node | [`node-bundle/README.md`](node-bundle/README.md) — docker-based, quantelope build included |
 | 5. Full joiner walkthrough | [`JOIN_TESTNET.md`](JOIN_TESTNET.md) |
 
-Network endpoints:
+## Network endpoints
 
-| Endpoint | URL |
-|---|---|
-| Chain RPC | <https://rpc.testnet.sp8de.com> |
-| P2P | `p2p.testnet.sp8de.com:9876` |
-| WebSocket (SHiP / P0 BLS stream) | `wss://ws.testnet.sp8de.com/ws/paradice` |
-| DevReg (QCicada `<HBBI` enrollment CA) | <https://devreg.testnet.sp8de.com> |
-| Faucet | <https://faucet.testnet.sp8de.com> |
-| Explorer & Papers Portal | <https://explorer.testnet.sp8de.com> |
-| Paradice Web Arena & `/build` Hub | <https://app.testnet.sp8de.com> |
-| Contract releases & live WASM hashes | [`RELEASES.md`](RELEASES.md) |
+| Endpoint | URL | Status |
+|---|---|---|
+| Chain RPC | <https://rpc-testnet.sp8de.com> | **live** |
+| Faucet | <https://faucet-testnet.sp8de.com> | **live** |
+| Quantum beacons | on-chain `qrandom.para` — flowing now | **live** |
+| P2P seed | `p2p-testnet.sp8de.com:9876` | rolling out — check JOIN_TESTNET |
+| DevReg (QCicada enrollment) | `https://devreg-testnet.sp8de.com` | not yet redeployed |
+| Explorer / Paradice arena / snapshots | — | not yet redeployed on the reborn chain |
+
+Only endpoints marked **live** exist. Anything else is honest work-in-progress —
+services redeploy in the flattened naming form (`*-testnet.sp8de.com`) because
+Cloudflare's certificate covers exactly one subdomain level.
+
+## Important: client compatibility
+
+**Stock Antelope Spring nodeos (incl. 1.0.5) CANNOT sync this chain** — blocks carry
+hybrid ML-DSA-65+K1 signatures and `0x5051` Dual-QC finality extensions. Sync nodes
+must run the **quantelope build** — distributed as a docker image (see
+[`node-bundle/README.md`](node-bundle/README.md)).
+
+Read-only clients are unaffected: stock cleos / eosjs / wharfkit work for all queries
+and for transactions from **classical** accounts. Transactions from **hybrid** accounts
+(K1 + ML-DSA-65 — what the faucet can create at birth) require quantelope signing
+tooling or the reference python signer in `consumer/`.
+
+**Script authors:** send a normal `User-Agent` header — the edge firewall rejects
+library-default empty agents (python-urllib's default is blocked; cleos works as-is).
 
 ## What's in this repo
 
 ```
-├── RELEASES.md          # live contract release record (deployed WASM hashes, upgrade history)
-├── JOIN_TESTNET.md      # full joiner guide (PATH A observer/validator node / PATH B QCicada generator)
-├── contracts/           # C++17 Antelope game smart contracts (paradice, qrandom_paradice, sp8de_roulette,
-│                        #   sp8de_arcade, sp8de_blackjack, sp8de_chess, lottery, sp8de_game_sdk)
-├── cli/                 # unified `sp8de` CLI v2.5.0 (`sp8de game chess`, `esr://` builders, doctor) + JS/TS SDK
-├── skills/              # 20+ AI agent skills — run a node, enroll a QCicada, build a game, connect an agent wallet
-├── white-papers/        # White Paper v5.3 (EN/RU/DE/ZH), Yellow Paper Formal, Audit Dossier v2.2,
-│                        #   Bots & Agents v5.3, and 11-language Canonical & Narrative Monographs (MD + HTML)
-└── node-bundle/         # ready-made keyless Savanna observer-node bundle (Linux + systemd)
+├── README.md            # this file — start here
+├── JOIN_TESTNET.md      # full joiner guide (node operator / generator operator paths)
+├── RELEASES.md          # contract release record (deployed WASM hashes, upgrade history)
+├── consumer/            # reference randomness consumer (pure python) + standalone beacon verifier
+├── node-bundle/         # dockerized sync-node kit — compose, config, byte-exact genesis.json
+├── contracts/           # C++17 smart-contract sources (paradice suite, qrandom_paradice, chess, …)
+├── cli/                 # `sp8de` CLI + JS/TS SDK — classical-account tooling (hybrid support landing)
+└── skills/              # community agent skills — run a node/generator, consume randomness,
+                         #   build games, connect an agent wallet
+
+The canonical White Paper suite (v5.3, 11 languages) lives on the site: https://sp8de.com/whitepaper/
 ```
 
-### Run an observer node
+## Verify — don't trust
+
+The beacons are cryptographic statements you can re-derive, not promises:
 
 ```bash
-# requires nodeos (Antelope Spring 1.0.x) — https://github.com/AntelopeIO/spring/releases
-cd node-bundle
-sudo ./deploy_quantra_node.sh
-# converges to the public seed in minutes; loopback RPC on 127.0.0.1:8888
+python consumer/verify_beacons.py --rpc https://rpc-testnet.sp8de.com --latest 5
+# expect: 5/5 beacons verified
 ```
 
-### Play or verify Grandmaster Quantum Chess (`spade.chess` / `SP8DE_CHESS_SPIN_V1`)
-
-```bash
-PYTHONPATH=cli python3 -m sp8de_cli game chess --self-test
-PYTHONPATH=cli python3 -m sp8de_cli game chess --mode ai-vs-ai --max-plies 20
-```
+Each beacon recomputes byte-exact from the revealed seeds of its constituent tickets —
+entropy committed by independent physical QCicada photonic sticks, ML-KEM-768 encrypted
+to validator keys, commit-reveal enforced by consensus, ≥3 distinct physical chips per
+beacon by consensus rule. The verifier is 145 lines of dependency-free python — read it.
 
 ## Security posture
 
-SP8DE enforces **Zero-Key-Visibility (`HR-01`)**: no private key ever transits a web gateway, CLI `argv`, or AI agent (`SecretFirewall` rejects WIF / `PVT_*` / PEM / BIP-39 before logs or prompts, and all token/stake/session actions emit unsigned EEP-7 `esr://` URIs). Balances on `quant.random` / `qrandom.para` (`4,QRC`) operate strictly as **prepaid non-transferable utility credits** with **stable utility pricing**.
+SP8DE enforces **Zero-Key-Visibility (`HR-01`)**: no private key ever transits a web
+gateway, CLI `argv`, or AI agent context. Balances on `qrandom.para` operate as prepaid
+non-transferable utility credits. Pricing: SPX-denominated credits are a static 5.0000 SPX
+per credit; QRNG-denominated pricing is an internal algorithmic market — it floats with
+entropy-pool depth, so purchase timing matters (use the escrow path; the reference consumer
+implements it race-free).
+
+> **Custody/core contracts** (`l1guardian`, `agentguard`, `sp8de_htlc`, `spade.cert`,
+> `spxmigrate`) remain closed during the public testnet phase; **External Pre-Mainnet
+> Security Audit (`C-07`):** `OPEN — NOT YET COMPLETED`.

@@ -1,7 +1,7 @@
 # Contract Releases
 
-Live chain: Spring v1.0.3, chain_id `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`
-Public RPC: <https://rpc.testnet.sp8de.com>
+Live chain: Spring v1.0.3, chain_id `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
+Public RPC: <https://rpc-testnet.sp8de.com>
 
 The `qrandom.para` contract has been upgraded in place since genesis. This file is the live record of
 every deployed WASM, how each differs, and how to verify what is actually running. The white papers
@@ -40,8 +40,8 @@ the release record.
   ships in the main SP8DE contracts tree, not in this repository; the CDT `CMakeLists.txt` in this
   directory does **not** reproduce the deployed bytes (CDT 4.1.0 rejects this source's >32-field
   serializers). The source here is byte-identical to the tree that produced `f2b32b88…`.
-- Verify live: `cleos -u https://rpc.testnet.sp8de.com get code hash qrandom.para` → `f2b32b88…`
-- Behavioral check: `cleos -u https://rpc.testnet.sp8de.com get table qrandom.para qrandom.para config`
+- Verify live: `cleos -u https://rpc-testnet.sp8de.com get code hash qrandom.para` → `f2b32b88…`
+- Behavioral check: `cleos -u https://rpc-testnet.sp8de.com get table qrandom.para qrandom.para config`
   — `random_price` now tracks pool depth (observed `4.3500 QRNG` at depth 3,824) instead of pinning
   at `5.0000 QRNG` as it did under the previous build.
 

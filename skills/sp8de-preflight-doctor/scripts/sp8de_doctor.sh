@@ -7,7 +7,7 @@ umask 077
 
 JSON_MODE=1
 SKIP_NETWORK=0
-RPC_PROBE_URL="${SP8DE_RPC_PROBE_URL:-https://rpc.testnet.sp8de.com/v1/chain/get_info}"
+RPC_PROBE_URL="${SP8DE_RPC_PROBE_URL:-https://rpc-testnet.sp8de.com/v1/chain/get_info}"
 SNAPSHOT_PROBE_URL="${SP8DE_SNAPSHOT_PROBE_URL:-https://snapshots.testnet.sp8de.com/latest-manifest.json}"
 
 usage() {

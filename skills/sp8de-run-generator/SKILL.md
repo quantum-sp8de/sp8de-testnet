@@ -39,13 +39,38 @@ QCicada stick (USB serial)
      OTP-locked, NON-exportable, cannot sign arbitrary digests)
        └─ host enclave key (P-256, generated + stored ONLY on the user's
           machine — this is the on-chain device_pubkey)
-            └─ submitbatch → qrandom.para::randpool
+            ├─ submitbatch → qrandom.para::randpool     (consumer entropy lane)
+            └─ committicket/revealticket → qrandom.para (beacon pipeline lane)
 ```
 
 The stick proves hardware identity (signed frames / merkle leaf); the
 **host enclave key is the on-chain submission signer**; the EOSIO account
 active key authorizes the transaction envelope. These are three separate
 keys. Explain this before starting — it prevents the #1 support confusion.
+
+## THE SINGLE-OWNER INVARIANT — read before touching anything
+
+**Exactly one process may ever own the serial port and the seq_num sequence
+of a generator account.** This is not a preference — it is a correctness
+invariant whose violation cost the network days of degraded throughput:
+
+- `committicket` and `submitbatch` share one strictly-monotonic `seq_num`
+  sequence per chip, tracked on-chain in `generators.last_seq_num`. Two
+  concurrent processes WILL collide on sequence numbers.
+- Worse, two processes interleaving reads **and writes** on one serial port
+  corrupt each other's frames mid-stream — observed in production as sporadic
+  `0x51` signed-read error bursts (`0x0E`, `0x87` responses) that degrade
+  throughput for days while looking like hardware flakiness.
+- This actually happened: a legacy systemd streamer (`qrng_streamer.py`)
+  left running beside the merged daemon on one host. Both "worked" —
+  neither crashed — while silently corrupting the stream. The tell was in
+  the error statistics, not in any process state.
+
+**Therefore:** before starting any streaming software, audit the host for
+other processes or systemd units touching the same device or account
+(`systemctl list-units | grep -i qrng`, `lsof /dev/ttyUSB*`). Retire or
+disable anything you find. The merged daemon exists precisely because the
+two lanes must live in one process — do not un-merge them.
 
 ## Phase 1 — Probe the device (all local)
 
@@ -84,7 +109,7 @@ That is operator-assisted; route accordingly.
 
 ## Phase 2 — Account + testnet SPX
 
-1. Open `https://faucet.testnet.sp8de.com` and complete the PoW-18 faucet
+1. Open `https://faucet-testnet.sp8de.com` and complete the PoW-18 faucet
    flow in the user's browser.
 2. If the faucet flow displays keys, they are for the user only. Import them
    into a LOCAL `keosd`/wallet on the user's machine — never paste them into
@@ -95,7 +120,7 @@ That is operator-assisted; route accordingly.
 5. SPX balance is on `eosio.token` (not `quant.token`). Verify with:
 
 ```bash
-curl -s -X POST https://rpc.testnet.sp8de.com/v1/chain/get_currency_balance \
+curl -s -X POST https://rpc-testnet.sp8de.com/v1/chain/get_currency_balance \
   -H 'Content-Type: application/json' \
   -d '{"account":"<account>","code":"eosio.token","symbol":"SPX"}'
 ```
@@ -169,7 +194,7 @@ python3 infra/hw_daemon/sp8de_hw_bridge.py \
 5. Verify registration:
 
 ```bash
-curl -s -X POST https://rpc.testnet.sp8de.com/v1/chain/get_table_rows \
+curl -s -X POST https://rpc-testnet.sp8de.com/v1/chain/get_table_rows \
   -H 'Content-Type: application/json' \
   -d '{"json":true,"code":"qrandom.para","scope":"qrandom.para","table":"generators","lower_bound":"<account>","upper_bound":"<account>","limit":1}'
 ```
@@ -177,11 +202,26 @@ curl -s -X POST https://rpc.testnet.sp8de.com/v1/chain/get_table_rows \
 Pass criteria: row exists, `owner` is the account, and `device_pubkey` is the
 local enclave `PUB_R1_...` — not the stick public key.
 
-## Phase 6 — Stream entropy
+## Phase 6 — Stream entropy (pool lane AND ticket lane, one process)
 
-Reference implementation: `infra/testnet/qrng_streamer.py` when repo/client
-access is available. It reads signed frames, builds the canonical digest, and
-signs it with the local enclave key:
+Reference implementation: **`infra/qrn_engine/merged_qrng_daemon.py`** — the
+production merged daemon. One process owns the serial port and services both
+lanes from a single read loop:
+
+- **pool lane** — `submitbatch` entropy frames into `randpool` (the consumer
+  entropy supply)
+- **ticket lane** — `committicket`/`revealticket` photonic frames into the
+  beacon pipeline (the verifiable-randomness beacon supply, CTX-V2 scheme)
+
+> **Legacy hazard:** `infra/testnet/qrng_streamer.py` still exists in the repo
+> and in older tutorials. It is the pre-ticket-era, pool-only streamer.
+> Running it means (a) your entropy never enters beacons, and (b) if anything
+> else ever touches the same stick or account, you have built the dual-owner
+> collision topology described above. Do not deploy it; treat it as
+> reference material for the digest construction only.
+
+For each batch the daemon reads signed frames, builds the canonical digest,
+and signs it with the local enclave key:
 
 ```text
 digest = SHA256(
@@ -207,26 +247,28 @@ Then it submits `qrandom.para::submitbatch` with:
 
 Transport options:
 
-- **Preferred:** local Antelope Spring `cleos` + local loopback `keosd`,
-  pushing to `https://rpc.testnet.sp8de.com` (`direct-cleos` mode). The
+- **Preferred:** the merged daemon's direct-RPC backend — pure-python signing,
+  no cleos/keosd attack surface on the generator host at all. The account key
+  is a WIF file local to the machine, held in memory only.
+- **Alternative:** local Antelope Spring `cleos` + local loopback `keosd`,
+  pushing to `https://rpc-testnet.sp8de.com` (`direct-cleos` mode). The
   account key stays inside the user's wallet.
-- **Alternative:** write signed public action JSONL locally and push it from
-  a synced node the user controls. Do not use or disclose operator-internal
-  VM/IAP bridge details.
 - Old EOSIO 2.1-era cleos may fail to encode `SIG_R1_`; upgrade to Spring
   1.0.x or use the queue bridge.
 
-`seq_num` must strictly increase. On restart, query the chain `generators`
-row for `last_seq_num` and resume above it.
+`seq_num` must strictly increase **across both lanes** — they share one
+sequence. On restart, query the chain `generators` row for `last_seq_num`
+and resume above it (the merged daemon does this itself; if you build on the
+legacy streamer for any reason, this resume logic is on you).
 
 Verify on-chain:
 
 ```bash
-curl -s -X POST https://rpc.testnet.sp8de.com/v1/chain/get_table_rows \
+curl -s -X POST https://rpc-testnet.sp8de.com/v1/chain/get_table_rows \
   -H 'Content-Type: application/json' \
   -d '{"json":true,"code":"qrandom.para","scope":"qrandom.para","table":"generators","lower_bound":"<account>","upper_bound":"<account>","limit":1}'
 
-curl -s -X POST https://rpc.testnet.sp8de.com/v1/chain/get_table_rows \
+curl -s -X POST https://rpc-testnet.sp8de.com/v1/chain/get_table_rows \
   -H 'Content-Type: application/json' \
   -d '{"json":true,"code":"qrandom.para","scope":"qrandom.para","table":"randpool","limit":5,"reverse":true}'
 ```
@@ -235,13 +277,32 @@ Pass criteria: `last_seq_num` climbs, `lifetime_accepted` /
 `accepted_in_epoch` rise, `quality_raw_bps` is high (typically 10000), and
 `quarantined` remains `0`.
 
+**Ticket-lane verification** (the merged daemon only): query the `tickets`
+table — your account should appear as `generator_account` on rows that
+progress `PENDING_VERIFY → COMMITTED → REVEALED` within a minute or so, and
+your ticket ids should appear in `beacons.ticket_ids` as the crank draws:
+
+```bash
+curl -s -X POST https://rpc-testnet.sp8de.com/v1/chain/get_table_rows \
+  -H 'Content-Type: application/json' \
+  -d '{"json":true,"code":"qrandom.para","scope":"qrandom.para","table":"tickets","limit":10,"reverse":true}'
+```
+
+A small number of PENDING_VERIFY tickets expiring during guardian-fleet
+restarts is normal-by-design (10 s ack window); persistent zero REVEALED
+tickets is not — report it.
+
 ## Phase 7 — Persist (production hygiene)
 
-- Run the streamer under a user systemd unit or equivalent service manager
-  (`Restart=always`).
+- Run the merged daemon under a user systemd unit or equivalent service
+  manager (`Restart=always`) — and make sure it is the ONLY unit referencing
+  the stick or account. `Restart=always` on a forgotten legacy unit is
+  exactly how the dual-owner collision came back after every manual kill.
 - Use a stable udev/by-id path for the stick so re-plugs do not change the
   device node.
-- Alert if `last_seq_num` stalls for more than 5 minutes.
+- Alert if `last_seq_num` stalls for more than 5 minutes — but verify chain
+  truth, not process liveness: a running process means nothing, a climbing
+  on-chain sequence means everything.
 - Keep generator intervals reasonable; the on-chain randpool is bounded and
   can fill if there is no consumer demand.
 
@@ -263,6 +324,8 @@ Pass criteria: `last_seq_num` climbs, `lifetime_accepted` /
 | DevReg `{"error":"not_found"}` | Wrong path/method: use POST `/api/devreg/challenge` or `/api/devreg/register`; no `/api/devices/register` or `/api/devreg/enroll` exists |
 | DevReg `401` / invalid QC51 | Missing low-S canonicalization or missing operator co-attestation voucher |
 | `submitbatch` rejected `sig` | Old cleos cannot encode `SIG_R1_`; use Spring cleos or queue bridge |
-| `seq_num` errors | Must strictly increase; resync from `last_seq_num` on restart |
+| `seq_num` errors | Must strictly increase **across both lanes**; resync from `last_seq_num` on restart. Recurring collisions after correct resume = a second process is live — hunt it down |
+| Sporadic `0x51` signed-read error bursts (`0x0E`/`0x87`) with a healthy-looking stick | **Prime suspect: serial-port contention** — a second process interleaving on the same device. Audit systemd units and running processes before blaming hardware; this failure mode degraded a production stick for days while looking like flakiness |
 | `device_pubkey` mismatch | Registration used stick pubkey instead of host enclave pubkey; operators must re-register correctly |
 | Entropy not in `randpool` | Contract account is `qrandom.para` (NOT `quant.random`) — verify table names |
+| Tickets stuck PENDING_VERIFY | Guardian ack window is 10 s; tickets committed while the guardian fleet restarts expire by design. If ALL tickets stick (not a few), report it — that is a fleet incident, not your fault |

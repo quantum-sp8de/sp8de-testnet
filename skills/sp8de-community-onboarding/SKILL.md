@@ -14,12 +14,12 @@ safety_invariants:
   - HR-04
   - VULN-01
   - VULN-03
-verification_command: "python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc.testnet.sp8de.com --json"
+verification_command: "python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc-testnet.sp8de.com --json"
 ---
 
 # SP8DE Community Onboarding Copilot (`sp8de-community-onboarding`)
 
-Welcome and guide community members across every participation path on SP8DE (`5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`): **Provably Fair Player**, **Keyless Observer**, **QCicada Photonic Generator**, **Savanna Validator**, **Governance Voter**, or **AI / dApp Builder**.
+Welcome and guide community members across every participation path on SP8DE (`225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`): **Provably Fair Player**, **Keyless Observer**, **QCicada Photonic Generator**, **Savanna Validator**, **Governance Voter**, or **AI / dApp Builder**.
 
 ## Trigger Conditions
 
@@ -80,11 +80,11 @@ bash launcher/sp8de-up.sh --role observer --data-dir /var/lib/sp8de
 
 ## Mandatory Post-Deploy Verification
 
-Confirm public or local Savanna RPC connectivity, canonical `chain_id` (`5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`), `head - lib <= 4` finality lag, and `producer_api_plugin` absence (`exit 0`, `"passed": true`):
+Confirm public or local Savanna RPC connectivity, canonical `chain_id` (`225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`), `head - lib <= 4` finality lag, and `producer_api_plugin` absence (`exit 0`, `"passed": true`):
 
 ```bash
 python agent_skills/scripts/sp8de_deploy_verify.py \
   --role observer \
-  --rpc-url https://rpc.testnet.sp8de.com \
+  --rpc-url https://rpc-testnet.sp8de.com \
   --json
 ```

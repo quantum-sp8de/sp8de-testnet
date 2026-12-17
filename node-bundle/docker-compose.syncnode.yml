@@ -1,0 +1,19 @@
+# SP8DE Quantelope testnet sync node — reference composition
+# expects: ./config/config.ini  ./config/genesis.json  ./data/ (created automatically)
+services:
+  sp8de-syncnode:
+    image: quantelope:v1.0.3-pqc
+    container_name: sp8de-syncnode
+    restart: unless-stopped
+    entrypoint: ["/usr/bin/tini", "--", "/opt/sp8de/boot/spring-node-entry.sh"]
+    command: >
+      --genesis-json /var/lib/sp8de/config/genesis.json
+      --config-dir /var/lib/sp8de/config
+      --data-dir /var/lib/sp8de/data
+    volumes:
+      - ./config:/var/lib/sp8de/config:ro
+      - ./data:/var/lib/sp8de/data
+    ports:
+      - "127.0.0.1:8888:8888"   # local RPC — loopback only by design
+      # - "9876:9876"           # uncomment to BECOME a community seed once synced
+    stop_grace_period: 30s

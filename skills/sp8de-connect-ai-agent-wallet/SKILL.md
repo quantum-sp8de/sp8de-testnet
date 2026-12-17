@@ -14,7 +14,7 @@ safety_invariants:
   - HR-04
   - VULN-01
   - VULN-03
-verification_command: "python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc.testnet.sp8de.com --json"
+verification_command: "python agent_skills/scripts/sp8de_deploy_verify.py --role observer --rpc-url https://rpc-testnet.sp8de.com --json"
 ---
 
 # SP8DE Zero-Key-Visibility AI Agent Wallet (`sp8de-connect-ai-agent-wallet`)
@@ -118,7 +118,7 @@ Verify the backing SP8DE Savanna RPC endpoint is synced and hardened (`exit 0`, 
 ```bash
 python agent_skills/scripts/sp8de_deploy_verify.py \
   --role observer \
-  --rpc-url https://rpc.testnet.sp8de.com \
+  --rpc-url https://rpc-testnet.sp8de.com \
   --json
 ```
 

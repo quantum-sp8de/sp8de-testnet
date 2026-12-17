@@ -484,7 +484,7 @@ static eosio::checksum256 hex64_to_cs256_gv(const char* hex) {
 
 void test_cross_language_golden_vectors_v243() {
     using namespace sp8de_game_sdk;
-    const auto cid = hex64_to_cs256_gv("5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9");
+    const auto cid = hex64_to_cs256_gv("225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296");
     const auto sc  = hex64_to_cs256_gv("abababababababababababababababababababababababababababababababab");
 
     std::vector<roulette_bet_hash_leg_v1> rlegs = {

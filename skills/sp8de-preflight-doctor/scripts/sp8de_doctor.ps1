@@ -12,7 +12,7 @@
 param(
     [switch]$Json,
     [switch]$SkipNetwork,
-    [string]$RpcProbeUrl = "https://rpc.testnet.sp8de.com/v1/chain/get_info",
+    [string]$RpcProbeUrl = "https://rpc-testnet.sp8de.com/v1/chain/get_info",
     [string]$SnapshotProbeUrl = "https://snapshots.testnet.sp8de.com/latest-manifest.json"
 )
 

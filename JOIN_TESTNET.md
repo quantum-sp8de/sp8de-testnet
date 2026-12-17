@@ -1,4 +1,7 @@
 # SP8DE Savanna Testnet — External Joiner Guide
+> **REBIRTH REVISION (2026-12-17):** chain reborn post-quantum-from-genesis — id `225325e62dbf0a96…` (endpoints in this guide already updated). Two load-bearing facts: **stock Spring nodeos cannot sync this chain** — use the quantelope docker image from `node-bundle/`; and DevReg is **not yet redeployed** — the generator-enrollment path below is accurate but unavailable until it lands. Node-running and randomness-consuming are fully live.
+
+
 
 How to connect your own Linux machine to the public SP8DE testnet — either as a
 **chain node** (sync/validate) or as a **QRNG generator** (QCicada entropy
@@ -26,14 +29,14 @@ you control a key without revealing it.
 
 | Endpoint | URL / address | Purpose |
 |---|---|---|
-| Chain RPC | <https://rpc.testnet.sp8de.com> | `/v1/chain/*` queries, tx push |
+| Chain RPC | <https://rpc-testnet.sp8de.com> | `/v1/chain/*` queries, tx push |
 | WebSocket (SHiP) | `wss://ws.testnet.sp8de.com` | live block/trace stream |
-| P2P | `p2p.testnet.sp8de.com:9876` | Antelope peer protocol (open to world) |
+| P2P | `p2p-testnet.sp8de.com:9876` | Antelope peer protocol (open to world) |
 | Explorer | <https://explorer.testnet.sp8de.com> | blocks, accounts, QRN pool, migration |
-| DevReg | <https://devreg.testnet.sp8de.com> | device enrollment CA (`/api/devreg/*`) |
-| Faucet | <https://faucet.testnet.sp8de.com> | testnet SPX/QRNG drip |
+| DevReg | <https://devreg-testnet.sp8de.com> | device enrollment CA (`/api/devreg/*`) |
+| Faucet | <https://faucet-testnet.sp8de.com> | testnet SPX/QRNG drip |
 | App | <https://app.testnet.sp8de.com> | 5-game frontend (`/colosseum`, `/arcade`, `/build`, `/apk`, `/pqc`, `/studio`) |
-| Chain ID | `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9` | — |
+| Chain ID | `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296` | — |
 
 > **CLI & Client Tooling (`v2.4.0`):** Use `./sp8de` (Linux/macOS) or `.\launcher\sp8de.cmd` (Windows) for read-only `doctor`, `hw status`, `hw test`, and `chain status` checks (`docs/CLI_REFERENCE.md`), Android Casino APK `v2.4.0` (`/apk`), and SP8DE Studio VSIX `v0.8.0` (`ide/vscode-sp8de-agent/sp8de-agent-0.8.0.vsix`). Note: external pre-mainnet audit `C-07` remains `OPEN — NOT YET COMPLETED`.
 
@@ -73,7 +76,7 @@ Manual alternative — any Linux box with `nodeos` + `keosd` (Antelope Spring 1.
 agent-name = "yournode"
 
 p2p-listen-endpoint = 0.0.0.0:9876
-p2p-peer-address = p2p.testnet.sp8de.com:9876
+p2p-peer-address = p2p-testnet.sp8de.com:9876
 
 read-mode = "speculative"        # or "head" for full validation later
 http-server-address = 127.0.0.1:8888
@@ -85,7 +88,7 @@ http-server-address = 127.0.0.1:8888
 Verify:
 
 ```bash
-cleos -u https://rpc.testnet.sp8de.com get info
+cleos -u https://rpc-testnet.sp8de.com get info
 # compare head_block_num with the seed — you should converge within minutes
 ```
 
@@ -146,7 +149,7 @@ sybil device registration. Everything after this is self-service.
 
 ```bash
 # 1) challenge
-curl -s https://devreg.testnet.sp8de.com/api/devreg/challenge \
+curl -s https://devreg-testnet.sp8de.com/api/devreg/challenge \
   -H 'Content-Type: application/json' \
   -d '{"serial_number":"QC00000XXXX"}'
 
@@ -203,14 +206,14 @@ loop:
 
 Submission transport options:
 - Your own `cleos` ≥ Antelope 2.x/Spring (handles `SIG_R1_` signatures) +
-  your keosd wallet unlocked, pushing to `https://rpc.testnet.sp8de.com`
+  your keosd wallet unlocked, pushing to `https://rpc-testnet.sp8de.com`
 - Or queue actions to the operator bridge (reference: `vm_tx_pusher.sh`
   pattern — actions are public data; signing happens with your key only)
 
 Verify on-chain:
 
 ```
-cleos -u https://rpc.testnet.sp8de.com get table qrandom.para qrandom.para generators <your_account>
+cleos -u https://rpc-testnet.sp8de.com get table qrandom.para qrandom.para generators <your_account>
 # last_seq_num climbs; randpool rows grow; explorer shows your generator
 ```
 

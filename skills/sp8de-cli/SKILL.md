@@ -26,7 +26,7 @@ Activate this skill whenever an operator, player, or smart-contract developer wa
 ## Role Card
 
 - **Target Surface:** Unified `sp8de` CLI (`pyproject.toml`, `./sp8de`, `sp8de.cmd`, `sp8de_cli/`).
-- **Canonical Savanna `chain_id`:** `5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9`.
+- **Canonical Savanna `chain_id`:** `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`.
 - **Track-A M8 Freeze:** `25/25` frozen files verified (`sha256:064d89068ac97363fae6d737f4cafbcb8506c09955c53cca271579480f552120`).
 - **Randomness Credit Model (`HR-04`):** `quant.random` and `qrandom.para` balances are strictly **prepaid non-transferable utility credits** with **stable utility pricing**.
 - **Audit Status (`C-07`):** Internal static analysis and property fuzzers run locally; `C-07` External Third-Party Security Audit remains `OPEN — NOT YET COMPLETED`.
