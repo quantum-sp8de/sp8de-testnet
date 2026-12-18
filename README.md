@@ -11,7 +11,9 @@ hardware sticks, hybrid ML-DSA-65+K1 cryptography, and continuous post-quantum k
 >
 > **Live chain ID:** `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
 
-## Start testing in 60 seconds
+| Endpoint | URL | Status |
+|---|---|---|
+| Chain RPC | <https://rpc-testnet.sp8de.com/v1/chain/get_info> | **live** — real-time head |
 
 | Step | Where |
 |---|---|
