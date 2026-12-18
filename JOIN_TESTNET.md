@@ -1,11 +1,20 @@
 # SP8DE Savanna Testnet — External Joiner Guide
-> **REBIRTH REVISION (2026-12-17):** chain reborn post-quantum-from-genesis — id `225325e62dbf0a96…` (endpoints in this guide already updated). Two load-bearing facts: **stock Spring nodeos cannot sync this chain** — use the quantelope docker image from `node-bundle/`; and DevReg is **not yet redeployed** — the generator-enrollment path below is accurate but unavailable until it lands. Node-running and randomness-consuming are fully live.
 
+> **REBIRTH REVISION 2 (2026-12-18):** chain reborn post-quantum-from-genesis — id
+> `225325e62dbf0a96…`. Every account on this chain is **hybrid K1 + ML-DSA-65**;
+> stock Spring `nodeos` **cannot sync it** (no ML-DSA verifier) — sync nodes run the
+> quantelope image from the release page. Read-only clients (cleos/eosjs) work fine
+> for queries against the public RPC.
+>
+> **Live today:** accounts (faucet, hybrid-at-birth), randomness consumption
+> (purchase + custody verification), hybrid transaction signing (`hybrid/`).
+> **In deployment:** public p2p seed (required for syncing your own node) and
+> DevReg device enrollment. Everything below is written for the live state and
+> marks the in-deployment pieces honestly.
 
-
-How to connect your own Linux machine to the public SP8DE testnet — either as a
-**chain node** (sync/validate) or as a **QRNG generator** (QCicada entropy
-hardware). Covers key custody, enrollment, and streaming.
+How to connect to the public SP8DE testnet — as a **randomness consumer**,
+a **chain node**, or a **QCicada QRNG generator**. Covers key custody,
+enrollment, and streaming.
 
 ---
 
@@ -13,11 +22,11 @@ hardware). Covers key custody, enrollment, and streaming.
 
 | Secret | Where it lives | Who may see it |
 |---|---|---|
-| Your EOSIO account private key | **Your machine only** (keosd wallet / signer ini) | Nobody — not us, not other joiners |
+| Your account private keys (K1 + ML-DSA seed) | **Your machine only** | Nobody — not us, not other joiners |
 | Your QCicada stick private key | **Inside the USB device** (OTP-locked after enrollment) | Nobody — it never leaves the silicon |
 | Your generator enclave P-256 key | **Your machine only** (`enclave_key.pem`, mode 600) | Nobody — it signs submissions locally |
 | Producer private key (validators) | **Your machine only** | Nobody |
-| SP8DE DevReg CA private key | Sealed envelope on the testnet VM (Argon2id + AES-256-GCM) | Nobody — unwrapped only inside the devreg container at runtime |
+| SP8DE DevReg CA private key | Sealed envelope, operator side (Argon2id + AES-256-GCM) | Nobody — unwrapped only inside the devreg container at runtime |
 
 **We will never ask for your private keys.** Enrollment uses only *public* keys
 and *signatures* — everything we receive is either public data or a proof that
@@ -27,199 +36,210 @@ you control a key without revealing it.
 
 ## 1. Network endpoints
 
-| Endpoint | URL / address | Purpose |
+| Endpoint | URL / address | Status |
 |---|---|---|
-| Chain RPC | <https://rpc-testnet.sp8de.com> | `/v1/chain/*` queries, tx push |
-| WebSocket (SHiP) | `wss://ws.testnet.sp8de.com` | live block/trace stream |
-| P2P | `p2p-testnet.sp8de.com:9876` | Antelope peer protocol (open to world) |
-| Explorer | <https://explorer.testnet.sp8de.com> | blocks, accounts, QRN pool, migration |
-| DevReg | <https://devreg-testnet.sp8de.com> | device enrollment CA (`/api/devreg/*`) |
-| Faucet | <https://faucet-testnet.sp8de.com> | testnet SPX/QRNG drip |
-| App | <https://app.testnet.sp8de.com> | 5-game frontend (`/colosseum`, `/arcade`, `/build`, `/apk`, `/pqc`, `/studio`) |
+| Chain RPC | <https://rpc-testnet.sp8de.com> | **live** — `/v1/chain/*` queries, tx push |
+| Faucet | <https://faucet-testnet.sp8de.com> | **live** — hybrid accounts + testnet SPX |
+| Explorer | <https://explorer-testnet.sp8de.com> | **live** — blocks, accounts, QRN pool |
+| App (Paradice) | <https://app.sp8de.com> | **live** — frontend incl. `/pqc` ratchet console |
+| P2P seed | `p2p-testnet.sp8de.com:9876` | **in deployment** — required before any node can sync |
+| DevReg | `https://devreg-testnet.sp8de.com` | **in deployment** — device enrollment CA |
 | Chain ID | `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296` | — |
 
-> **CLI & Client Tooling (`v2.4.0`):** Use `./sp8de` (Linux/macOS) or `.\launcher\sp8de.cmd` (Windows) for read-only `doctor`, `hw status`, `hw test`, and `chain status` checks (`docs/CLI_REFERENCE.md`), Android Casino APK `v2.4.0` (`/apk`), and SP8DE Studio VSIX `v0.8.0` (`ide/vscode-sp8de-agent/sp8de-agent-0.8.0.vsix`). Note: external pre-mainnet audit `C-07` remains `OPEN — NOT YET COMPLETED`.
+Notes:
+
+- There is currently **no public SHiP/WebSocket endpoint**. The RPC covers
+  queries; if your integration needs streaming, tell us — it shapes what we
+  expose next.
+- Set a normal `User-Agent` header in scripts (anything except the python-urllib
+  default) — the edge firewall blocks empty/library-default agents.
 
 ---
 
-## 2. PATH A — Run a chain node (sync / validate)
+## 2. Accounts — hybrid from birth
 
-### 2a. Sync-only node (no block production)
+Every account carries **threshold-2 authority**: one classical K1 key and one
+ML-DSA-65 key, *both required* for every transaction. There is no classical-only
+path on this chain — even the system accounts are hybrid.
 
-**Prerequisite — `nodeos`:** you need Antelope **Spring 1.0.x** (`nodeos --version`
-must print `v1.0.x`). Install the official `.deb` from
-https://github.com/AntelopeIO/spring/releases or build from source. (Verify with
-`nodeos --version` — anything <1.0, e.g. EOSIO 2.1, will not sync.)
-
-**Get the bundle:** `sp8de-quantra-node-bundle.tar.gz` is published for joiners
-by the operators — request it via `@qrng_devreg_bot` on Telegram, or pack it
-yourself from the repo: `tar czf sp8de-quantra-node-bundle.tar.gz -C infra/boot external_nodes/`.
-
-**Ready-made bundle (Linux, systemd):** `infra/boot/external_nodes/` contains a
-complete observer-node deploy — `genesis.json`, `sp8de-sync-node.ini`
-(p2p seed + loopback RPC + `chain_api`/`state_history` plugins), a
-first-boot-aware `nodeos` wrapper, a hardened systemd unit, and an idempotent
-`deploy_quantra_node.sh` installer that verifies `get_info` convergence.
+### Step 1 — K1 keypair (in the quantelope image)
 
 ```bash
-tar xzf sp8de-quantra-node-bundle.tar.gz
-cd external_nodes
-sudo ./deploy_quantra_node.sh     # requires nodeos (Antelope Spring 1.0.x) installed
+docker run --rm --entrypoint cleos quantelope-node:v1.0.3-pqc create key --to-console
+# Private key: 5K...  (or PVT_K1_...)   <- KEEP SECRET, save to a file, mode 600
+# Public key:  EOS... (or PUB_K1_...)   <- this goes to the faucet
 ```
 
-The node holds **no keys** — it cannot produce blocks or sign anything.
+Run twice — you want separate **active** (hot) and **owner** (cold) keys.
 
-Manual alternative — any Linux box with `nodeos` + `keosd` (Antelope Spring 1.0.3 recommended):
+### Step 2 — ML-DSA-65 keypairs
 
 ```bash
-# config.ini essentials
-agent-name = "yournode"
-
-p2p-listen-endpoint = 0.0.0.0:9876
-p2p-peer-address = p2p-testnet.sp8de.com:9876
-
-read-mode = "speculative"        # or "head" for full validation later
-http-server-address = 127.0.0.1:8888
-
-# genesis/spec: use the live chain — sync from peers; chain_id is above.
-# Enable the same plugin set as the seed BPs (state_history for /v1/ship).
+docker run --rm --user "$(id -u):$(id -g)" --network none \
+    -v "$PWD:/out" --entrypoint python3 \
+    quantelope-node:v1.0.3-pqc /out/mldsa_keygen.py myaccount
 ```
 
-Verify:
+(`mldsa_keygen.py` is in `hybrid/` here and on the release page. `--network none`
+is deliberate: key generation never needs a network. The script refuses to
+overwrite existing seed files — re-running for the same name would destroy keys.)
 
-```bash
-cleos -u https://rpc-testnet.sp8de.com get info
-# compare head_block_num with the seed — you should converge within minutes
-```
+Output: `mldsa_active_pubkey=PUB_MLDSA65_…` / `mldsa_owner_pubkey=PUB_MLDSA65_…`
+plus two seed files (mode 600). **Back up the owner seed offline** — it is the
+cold recovery key for the PQ half of your account.
 
-### 2b. Become a block producer
+### Step 3 — Faucet claim
 
-The producer schedule is governed on-chain (`eosio` schedule table). To produce
-you need:
+Open <https://faucet-testnet.sp8de.com> — the form takes all four public keys
+(K1 active/owner + ML-DSA active/owner) and solves a small Hashcash proof-of-work
+in your browser. Roles:
 
-1. An EOSIO account named ≤12 chars (create via faucet-assisted bootstrap or ask us)
-2. A producer keypair **generated on your machine** — never sent to us
-3. `regproducer` + schedule update signed by `eosio` — **contact the testnet
-   operators**; this is a governance action we perform once your pubkey is
-   submitted. You only ever submit your *public* producer key.
+| role | grant | purpose |
+|---|---|---|
+| player | 5,000 SPX | consume randomness, try games |
+| bot | 5,000 SPX | automated agents |
+| generator | 1,000,000 SPX | QCicada operators (meets the ≥100k enrollment stake) |
+| validator | 1,000,000 SPX | block-producer candidates |
 
-Until scheduled, your node still serves RPC/SHiP to the network as a read replica.
+API equivalent: `GET /api/faucet/challenge` then `POST /api/faucet/create-account`
+with `pow_nonce` (hex), both K1 pubkeys, both `mldsa_*_pubkey` fields and a role.
+The PoW preimage is `SP8DE_FAUCET_POW_WORK_V1:<challenge>:<account>:<nonce_hex>`,
+sha256, count leading zero bits (18 required).
 
 ---
 
-## 3. PATH B — Run a QCicada QRNG generator
+## 3. Signing hybrid transactions
 
-Streams signed quantum entropy into `qrandom.para::randpool`. Proven live with
-`QC0000000111` on the reference host.
+cleos inside the image signs classical-only — hybrid accounts need both halves
+signed. Use `hybrid/hybrid_push_standalone.py` (stdlib-only, verified on-chain
+2026-12-18). Full guide: `hybrid/README.md`.
+
+```bash
+docker run --rm \
+  -v /path/to/staged-keys:/keys:ro \
+  -v /path/to/hybrid_push_standalone.py:/opt/hybrid_push.py:ro \
+  --entrypoint python3 quantelope-node:v1.0.3-pqc /opt/hybrid_push.py \
+  --account myaccount --permission active \
+  --wif-file /keys/active.wif \
+  --pq-seed-file /keys/active.mldsa65.seed \
+  --contract eosio.token --action transfer \
+  --data-json '{"from":"myaccount","to":"friendacct1","quantity":"0.0001 SPX","memo":"hi"}' \
+  --rpc https://rpc-testnet.sp8de.com
+```
+
+It is generic over **all** contracts/actions — cleos does ABI packing (public
+data), both signatures are produced locally, keys never touch argv or the network.
+This covers randomness purchases, contract interactions, everything an account does.
+
+**Verify chain truth, not the printed txid** — a txid only proves speculative
+execution. Check balances or table state after pushing.
+
+---
+
+## 4. PATH A — Consume quantum randomness
+
+The complete purchase loop — escrow SPX, buy credits, draw values,
+cryptographically verify chain-of-custody back to the hardware frames — is
+packaged in `consumer/` with its own README. No node required, just HTTPS to
+the public RPC.
+
+```bash
+cd consumer
+pip install -r requirements.txt
+python consume.py --help
+```
+
+For hybrid accounts (all accounts on this chain), signing goes through
+`hybrid_push_standalone.py` — the consumer bundle's integrated hybrid path
+is being rebuilt on top of it; until then, the standalone tool executes the
+same contract actions (`transfer` memo `cred_escrow` → `buycred` → `buyrandom`)
+with explicit control. The verifier `consumer/verify_beacons.py` needs no
+signing at all and is the fastest proof that the chain is real: it recomputes
+beacon digests from public table rows.
+
+---
+
+## 5. PATH B — Run a chain node
+
+> **Blocked on the p2p seed deployment** — without a peer endpoint no node can
+> sync. The seed is in active deployment; everything else you need is ready here.
+
+**Prerequisite:** the quantelope image — stock Spring will reject hybrid blocks.
+Everything else is in `node-bundle/`: byte-exact `genesis.json`, sync-node
+`config.ini`, and a `docker-compose.syncnode.yml`. See `node-bundle/README.md`
+for the install/verify runbook.
+
+Hardware guidance (measured on the reborn chain, x86_64):
+
+| resource | sync node | validator |
+|---|---|---|
+| RAM | 2 GB min, 4 GB comfortable | 4 GB min |
+| disk | chain is young — a few GB today, growing **~0.8 GB/day** worst-case under full hybrid traffic; budget 20+ GB | same |
+| CPU | 2 cores | 4 cores preferred — ML-DSA verification is heavier than K1 |
+| bandwidth | trivial at testnet rates | low-latency matters |
+
+The node holds **no keys** in sync mode — it cannot produce blocks or sign anything.
+
+### Becoming a block producer
+
+The producer schedule is governed on-chain. You need a validator-role account,
+a producer keypair generated on your machine, and a `regproducer` + schedule
+update signed by `eosio` — a governance action the operators perform once your
+*public* producer key is submitted. Note the honest current state: the validator
+mesh is operator-internal today; the external-validator onboarding path (mesh
+connectivity, not just keys) is being built out with the first joiners.
+
+---
+
+## 6. PATH C — Run a QCicada QRNG generator
+
+> **DevReg redeployment in progress** — the enrollment API/bot are not yet live.
+> The flow below is accurate; the endpoint is not. Two QCicada sticks are already
+> validated against this exact pipeline on the operator side.
+
+Streams signed quantum entropy into `qrandom.para::randpool`.
 
 ### Requirements
 
 - Linux x86_64, USB port, `dialout` group membership
 - A QCicada stick (`/dev/ttyUSB*`) — Tier-1 (factory-locked) or Tier-2 (blank)
-- EOSIO account with **≥ 100,000.0000 SPX** staked/held (faucet covers testnet)
-- ~30 minutes
+- **generator-role account** — the faucet grant (1M SPX) satisfies the
+  ≥ 100,000.0000 SPX enrollment stake
+- ~30 minutes once DevReg is live
 
-### Step 1 — Probe the device (on your machine)
+### The flow (what will happen once live)
 
-```bash
-cd ~/pokerg   # repo checkout (request access or use the public mirror)
-PYTHONPATH=$PWD:$PWD/code python3 scripts/qcicada_usb_wait_and_verify.py \
-    --verify-device --expect-has-key --sample-bytes 1024 --batch-id 0 --json
-```
+1. **Probe the device** locally — capture `serial_number`, `device_serial`,
+   `raw_pubkey_hex` (the stick's PUBLIC key), hw version, tier. Nothing secret
+   leaves the machine.
+2. **Factory allowlisting** (one-time, assisted): send those *public* values to
+   the operators. This is the only manual gate — it prevents anonymous sybil
+   device registration.
+3. **Enroll via DevReg** (self-service): challenge → device-signed possession
+   proof (0x51 frame) → CA-signed device certificate. The CA key never leaves
+   the sealed envelope. The Telegram bot `@qrng_devreg_bot` front-ends this.
+4. **Enclave key**: a P-256 keypair generated on your machine signs every
+   submission; it never leaves your disk.
+5. **On-chain binding**: `qrandom.para::reggenerator` is **admin-signed** — the
+   action binds your enclave pubkey to your account; your account key signs
+   nothing at enrollment time. **Hybrid status is fully compatible** — confirmed:
+   enrollment does not require your account to transact at all.
+6. **Stream entropy**: `submitbatch2` actions carry frames + signatures.
+   These *are* signed by your account — for hybrid accounts that means the
+   hybrid signing path (`hybrid/hybrid_push_standalone.py` logic, run in a
+   loop). A streaming daemon wrapping the standalone signer is in progress;
+   early generator operators get the reference loop directly.
 
-Save the JSON. You need: `serial_number`, `device_serial`, `raw_pubkey_hex`,
-`hw_major`, `hw_minor`, `tier`.
-
-### Step 2 — Request factory allowlisting (one-time, assisted)
-
-Send the operators **only** these *public* values (never keys):
-
-```
-serial_number   = QC00000XXXX
-device_serial   = <int>
-raw_pubkey_hex  = <128 hex chars — the stick's PUBLIC key>
-hw_id           = CICADA-QRNG-1.1
-```
-
-We add the entry to the DevReg factory allowlist and restart the service
-(seconds of downtime). This is the only manual gate — it prevents anonymous
-sybil device registration. Everything after this is self-service.
-
-### Step 3 — Enroll via DevReg (self-service, keys stay home)
+Verify on-chain once streaming:
 
 ```bash
-# 1) challenge
-curl -s https://devreg-testnet.sp8de.com/api/devreg/challenge \
-  -H 'Content-Type: application/json' \
-  -d '{"serial_number":"QC00000XXXX"}'
-
-# 2) device-signed possession proof (0x51 frame + sig, "QC51"-prefixed 100B)
-#    -> POST /api/devreg/register  {serial_number, hw_id, device_public_key,
-#                                   challenge_id, challenge_signature}
-#    DevReg verifies the live QC51 signature + allowlist, then returns a
-#    CA-signed device certificate. CA private key NEVER leaves the VM.
-
-# 3) bind to your EOS account (requires >=100k SPX on-chain)
-#    -> POST /api/devreg/bind-account
-#    returns a ready `reggenerator` action (admin-signed)
-```
-
-The reference client is `infra/devreg/patched_quantra_reg.py` and
-`scripts/provision_or_enroll_qcicada.py` — both run entirely on your machine.
-
-### Step 4 — Generator enclave key (generated locally, never exported)
-
-```python
-# Generates P-256 keypair -> enclave_key.pem (mode 600). This key signs
-# every submitbatch; it is the on-chain device_pubkey. It never leaves disk.
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives import serialization
-priv = ec.generate_private_key(ec.SECP256R1())
-open("enclave_key.pem","wb").write(priv.private_bytes(
-    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-    serialization.NoEncryption()))
-# chmod 600 enclave_key.pem
-# derive pub_r1 via infra.devreg.hsm_signer.eosio_r1_pubkey_from_raw64
-```
-
-### Step 5 — Register on-chain
-
-`qrandom.para::reggenerator` requires `spade.admin` authority — **send us your
-enclave `pub_r1` + account name** (public values only); we push the action.
-Alternatively the `/bind-account` response already contains the action payload
-for our ops team to submit. Your account key signs nothing here — the action
-is admin-signed, binding *your pubkey* to *your account*.
-
-### Step 6 — Stream entropy
-
-`infra/testnet/qrng_streamer.py` (reference implementation, runs on the operator host; pairs with `infra/testnet/paradice_dealer_daemon.py` for 24/7 Crash/Blackjack/Poker dealer automation):
-
-```
-loop:
-  frame, sig = stick.read_signed_32b()        # fresh quantum entropy (0x51)
-  values = frame -> 16 x uint16
-  digest = SHA256("SP8DE_QCICADA_SUBMISSION_V2" || chain_id || LE64(self) || LE64(generator) || LE64(chip_id) || LE64(seq) || LE32(n) || values || frame_digest)
-  hw_sig_r1 = enclave_sign(digest)            # local enclave key
-  -> submitbatch2 {generator, seq_num, values, qc51_frame_32b, qc51_stick_sig_r1, hw_sig_r1}
-     signed by YOUR EOS account key (stays on your machine / your keosd)
-```
-
-Submission transport options:
-- Your own `cleos` ≥ Antelope 2.x/Spring (handles `SIG_R1_` signatures) +
-  your keosd wallet unlocked, pushing to `https://rpc-testnet.sp8de.com`
-- Or queue actions to the operator bridge (reference: `vm_tx_pusher.sh`
-  pattern — actions are public data; signing happens with your key only)
-
-Verify on-chain:
-
-```
-cleos -u https://rpc-testnet.sp8de.com get table qrandom.para qrandom.para generators <your_account>
-# last_seq_num climbs; randpool rows grow; explorer shows your generator
+cleos -u https://rpc-testnet.sp8de.com get table qrandom.para qrandom.para generators
+# your account's last_seq_num climbs; randpool rows grow
 ```
 
 ---
 
-## 4. What the operators can and cannot see
+## 7. What the operators can and cannot see
 
 | They see | They never see |
 |---|---|
@@ -227,20 +247,34 @@ cleos -u https://rpc-testnet.sp8de.com get table qrandom.para qrandom.para gener
 | Entropy frames + frame digests | Sealed CA passphrase / unwrapped CA key |
 | On-chain actions & balances | keystore material, wallet files |
 
-All secrets stay in: your keosd wallet, your `enclave_key.pem` (600), the
-stick's OTP, and our Argon2id-sealed CA envelope. No key material is ever
-transmitted, logged, or escrowed.
+All secrets stay in: your key files, your `enclave_key.pem` (600), the stick's
+OTP, and our Argon2id-sealed CA envelope. No key material is ever transmitted,
+logged, or escrowed.
 
 ---
 
-## 5. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `NXDOMAIN` on `*.testnet.sp8de.com` | Local DNS negative cache — `ipconfig /flushdns` or wait ~1h |
-| `cleos: Bad Cast string_type to Object` | Your cleos is EOSIO 2.1-era — upgrade to Antelope/Spring cleos for `SIG_R1_` actions |
-| `unregistered generator` on submitbatch | `reggenerator` not yet pushed — check `generators` table |
-| `seq_num must be strictly monotonic` | Persist `last_seq_num`; never reuse seq numbers |
-| `non-monotonic bind nonce` | bump `bind_nonce_seq` on re-enrollment |
+| `NXDOMAIN` on a `*-testnet.sp8de.com` name that should exist | negative DNS cache — `ipconfig /flushdns` (Windows) or restart resolver; verify with `nslookup <name> 8.8.8.8` |
+| `unsatisfied_authorization` pushing a tx | missing one half of the hybrid signature — use `hybrid_push_standalone.py`, check you're signing for the right permission |
+| `assertion failure … cannot transfer to self` | signatures were ACCEPTED — the contract rejected the action logic; fix the action data |
+| txid printed but nothing changed on-chain | speculative execution raced — the tx expired before inclusion; retry (fresh TAPOS each run) |
+| `Error … ripemd160` inside the image | you are on an old copy of the signer — current `hybrid_push_standalone.py` carries a pure-python fallback |
+| Permission denied reading `/keys/...` in docker | the container runs as uid 10001 — stage key copies with `chmod 644` in a scratch dir |
+| `mldsa_keygen` refuses to run | seed files for that name already exist — it is protecting your keys; move them aside only if you truly mean to rotate |
 | Device not found | `ls /dev/ttyUSB*`, `sudo usermod -aG dialout $USER`, replug |
-| DevReg `Serial not in factory allowlist` | Step 2 whitelist pending — contact operators |
+| `unregistered generator` on submitbatch | `reggenerator` not yet pushed — check the `generators` table |
+
+---
+
+## 9. Staying current
+
+- Watch the release page — the chain is mid-upgrade to the `v1.2.2`-based
+  quantelope image. **No chain restart: accounts, keys and history are
+  preserved** — it is an in-place binary upgrade, validators swap images and
+  continue on the same chain. Your accounts are unaffected; only the node
+  software version changes.
+- When the image tag moves, re-pull `node-bundle` config diffs — consensus-relevant
+  defaults ride with the bundle.
