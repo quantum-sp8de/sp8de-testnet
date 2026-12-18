@@ -33,7 +33,6 @@ onto the reborn chain and will be listed here only once verified live.
 │                        #   sp8de_arcade, sp8de_blackjack, sp8de_chess, lottery, sp8de_game_sdk)
 ├── cli/                 # unified `sp8de` CLI + JavaScript/TypeScript SDK
 ├── skills/              # 20+ AI agent skills — run a node, enroll a QCicada, build a game, connect an agent wallet
-│                        #   Bots & Agents v5.3, and 11-language Canonical & Narrative Monographs
 └── node-bundle/         # observer-node bundle (Linux + systemd) — rebirth update in progress
 ```
 
