@@ -23,12 +23,13 @@ fine against the public RPC for everything except hybrid-account signing.)
 ```bash
 # 1. load the image
 gunzip -c quantelope-v1.0.3-pqc-docker.tar.gz | docker load
+docker tag quantelope-node:v1.0.3-pqc quantelope:v1.0.3-pqc   # the tarball loads as quantelope-node
 docker images | grep quantelope     # expect quantelope:v1.0.3-pqc
 
 # 2. lay out the node directory
 mkdir -p sp8de-node/data sp8de-node/config
 cp genesis.json sp8de-node/config/
-cp config/syncnode-config.ini sp8de-node/config/config.ini
+cp config/config.ini sp8de-node/config/config.ini
 
 # 3. run
 docker compose -f docker-compose.syncnode.yml up -d
