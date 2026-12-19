@@ -12,9 +12,9 @@ on the SP8DE Savanna public testnet (chain id `225325e62dbf…c3296`).
 - **`infra/qrn_engine/merged_qrng_daemon.py`** — the production streaming daemon
   (the same code that runs the existing fleet). Streams entropy batches and runs the
   ticket lifecycle with hardware-bound signing.
-- **`lib/`** — prebuilt `libquantelope_core` shared libraries for hybrid signing.
-  x86-64 Linux included; arm64 (RPi) included when available — otherwise buildable
-  from source (see below).
+- **`lib/`** — prebuilt `libquantelope_core` shared libraries for hybrid signing:
+  x86-64 and aarch64 (RPi) Linux, both rebuilt from the spring-tree source and
+  symbol-verified (build recipe at the bottom if you prefer your own).
 
 ## Requirements
 
@@ -95,15 +95,18 @@ You are live: batches appear under your account in the explorer within minutes.
 ## arm64 (RPi400) notes
 
 The Python is architecture-independent; the only native dependency is
-`libquantelope_core` (ML-DSA-65 signing). If `lib/libquantelope_core-aarch64.so` is
-present in this packet, use it. Otherwise build from the monorepo source:
+`libquantelope_core` (ML-DSA-65 signing). `lib/libquantelope_core-aarch64.so` is
+included in this packet — cross-built aarch64, symbol-verified at full parity with the
+production x86-64 library. To rebuild from source instead (the source of truth is the
+spring tree — `pqc_core.cpp` is the API layer and is required):
 
 ```
-g++ -O2 -fPIC -shared -std=c++20 -o libquantelope_core.so \
-  cpp/libsp8de_pqc/src/sp8de_pqc.cpp \
-  cpp/libsp8de_pqc/src/sp8de_mldsa.cpp \
-  cpp/libsp8de_pqc/src/sp8de_wots_ratchet.cpp \
-  -I cpp/libsp8de_pqc/include
+g++ -O3 -fPIC -shared -std=c++20 -fno-fast-math -o libquantelope_core.so \
+  spring/libraries/sp8de_pqc/src/sp8de_pqc.cpp \
+  spring/libraries/sp8de_pqc/src/sp8de_mldsa.cpp \
+  spring/libraries/sp8de_pqc/src/sp8de_wots_ratchet.cpp \
+  spring/libraries/sp8de_pqc/src/pqc_core.cpp \
+  -I spring/libraries/sp8de_pqc/include -I spring/libraries/sp8de_pqc/src -pthread
 ```
 
 ## Troubleshooting
