@@ -294,9 +294,13 @@ def main(argv=None) -> int:
         print("--pq-seed-file is required for the hybrid push (account is threshold-2 K1+ML-DSA)")
         return 2
     from infra.testnet.antelope_tx_signer import sign_and_push_action
-    from infra.testnet.hybrid_pq_signing import make_pq_signer
+    from infra.testnet.hybrid_pq_signing import load_or_create_pq_seed, make_pq_signer
 
-    seed = pathlib.Path(args.pq_seed_file).read_bytes()[:32]
+    try:
+        seed = load_or_create_pq_seed(args.pq_seed_file, create=False)
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"pq seed file rejected: {exc}")
+        return 2
     pq_pub, pq_signer = make_pq_signer(seed)
     del seed
 
