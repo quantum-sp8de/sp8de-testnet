@@ -5,12 +5,6 @@ services:
     image: quantelope-node:v1.2.2-pqc   # the release tarball loads under this exact name
     container_name: sp8de-syncnode
     restart: unless-stopped
-    # user 0:0 — interim measure: the image's sp8de user (uid 10001) cannot write to your
-    # host-owned bind mounts on either rootful or rootless docker. Container root can.
-    # On rootless docker container root IS your host user (no extra privilege); on rootful
-    # docker it is container-root with access only to these two bind-mounted directories.
-    # A future image release will chown-and-drop-privileges properly in the entrypoint.
-    user: "0:0"
     entrypoint: ["/usr/bin/tini", "--", "/opt/sp8de/boot/spring-node-entry.sh"]
     # No `command:` — the entrypoint already adds --data-dir/--config-dir on every boot and
     # --genesis-json on first boot only. Passing them here duplicates the options and nodeos
@@ -24,3 +18,8 @@ services:
       - "127.0.0.1:8888:8888"   # local RPC — loopback-only exposure enforced HERE, at publish time
       # - "9876:9876"           # uncomment to BECOME a community seed once synced
     stop_grace_period: 30s
+    logging:                    # bound the container log — unbounded json-file logs
+      driver: json-file         # outgrow the chain data they describe
+      options:
+        max-size: "50m"
+        max-file: "3"
