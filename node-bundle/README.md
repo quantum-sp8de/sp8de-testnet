@@ -12,8 +12,9 @@ fine against the public RPC for everything except hybrid-account signing.)
 
 ## What you need
 
-- Linux x86_64 host, Docker, ~40 GB free disk (chain grows ~2.5 GB/day — measured
-  on the live hybrid chain), stable bandwidth
+- Linux x86_64 host, Docker, ~15 GB free disk is enough with the shipped default
+  `block-log-retain-blocks = 500000` (~3 days of blocks, ~7-8 GB steady-state);
+  a full-archive node needs the growth budget instead, stable bandwidth
 - The quantelope image: `quantelope-v1.2.2-pqc-docker.tar.gz`
   (see the release page: https://github.com/quantum-sp8de/sp8de-testnet/releases)
 - `genesis.json` from this packet — byte-exact, do not reformat
@@ -31,7 +32,16 @@ mkdir -p sp8de-node/data sp8de-node/config
 cp genesis.json sp8de-node/config/
 cp config/config.ini sp8de-node/config/config.ini
 
-# 3. run
+# 3. hand the directories to the container's unprivileged user — nodeos must
+# WRITE to both (protocol_features/ under config, everything under data) and a
+# read-only or wrongly-owned mount crash-loops it at startup. The image's user
+# is uid 10001 (sp8de):
+sudo chown -R 10001:10001 sp8de-node/config sp8de-node/data
+# (rootless-docker users instead: skip the chown and add `user: "0:0"` to the
+# compose service — on rootless, container root IS your host user, so the node
+# stays effectively unprivileged either way.)
+
+# 4. run
 docker compose -f docker-compose.syncnode.yml up -d
 ```
 
@@ -71,11 +81,14 @@ young; this window is the easy time to join).
 - The data directory grows **~2.5 GB/day** at current chain traffic (measured on
   the live hybrid chain, Dec 2026) — the compose file binds it outside the
   container, prune is your choice.
-- The compose runs the container as root (`user: "0:0"`) as an interim measure:
-  the image's unprivileged user cannot write to host-owned bind mounts on either
-  docker flavor. Files in `data/` and `config/` will be root-owned on rootful
-  docker — use sudo for cleanup. A future image release will chown-and-drop
-  privileges properly inside the entrypoint.
+- The shipped config prunes the block log to the most recent ~500k blocks
+  (~3 days) — steady-state disk stays bounded around ~7-8 GB instead of growing
+  ~2.5 GB/day forever. The seed and validators retain full history. Delete the
+  `block-log-retain-blocks` line if you want a full archive — then budget the
+  growth rate instead. Container logs are likewise bounded (50 MB x 3) in compose.
+- Container-file ownership: the node runs unprivileged as uid 10001 inside the
+  container; files in `data/` and `config/` will appear owned by that uid on the
+  host. This is expected — cleanup with sudo if ever needed.
 - State history is OFF in the reference config — enable it only if you need
   deep-history queries; it multiplies disk use.
 
