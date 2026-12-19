@@ -164,7 +164,7 @@ def main(argv=None) -> int:
     ap.add_argument("--account", required=True, help="12-char EOSIO generator account (must exist, hybrid)")
     ap.add_argument("--k1-key-file", default="", help="WIF K1 private key file for the account (0600)")
     ap.add_argument("--pq-seed-file", default="", help="ML-DSA-65 32-byte seed file for the account (0600)")
-    ap.add_argument("--devreg", default="http://100.95.137.0:9443", help="DevReg base URL")
+    ap.add_argument("--devreg", default="https://devreg-testnet.sp8de.com", help="DevReg base URL")
     ap.add_argument("--rpc", default="https://rpc-testnet.sp8de.com", help="chain RPC base URL")
     ap.add_argument("--state-dir", default="", help="generator state dir (default ./sp8de-gen-<account>)")
     ap.add_argument("--stake-units", type=int, default=MIN_STAKE_UNITS, help="stake in 0.0001 SPX units (min 1000000000)")
@@ -294,9 +294,13 @@ def main(argv=None) -> int:
         print("--pq-seed-file is required for the hybrid push (account is threshold-2 K1+ML-DSA)")
         return 2
     from infra.testnet.antelope_tx_signer import sign_and_push_action
-    from infra.testnet.hybrid_pq_signing import make_pq_signer
+    from infra.testnet.hybrid_pq_signing import load_or_create_pq_seed, make_pq_signer
 
-    seed = pathlib.Path(args.pq_seed_file).read_bytes()[:32]
+    try:
+        seed = load_or_create_pq_seed(args.pq_seed_file, create=False)
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"pq seed file rejected: {exc}")
+        return 2
     pq_pub, pq_signer = make_pq_signer(seed)
     del seed
 

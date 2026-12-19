@@ -174,6 +174,15 @@ def normalize_qcicada_serial_port(port: str) -> str:
         raise ValueError("QCicada serial port cannot be empty")
     if _LINUX_SERIAL_RX.match(raw):
         return raw
+    # Stable udev aliases (`/dev/serial/by-id/...`, `/dev/serial/by-path/...`) are the correct
+    # way to reference a stick persistently across replugs and enumeration reorder. Accept the
+    # alias UNCHANGED (pyserial follows the symlink; resolving here would silently reintroduce
+    # the unstable ttyUSBn identity the user deliberately avoided) — but only after verifying
+    # it exists and really resolves to a ttyUSB/ttyACM node, so validation stays as strict as before.
+    if raw.startswith("/dev/") and not any(c in raw for c in " \t") and os.path.exists(raw):
+        resolved = os.path.realpath(raw)
+        if _LINUX_SERIAL_RX.match(resolved):
+            return raw
     m_win = _WIN_COM_RX.match(raw)
     if m_win:
         com_num = int(m_win.group(1), 10)
@@ -182,7 +191,7 @@ def normalize_qcicada_serial_port(port: str) -> str:
         return f"\\\\.\\COM{com_num}"
     raise ValueError(
         f"Unsupported or unsafe QCicada serial port {port!r}; "
-        "expected /dev/ttyUSB*, /dev/ttyACM*, COM1..COM9, or \\\\.\\COM10+"
+        "expected /dev/ttyUSB*, /dev/ttyACM*, /dev/serial/by-id/* symlink, COM1..COM9, or \\\\.\\COM10+"
     )
 
 

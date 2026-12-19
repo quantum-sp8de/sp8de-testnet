@@ -13,9 +13,22 @@ def load_or_create_pq_seed(path: str, create: bool = False) -> bytes:
     if os.path.exists(path):
         with open(path, "rb") as f:
             seed = f.read()
-        if len(seed) != 32:
-            raise ValueError(f"PQ seed must be exactly 32 bytes, got {len(seed)}")
-        return seed
+        if len(seed) == 32:
+            return seed
+        # Public hybrid tooling (hybrid_push_standalone.py) stores seeds as hex text while fleet
+        # tooling writes raw binary — accept hex transparently, but only with exact-length proof.
+        # Never silently truncate or re-interpret: a wrong seed derives a wrong ML-DSA key with
+        # no error anywhere, the worst possible failure shape for enrollment.
+        try:
+            text = "".join(seed.decode("ascii").split())
+            decoded = bytes.fromhex(text)
+        except (UnicodeDecodeError, ValueError):
+            decoded = b""
+        if len(text) == 64 and len(decoded) == 32:
+            return decoded
+        raise ValueError(
+            f"PQ seed must be exactly 32 raw bytes or 64 hex chars, got {len(seed)} bytes (neither)"
+        )
     if not create:
         raise FileNotFoundError(path)
     seed = secrets.token_bytes(32)

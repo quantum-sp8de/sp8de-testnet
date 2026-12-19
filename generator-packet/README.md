@@ -23,7 +23,8 @@ on the SP8DE Savanna public testnet (chain id `225325e62dbf…c3296`).
 - A QCicada stick, Batch-A OTP-locked (factory-provisioned), plugged into a USB port
 - Your 12-char EOSIO account, hybrid threshold-2 (K1 + ML-DSA-65) — both key files:
   - K1 in WIF text form (`k1.key`)
-  - ML-DSA-65 32-byte binary seed (`pq.seed`)
+  - ML-DSA-65 seed (`pq.seed`) — either 32 raw bytes or 64 hex chars; both formats
+    load identically, anything else is rejected loudly
 - SPX for staking: minimum **100,000.0000 SPX** per generator, deposited to escrow
   before enrollment (see step 2)
 
@@ -38,6 +39,10 @@ stick corrupt the entropy stream and will get the generator quarantined.
 ```
 python scripts/sp8de_gen_enroll.py --probe-only --port /dev/ttyUSB0 --account youracct1234
 ```
+
+`--port` accepts `/dev/ttyUSB*`, `/dev/ttyACM*`, stable `/dev/serial/by-id/*` aliases
+(recommended — they survive replugs and enumeration reorder), or `COM1..9`/`\\.\COM10+`
+on Windows.
 
 Expected: serial number, `CICADA-QRNG-1.1` hw id, `otp_locked=True`, and the stick's
 raw public key. Verify the serial matches the factory allowlist entry you were given.
