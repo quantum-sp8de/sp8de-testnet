@@ -12,9 +12,10 @@ fine against the public RPC for everything except hybrid-account signing.)
 
 ## What you need
 
-- Linux x86_64 host, Docker, ~20 GB free disk, stable bandwidth
-- The quantelope image: `quantelope-v1.0.3-pqc-docker.tar.gz`
-  (distributed with this packet's release — see the release page)
+- Linux x86_64 host, Docker, ~40 GB free disk (chain grows ~2.5 GB/day — measured
+  on the live hybrid chain), stable bandwidth
+- The quantelope image: `quantelope-v1.2.2-pqc-docker.tar.gz`
+  (see the release page: https://github.com/quantum-sp8de/sp8de-testnet/releases)
 - `genesis.json` from this packet — byte-exact, do not reformat
 - Outbound TCP to the public p2p seed (see below)
 
@@ -22,9 +23,8 @@ fine against the public RPC for everything except hybrid-account signing.)
 
 ```bash
 # 1. load the image
-gunzip -c quantelope-v1.0.3-pqc-docker.tar.gz | docker load
-docker tag quantelope-node:v1.0.3-pqc quantelope:v1.0.3-pqc   # the tarball loads as quantelope-node
-docker images | grep quantelope     # expect quantelope:v1.0.3-pqc
+gunzip -c quantelope-v1.2.2-pqc-docker.tar.gz | docker load
+docker images | grep quantelope     # expect quantelope-node:v1.2.2-pqc
 
 # 2. lay out the node directory
 mkdir -p sp8de-node/data sp8de-node/config
@@ -38,8 +38,8 @@ docker compose -f docker-compose.syncnode.yml up -d
 ## Verify sync
 
 ```bash
-# your node's local RPC (host-validated — use the alias header or localhost exactly as configured)
-curl -s http://127.0.0.1:8888/v1/chain/get_info | python3 -m json.tool | head -8
+# your node's local RPC — use localhost, NOT 127.0.0.1 (see Host-header note below)
+curl -s http://localhost:8888/v1/chain/get_info | python3 -m json.tool | head -8
 ```
 
 Healthy sync: `chain_id` = `225325e62dbf0a96…` and `head_block_num` within a
@@ -63,12 +63,19 @@ young; this window is the easy time to join).
 
 ## Operational notes
 
-- nodeos validates the HTTP `Host` header against its `--http-alias` list —
-  if your scripts hit the RPC with a hostname, add it to the aliases in
-  config.ini or use `127.0.0.1` exactly. This is a deliberate anti-DNS-rebinding
-  control, not a bug.
-- The data directory grows ~1 GB/day at current chain traffic when fully
-  hybrid — the compose file binds it outside the container, prune is your choice.
+- nodeos validates the HTTP `Host` header strictly, and the v1.2.x build rejects
+  IP-literal Host values CATEGORICALLY — even an exact alias entry does not help
+  (verified on the live build). Always query via `http://localhost:8888`; if your
+  scripts use another hostname, add it to the `http-alias` list in config.ini.
+  This is a deliberate anti-DNS-rebinding control, not a bug.
+- The data directory grows **~2.5 GB/day** at current chain traffic (measured on
+  the live hybrid chain, Dec 2026) — the compose file binds it outside the
+  container, prune is your choice.
+- The compose runs the container as root (`user: "0:0"`) as an interim measure:
+  the image's unprivileged user cannot write to host-owned bind mounts on either
+  docker flavor. Files in `data/` and `config/` will be root-owned on rootful
+  docker — use sudo for cleanup. A future image release will chown-and-drop
+  privileges properly inside the entrypoint.
 - State history is OFF in the reference config — enable it only if you need
   deep-history queries; it multiplies disk use.
 
