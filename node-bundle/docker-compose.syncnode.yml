@@ -2,18 +2,25 @@
 # expects: ./config/config.ini  ./config/genesis.json  ./data/ (created automatically)
 services:
   sp8de-syncnode:
-    image: quantelope:v1.0.3-pqc
+    image: quantelope-node:v1.2.2-pqc   # the release tarball loads under this exact name
     container_name: sp8de-syncnode
     restart: unless-stopped
+    # user 0:0 — interim measure: the image's sp8de user (uid 10001) cannot write to your
+    # host-owned bind mounts on either rootful or rootless docker. Container root can.
+    # On rootless docker container root IS your host user (no extra privilege); on rootful
+    # docker it is container-root with access only to these two bind-mounted directories.
+    # A future image release will chown-and-drop-privileges properly in the entrypoint.
+    user: "0:0"
     entrypoint: ["/usr/bin/tini", "--", "/opt/sp8de/boot/spring-node-entry.sh"]
-    command: >
-      --genesis-json /var/lib/sp8de/config/genesis.json
-      --config-dir /var/lib/sp8de/config
-      --data-dir /var/lib/sp8de/data
+    # No `command:` — the entrypoint already adds --data-dir/--config-dir on every boot and
+    # --genesis-json on first boot only. Passing them here duplicates the options and nodeos
+    # refuses to start ("option cannot be specified more than once").
     volumes:
-      - ./config:/var/lib/sp8de/config:ro
+      # config must be writable: nodeos persists protocol_features/ under the config dir at
+      # startup and crash-loops on a read-only mount.
+      - ./config:/var/lib/sp8de/config
       - ./data:/var/lib/sp8de/data
     ports:
-      - "127.0.0.1:8888:8888"   # local RPC — loopback only by design
+      - "127.0.0.1:8888:8888"   # local RPC — loopback-only exposure enforced HERE, at publish time
       # - "9876:9876"           # uncomment to BECOME a community seed once synced
     stop_grace_period: 30s

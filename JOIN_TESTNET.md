@@ -174,7 +174,7 @@ Hardware guidance (measured on the reborn chain, x86_64):
 | resource | sync node | validator |
 |---|---|---|
 | RAM | 2 GB min, 4 GB comfortable | 4 GB min |
-| disk | chain is young — a few GB today, growing **~0.8 GB/day** worst-case under full hybrid traffic; budget 20+ GB | same |
+| disk | chain is young — a few GB today, growing **~2.5 GB/day** measured on the live hybrid chain (Dec 2026); budget 40+ GB | same |
 | CPU | 2 cores | 4 cores preferred — ML-DSA verification is heavier than K1 |
 | bandwidth | trivial at testnet rates | low-latency matters |
 
