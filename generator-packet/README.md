@@ -1,0 +1,118 @@
+# SP8DE Generator Packet — QCicada self-service enrollment + streaming daemon
+
+Everything a QCicada owner needs to become a staked, hardware-bound entropy generator
+on the SP8DE Savanna public testnet (chain id `225325e62dbf…c3296`).
+
+## What this is
+
+- **`scripts/sp8de_gen_enroll.py`** — self-service enrollment client. Probes your stick,
+  runs the DevReg round-trip (factory-batch merkle proof + CA co-attestation voucher +
+  live qc51 possession proof), signs the enclave binding, and pushes `reggenhw2`
+  hybrid-signed (K1 + ML-DSA-65). Your stake is locked from real escrowed SPX.
+- **`infra/qrn_engine/merged_qrng_daemon.py`** — the production streaming daemon
+  (the same code that runs the existing fleet). Streams entropy batches and runs the
+  ticket lifecycle with hardware-bound signing.
+- **`lib/`** — prebuilt `libquantelope_core` shared libraries for hybrid signing.
+  x86-64 Linux included; arm64 (RPi) included when available — otherwise buildable
+  from source (see below).
+
+## Requirements
+
+- Linux (x86-64 or aarch64) or Windows 10/11 with Python 3.10+
+- `pip install -r requirements.txt`
+- A QCicada stick, Batch-A OTP-locked (factory-provisioned), plugged into a USB port
+- Your 12-char EOSIO account, hybrid threshold-2 (K1 + ML-DSA-65) — both key files:
+  - K1 in WIF text form (`k1.key`)
+  - ML-DSA-65 32-byte binary seed (`pq.seed`)
+- SPX for staking: minimum **100,000.0000 SPX** per generator, deposited to escrow
+  before enrollment (see step 2)
+
+## Single-owner invariant — read before touching anything
+
+Exactly one process may own a stick's serial port and sequence numbers, ever.
+Stop any running daemon before probing or enrolling. Two processes reading the same
+stick corrupt the entropy stream and will get the generator quarantined.
+
+## Step 0 — probe (no chain interaction, nothing consumed)
+
+```
+python scripts/sp8de_gen_enroll.py --probe-only --port /dev/ttyUSB0 --account youracct1234
+```
+
+Expected: serial number, `CICADA-QRNG-1.1` hw id, `otp_locked=True`, and the stick's
+raw public key. Verify the serial matches the factory allowlist entry you were given.
+
+## Step 1 — verify your keys
+
+Your account must exist on-chain with hybrid active authority. The K1 key you hold
+must match one of the account's active keys. Nothing in this packet ever transmits
+your private keys — all signing is local.
+
+## Step 2 — deposit the stake escrow
+
+Transfer at least 100,000.0000 SPX to `qrandom.para` on `eosio.token` with memo
+exactly:
+
+```
+gen_stake
+```
+
+The enroll client verifies the escrow before touching the chain and tells you the
+exact shortfall if it's missing.
+
+## Step 3 — enroll
+
+```
+python scripts/sp8de_gen_enroll.py \
+  --port /dev/ttyUSB0 \
+  --account youracct1234 \
+  --k1-key-file ./k1.key \
+  --pq-seed-file ./pq.seed \
+  --devreg https://devreg-testnet.sp8de.com \
+  --rpc https://rpc-testnet.sp8de.com
+```
+
+What happens, in order: fresh challenge from DevReg; one live qc51 frame read from the
+stick (single-use — consumed as your possession proof); DevReg verifies the factory
+merkle proof, your account key binding, and your escrow; the CA signs your enrollment
+voucher; the enclave key (generated locally in `sp8de-gen-<account>/enclave.key`, 0600)
+signs the device binding; the client pushes `reggenhw2` hybrid-signed and verifies the
+generator row on-chain. Nothing is reported as success unless the chain shows it.
+
+## Step 4 — run the daemon
+
+Copy `config.example.json` to `config.json`, fill in your values, then:
+
+```
+QUANTELOPE_CORE_LIB=./lib/libquantelope_core-x86_64.so \
+  python infra/qrn_engine/merged_qrng_daemon.py --config config.json
+```
+
+(On aarch64 use the arm64 library file instead.)
+
+You are live: batches appear under your account in the explorer within minutes.
+
+## arm64 (RPi400) notes
+
+The Python is architecture-independent; the only native dependency is
+`libquantelope_core` (ML-DSA-65 signing). If `lib/libquantelope_core-aarch64.so` is
+present in this packet, use it. Otherwise build from the monorepo source:
+
+```
+g++ -O2 -fPIC -shared -std=c++20 -o libquantelope_core.so \
+  cpp/libsp8de_pqc/src/sp8de_pqc.cpp \
+  cpp/libsp8de_pqc/src/sp8de_mldsa.cpp \
+  cpp/libsp8de_pqc/src/sp8de_wots_ratchet.cpp \
+  -I cpp/libsp8de_pqc/include
+```
+
+## Troubleshooting
+
+- **`INSUFFICIENT ESCROW`** — the memo must be exactly `gen_stake` (or
+  `gen_stake:<account>`); check the transfer landed before enrolling.
+- **challenge/possession failures** — re-run; each attempt consumes a fresh qc51 frame
+  by design. Persistent failure means the stick is not the one registered in the
+  factory batch (serial/pubkey mismatch).
+- **serial permission errors on Linux** — add your user to the `dialout` group.
+- **the daemon logs rejections after enrollment** — the most common cause is a second
+  process owning the stick; see the single-owner invariant above.
