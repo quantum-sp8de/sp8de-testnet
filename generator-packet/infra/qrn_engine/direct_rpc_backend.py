@@ -24,7 +24,7 @@ import logging
 import os
 import pathlib
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 log = logging.getLogger("sp8de.direct_rpc_backend")
 
@@ -34,7 +34,7 @@ class DirectRpcChainBackend:
     nothing key-shaped touches argv, env, logs, or disk."""
 
     def __init__(self, rpc_url: str, key32: Optional[bytes] = None, contract: str = "qrandom.para",
-                 ssl_context: Any = None, scan_pages: int = 40, scan_page_size: int = 20,
+                 ssl_context: Any = None, scan_pages: int = 10, scan_page_size: int = 200,
                  pq_seed32: Optional[bytes] = None,
                  keosd_url: Optional[str] = None, k1_pubkey: Optional[str] = None,
                  allowed_chain_id: Optional[str] = None) -> None:
@@ -190,6 +190,53 @@ class DirectRpcChainBackend:
             upper = smallest - 1
         return out
 
+    def scan_open_tickets(self, statuses: Sequence[int] = (0, 1, 5)) -> List[Dict[str, Any]]:
+        """Query tickets by secondary index `bystatus` (`index_position=3`, `key_type=i64`).
+
+        Returns only rows in the requested statuses (typically < 25 rows total across
+        AVAILABLE=0, COMMITTED=1, PENDING_VERIFY=5) in one RPC call per status instead
+        of paginating hundreds of historical terminal rows. Falls back to filtering
+        `scan_tickets()` if an RPC error occurs or a status bucket exceeds `scan_page_size`.
+        """
+        ordered_statuses = [int(s) for s in dict.fromkeys(statuses)]
+        if not ordered_statuses:
+            return []
+        allow = set(ordered_statuses)
+        seen_ids = set()
+        out: List[Dict[str, Any]] = []
+        try:
+            for st in ordered_statuses:
+                resp = self._post(
+                    "/v1/chain/get_table_rows",
+                    {
+                        "json": True,
+                        "code": self.contract,
+                        "scope": self.contract,
+                        "table": "tickets",
+                        "index_position": 3,
+                        "key_type": "i64",
+                        "lower_bound": str(st),
+                        "upper_bound": str(st),
+                        "limit": int(self.scan_page_size),
+                    },
+                    timeout=20.0,
+                )
+                if resp.get("more"):
+                    log.warning("bystatus=%s exceeded scan_page_size=%s; falling back to scan_tickets()", st, self.scan_page_size)
+                    return [r for r in self.scan_tickets() if int(r.get("status", -1)) in allow]
+                for row in resp.get("rows", []):
+                    if int(row.get("status", -1)) != st:
+                        continue
+                    tid = int(row.get("ticket_id", 0))
+                    if tid in seen_ids:
+                        continue
+                    seen_ids.add(tid)
+                    out.append(row)
+            return out
+        except Exception as exc:
+            log.warning("scan_open_tickets(bystatus) failed (%s); falling back to scan_tickets()", str(exc)[:160])
+            return [r for r in self.scan_tickets() if int(r.get("status", -1)) in allow]
+
     def generator_last_seq(self, generator: str) -> int:
         rows = self._table("generators", limit=1, lower=generator)
         for r in rows:
@@ -228,10 +275,8 @@ class DirectRpcChainBackend:
     TICKET_STATUS_PENDING_VERIFY = 5
 
     def list_pending_tickets(self) -> List[Dict[str, Any]]:
-        """PENDING_VERIFY tickets. The 10s ack window means every live candidate is at the
-        table tip — the newest-first scan covers them by construction; anything older than
-        the scan window is long past its ack deadline and terminal regardless."""
-        return [r for r in self.scan_tickets() if int(r.get("status", -1)) == self.TICKET_STATUS_PENDING_VERIFY]
+        """PENDING_VERIFY tickets queried via secondary index `bystatus` (`index_position=3`)."""
+        return self.scan_open_tickets((self.TICKET_STATUS_PENDING_VERIFY,))
 
     def get_ticket(self, ticket_id: int) -> Optional[Dict[str, Any]]:
         rows = self._post("/v1/chain/get_table_rows", {
