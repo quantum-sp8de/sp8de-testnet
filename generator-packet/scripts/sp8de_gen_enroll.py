@@ -166,6 +166,8 @@ def main(argv=None) -> int:
     ap.add_argument("--pq-seed-file", default="", help="ML-DSA-65 32-byte seed file for the account (0600)")
     ap.add_argument("--devreg", default="https://devreg-testnet.sp8de.com", help="DevReg base URL")
     ap.add_argument("--rpc", default="https://rpc-testnet.sp8de.com", help="chain RPC base URL")
+    ap.add_argument("--cleos", default="", help="optional cleos binary path for oracle pack/unpack cross-check")
+    ap.add_argument("--pack-rpc", default="", help="optional RPC URL for --cleos convert (defaults to --rpc)")
     ap.add_argument("--state-dir", default="", help="generator state dir (default ./sp8de-gen-<account>)")
     ap.add_argument("--stake-units", type=int, default=MIN_STAKE_UNITS, help="stake in 0.0001 SPX units (min 1000000000)")
     ap.add_argument("--probe-only", action="store_true", help="probe the stick and exit — no chain interaction")
@@ -232,10 +234,13 @@ def main(argv=None) -> int:
         "serial_number": serial_norm, "eos_account": args.account,
     })
     challenge_id = ch["challenge_id"]
-    log(f"  challenge {challenge_id[:16]}… ttl {ch.get('ttl_seconds')}s — reading live qc51 frame NOW")
+    serial_norm = str(ch.get("serial_number") or serial_norm)
+    log(f"  challenge {challenge_id[:16]}… serial={serial_norm} ttl {ch.get('ttl_seconds')}s — reading live qc51 frame NOW")
 
     # ---- 6. fresh qc51 frame (single-use — consume exactly once) ----
     qc51_frame, qc51_sig64 = read_qc51_frame(args.port)
+    from infra.devreg.two_tier_registry import canonicalize_p256_sig_low_s
+    qc51_sig64 = canonicalize_p256_sig_low_s(qc51_sig64)
     log(f"  qc51 frame digest sha256={hashlib.sha256(qc51_frame).hexdigest()[:24]}…")
 
     # ---- 7. account-auth signature over the server-side message format ----
@@ -282,12 +287,34 @@ def main(argv=None) -> int:
     action["data"]["enclave_bind_sig_r1"] = enclave_bind_sig_r1
     log(f"  enclave_bind_sig_r1 = {enclave_bind_sig_r1[:32]}…")
 
-    # ---- 10. pack via the chain's own oracle — zero local packing risk ----
-    packed = rpc_post(args.rpc, "abi_json_to_bin", {
-        "code": action["account"], "action": action["name"], "args": action["data"],
-    })
-    binargs = packed["binargs"]
-    log(f"  abi_json_to_bin ok ({len(binargs) // 2} bytes)")
+    # ---- 10. deterministic local ABI packing + optional cleos round-trip cross-check ----
+    from infra.qrn_engine.ticket_action_packer import pack_reggenhw2
+    local_bin = pack_reggenhw2(action["data"]).hex()
+    if args.cleos:
+        import subprocess
+        pack_rpc = args.pack_rpc or args.rpc
+
+        def _cleos(sub: str, data: str) -> str:
+            r = subprocess.run(
+                [args.cleos, "--no-auto-keosd", "-u", pack_rpc, "convert", sub, action["account"], action["name"], data],
+                capture_output=True, text=True, timeout=30,
+            )
+            if r.returncode != 0:
+                raise RuntimeError(f"cleos {sub} failed: {(r.stderr or r.stdout)[:400]}")
+            return r.stdout.strip()
+
+        binargs = _cleos("pack_action_data", json.dumps(action["data"]))
+        back = json.loads(_cleos("unpack_action_data", binargs))
+        norm = lambda v: [str(x).lower() for x in v] if isinstance(v, list) else str(v).lower()
+        diff = [k for k in action["data"] if norm(back.get(k)) != norm(action["data"][k])]
+        if diff:
+            raise RuntimeError(f"pack round-trip mismatch on fields {diff} — aborting enrollment")
+        if binargs.lower() != local_bin.lower():
+            raise RuntimeError("pack_reggenhw2 disagreed with cleos convert pack_action_data — aborting enrollment")
+        log(f"  cleos + local pack verified ({len(binargs) // 2} bytes, 0 differing fields)")
+    else:
+        binargs = local_bin
+        log(f"  local pack_reggenhw2 ok ({len(binargs) // 2} bytes)")
 
     # ---- 11. hybrid push ----
     if not args.pq_seed_file:

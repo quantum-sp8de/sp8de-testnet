@@ -82,11 +82,12 @@ class DirectRpcChainBackend:
         # too serializes locally.
         from infra.qrn_engine.ticket_action_packer import (
             pack_committicket, pack_revealticket, pack_ackticket, pack_assignbeacon, pack_prune,
-            pack_pruneqc51, pack_committicket3, pack_setvalkey, pack_recovticket,
+            pack_pruneqc51, pack_committicket3, pack_committkt3, pack_setvalkey, pack_recovticket,
         )
         packer = {
             "committicket": pack_committicket,
             "committicket3": pack_committicket3,
+            "committkt3": pack_committkt3,
             "setvalkey": pack_setvalkey,
             "revealticket": pack_revealticket,
             "ackticket": pack_ackticket,
@@ -205,6 +206,9 @@ class DirectRpcChainBackend:
 
     def push_committicket3(self, generator: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
         return self._push_action("committicket3", action_data, generator)
+
+    def push_committkt3(self, generator: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
+        return self._push_action("committkt3", action_data, generator)
 
     def push_setvalkey(self, producer: str, mlkem_ek: bytes) -> Tuple[bool, str]:
         return self._push_action("setvalkey", {"producer": producer, "mlkem_ek": bytes(mlkem_ek).hex()}, producer)
