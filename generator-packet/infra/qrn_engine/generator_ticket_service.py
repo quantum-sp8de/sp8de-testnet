@@ -168,10 +168,18 @@ class GeneratorTicketService:
 
     # -- reveal duty ---------------------------------------------------------------------
 
+    def _scan_by_statuses(self, statuses: Tuple[int, ...]) -> List[Dict[str, Any]]:
+        fn = getattr(self.backend, "scan_open_tickets", None)
+        if callable(fn):
+            return fn(statuses)
+        rows = self.backend.scan_tickets()
+        allow = set(statuses)
+        return [r for r in rows if int(r.get("status", -1)) in allow]
+
     def process_reveals(self) -> List[int]:
         revealed: List[int] = []
         now = self.backend.now_sec()
-        for row in self.backend.scan_tickets():
+        for row in self._scan_by_statuses((STATUS["COMMITTED"],)):
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
                 continue
             if int(row.get("status", -1)) != STATUS["COMMITTED"]:
@@ -201,7 +209,7 @@ class GeneratorTicketService:
     def own_open_tickets(self) -> List[Dict[str, Any]]:
         now = self.backend.now_sec()
         out = []
-        for row in self.backend.scan_tickets():
+        for row in self._scan_by_statuses((STATUS["PENDING_VERIFY"], STATUS["AVAILABLE"])):
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
                 continue
             st = int(row.get("status", -1))
@@ -231,22 +239,19 @@ class GeneratorTicketService:
         if time.time() < self._next_commit_earliest:
             return None
 
-        rows = self.backend.scan_tickets()
-        chain_hwm = max(
-            (int(r.get("seq_num", 0)) for r in rows if int(r.get("chip_id", -1)) == self.cfg.chip_id),
-            default=0,
-        )
-        # The contract enforces seq_num > generators.last_seq_num — and legacy submitbatch
-        # entropy streaming advances THE SAME counter. A hardware-cohabiting generator must
-        # therefore derive its floor from the generators row too, not just the tickets table;
-        # otherwise a generator with live legacy streams can never commit a single ticket
-        # (observed on the public testnet 2026-12-15: genqcicada54 stuck at seq 1 against a
-        # legacy hwm of 179k).
-        gen_hwm = self.backend.generator_last_seq(self.cfg.generator_account)
         seq_key = f"last_seq_chip{self.cfg.chip_id}"
         if self.seq_allocator is not None:
+            # Shared allocator (MergedQrngDaemon) tracks generators.last_seq_num across both
+            # submitbatch* and committicket* — no full tickets-table scan needed here.
             seq = self.seq_allocator.allocate()
         else:
+            open_rows = self._scan_by_statuses((STATUS["AVAILABLE"], STATUS["COMMITTED"], STATUS["PENDING_VERIFY"]))
+            chain_hwm = max(
+                (int(r.get("seq_num", 0)) for r in open_rows if int(r.get("chip_id", -1)) == self.cfg.chip_id),
+                default=0,
+            )
+            # The contract enforces seq_num > generators.last_seq_num across both batches and tickets.
+            gen_hwm = self.backend.generator_last_seq(self.cfg.generator_account)
             seq = max(chain_hwm, gen_hwm, int(self.state.get(seq_key, 0))) + 1
 
         frame_bytes = None
