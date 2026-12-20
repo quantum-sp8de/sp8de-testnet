@@ -23,8 +23,9 @@ import hashlib
 
 from infra.testnet.antelope_tx_signer import pack_name, pack_varuint32, pack_bytes
 
-# eosio signature variant indices in the binary format
+# eosio signature and public_key variant indices in the binary format
 _SIG_VARIANT_INDEX = {"K1": 0, "R1": 1, "WA": 2}
+_PUBKEY_VARIANT_INDEX = {"K1": 0, "R1": 1, "WA": 2, "MLDSA65": 3}
 
 _B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
@@ -72,6 +73,42 @@ def _hex_to_raw(val) -> bytes:
 def pack_signature(sig: str) -> bytes:
     idx, data = decode_sig_string(sig)
     return pack_varuint32(idx) + data
+
+
+def decode_pubkey_string(pub: str) -> tuple[int, bytes]:
+    """Decode 'EOS<b58>' / 'PUB_K1_<b58>' / 'PUB_R1_<b58>' / 'PUB_MLDSA65_<b58>' -> (variant_index, 33 raw bytes)."""
+    clean = str(pub or "").strip()
+    from infra.testnet.ripemd160 import ripemd160 as _ripemd160
+    if clean.startswith("EOS"):
+        raw = _b58decode(clean[3:])
+        data, checksum = raw[:-4], raw[-4:]
+        if len(data) != 33 or checksum != _ripemd160(data)[:4]:
+            raise ValueError("invalid EOS K1 public key or checksum mismatch")
+        return 0, data
+    if not clean.startswith("PUB_"):
+        raise ValueError(f"not an eosio public key string: {clean[:12]}…")
+    curve, _, b58 = clean[4:].partition("_")
+    if curve not in _PUBKEY_VARIANT_INDEX or not b58:
+        raise ValueError(f"unsupported public key type in {clean[:16]}…")
+    raw = _b58decode(b58)
+    data, checksum = raw[:-4], raw[-4:]
+    if checksum != _ripemd160(data + curve.encode("ascii"))[:4]:
+        raise ValueError(f"public key checksum mismatch ({curve}) — refusing to pack")
+    if len(data) != 33:
+        raise ValueError(f"public key payload {len(data)} bytes, expected 33")
+    return _PUBKEY_VARIANT_INDEX[curve], data
+
+
+def pack_public_key(pub: str) -> bytes:
+    idx, data = decode_pubkey_string(pub)
+    return pack_varuint32(idx) + data
+
+
+def _exact_bytes(val, expected_len: int, field_name: str) -> bytes:
+    raw = _hex_to_raw(val)
+    if len(raw) != expected_len:
+        raise ValueError(f"{field_name} must be {expected_len} bytes, got {len(raw)}")
+    return raw
 
 
 def pack_committicket(d: dict) -> bytes:
@@ -176,3 +213,59 @@ def pack_prune(d: dict) -> bytes:
 def pack_pruneqc51(d: dict) -> bytes:
     """pruneqc51: uint32 max_rows only — no caller field (on-chain ABI, verified 2026-12-15)."""
     return int(d["max_rows"]).to_bytes(4, "little")
+
+
+def pack_committkt3(d: dict) -> bytes:
+    """committkt3 (enclave-bound V3 ticket commit):
+    name generator, uint64 chip_id, uint64 seq_num, checksum256 commit_hash,
+    checksum256[] share_commitments, bytes[] encrypted_shamir_shares,
+    bytes encrypted_ticket_payload, bytes qc51_frame_32b,
+    signature qc51_stick_sig_r1, signature hw_sig_r1."""
+    out = b""
+    out += pack_name(str(d["generator"]))
+    out += int(d["chip_id"]).to_bytes(8, "little")
+    out += int(d["seq_num"]).to_bytes(8, "little")
+    out += _exact_bytes(d["commit_hash"], 32, "commit_hash")
+    sc = list(d["share_commitments"])
+    out += pack_varuint32(len(sc))
+    for c in sc:
+        out += _exact_bytes(c, 32, "share_commitments[]")
+    shares = list(d["encrypted_shamir_shares"])
+    out += pack_varuint32(len(shares))
+    for s in shares:
+        out += pack_bytes(_hex_to_raw(s))
+    out += pack_bytes(_hex_to_raw(d["encrypted_ticket_payload"]))
+    out += pack_bytes(_exact_bytes(d["qc51_frame_32b"], 32, "qc51_frame_32b"))
+    out += pack_signature(str(d["qc51_stick_sig_r1"]))
+    out += pack_signature(str(d["hw_sig_r1"]))
+    return out
+
+
+def pack_reggenhw2(d: dict) -> bytes:
+    """reggenhw2 (16-field Batch-A hardware generator enrollment):
+    name owner, uint64 batch_id, uint64 chip_id, public_key enclave_pubkey,
+    bytes stick_raw_pubkey_64b, uint32 device_serial, uint8 hw_major, uint8 hw_minor,
+    int64 staked_spx_units, checksum256 nonce_32b, checksum256[] merkle_proof,
+    signature ca_cert_sig_r1, bytes qc51_frame_32b, signature qc51_stick_sig_r1,
+    signature devreg_voucher_sig_r1, signature enclave_bind_sig_r1."""
+    out = b""
+    out += pack_name(str(d["owner"]))
+    out += int(d["batch_id"]).to_bytes(8, "little", signed=False)
+    out += int(d["chip_id"]).to_bytes(8, "little", signed=False)
+    out += pack_public_key(str(d["enclave_pubkey"]))
+    out += pack_bytes(_exact_bytes(d["stick_raw_pubkey_64b"], 64, "stick_raw_pubkey_64b"))
+    out += int(d["device_serial"]).to_bytes(4, "little", signed=False)
+    out += int(d["hw_major"]).to_bytes(1, "little", signed=False)
+    out += int(d["hw_minor"]).to_bytes(1, "little", signed=False)
+    out += int(d["staked_spx_units"]).to_bytes(8, "little", signed=True)
+    out += _exact_bytes(d["nonce_32b"], 32, "nonce_32b")
+    proof = list(d["merkle_proof"])
+    out += pack_varuint32(len(proof))
+    for node in proof:
+        out += _exact_bytes(node, 32, "merkle_proof[]")
+    out += pack_signature(str(d["ca_cert_sig_r1"]))
+    out += pack_bytes(_exact_bytes(d["qc51_frame_32b"], 32, "qc51_frame_32b"))
+    out += pack_signature(str(d["qc51_stick_sig_r1"]))
+    out += pack_signature(str(d["devreg_voucher_sig_r1"]))
+    out += pack_signature(str(d["enclave_bind_sig_r1"]))
+    return out
