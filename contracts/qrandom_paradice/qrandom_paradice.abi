@@ -1,5 +1,4 @@
 {
-  "____comment": "SP8DE Paradice v2 QRN-Pool, Prepaid Non-Transferable Utility Credits, Two-Tier QCicada Hardware Registry & Multi-Generator Entropy Beacons ABI (quant.random / qrandom_paradice)",
   "version": "eosio::abi/1.2",
   "types": [],
   "structs": [
@@ -2068,6 +2067,126 @@
           "type": "uint32"
         }
       ]
+    },
+    {
+      "name": "committicket3",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "share_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "committkt3",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "share_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_frame_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_stick_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "setvalkey",
+      "base": "",
+      "fields": [
+        {
+          "name": "producer",
+          "type": "name"
+        },
+        {
+          "name": "mlkem_ek",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "validator_key_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "producer",
+          "type": "name"
+        },
+        {
+          "name": "mlkem_ek",
+          "type": "bytes"
+        },
+        {
+          "name": "updated_at",
+          "type": "time_point_sec"
+        }
+      ]
     }
   ],
   "actions": [
@@ -2335,6 +2454,21 @@
       "name": "pruneqc51",
       "type": "pruneqc51",
       "ricardian_contract": ""
+    },
+    {
+      "name": "committicket3",
+      "type": "committicket3",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "committkt3",
+      "type": "committkt3",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setvalkey",
+      "type": "setvalkey",
+      "ricardian_contract": ""
     }
   ],
   "tables": [
@@ -2484,10 +2618,18 @@
       "key_names": [],
       "key_types": [],
       "type": "promo_credit_row"
+    },
+    {
+      "name": "valkeys",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "validator_key_row"
     }
   ],
   "ricardian_clauses": [],
   "error_messages": [],
   "abi_extensions": [],
-  "variants": []
+  "variants": [],
+  "action_results": []
 }

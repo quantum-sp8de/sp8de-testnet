@@ -331,83 +331,299 @@ inline bool fe_is_negative(const fe51& a) noexcept {
     return fe_is_negative_ct(a) != 0ULL;
 }
 
+// Fast single-pass carry preserving 0 <= v[i] < 2^51 + 2^16 across intermediate field ops.
+// Full canonical [0, p-1] reduction (`fe_reduce`) always runs inside `fe_to_bytes_le`.
+inline fe51 fe_carry_light(fe51 a) noexcept {
+    const uint64_t c0 = a.v[0] >> 51U; a.v[0] &= MASK51; a.v[1] += c0;
+    const uint64_t c1 = a.v[1] >> 51U; a.v[1] &= MASK51; a.v[2] += c1;
+    const uint64_t c2 = a.v[2] >> 51U; a.v[2] &= MASK51; a.v[3] += c2;
+    const uint64_t c3 = a.v[3] >> 51U; a.v[3] &= MASK51; a.v[4] += c3;
+    const uint64_t c4 = a.v[4] >> 51U; a.v[4] &= MASK51; a.v[0] += c4 * 19ULL;
+    return a;
+}
+
 inline fe51 fe_add(const fe51& a, const fe51& b) noexcept {
     fe51 r{};
-    for (size_t i = 0U; i < 5U; ++i) {
-        r.v[i] = a.v[i] + b.v[i];
-    }
-    return fe_reduce(r);
+    r.v[0] = a.v[0] + b.v[0];
+    r.v[1] = a.v[1] + b.v[1];
+    r.v[2] = a.v[2] + b.v[2];
+    r.v[3] = a.v[3] + b.v[3];
+    r.v[4] = a.v[4] + b.v[4];
+    return fe_carry_light(r);
 }
 
 inline fe51 fe_sub(const fe51& a, const fe51& b) noexcept {
-    // Add 2*p before subtracting so limbs never underflow
+    // Add 4*p before subtracting so limbs never underflow even with unreduced (< 2^51 + 2^16) inputs
     fe51 r{};
-    r.v[0] = (a.v[0] + 0xFFFFFFFFFFFDAULL) - b.v[0];
-    r.v[1] = (a.v[1] + 0xFFFFFFFFFFFFEULL) - b.v[1];
-    r.v[2] = (a.v[2] + 0xFFFFFFFFFFFFEULL) - b.v[2];
-    r.v[3] = (a.v[3] + 0xFFFFFFFFFFFFEULL) - b.v[3];
-    r.v[4] = (a.v[4] + 0xFFFFFFFFFFFFEULL) - b.v[4];
-    return fe_reduce(r);
+    r.v[0] = (a.v[0] + 0x1FFFFFFFFFFFB4ULL) - b.v[0];
+    r.v[1] = (a.v[1] + 0x1FFFFFFFFFFFFCULL) - b.v[1];
+    r.v[2] = (a.v[2] + 0x1FFFFFFFFFFFFCULL) - b.v[2];
+    r.v[3] = (a.v[3] + 0x1FFFFFFFFFFFFCULL) - b.v[3];
+    r.v[4] = (a.v[4] + 0x1FFFFFFFFFFFFCULL) - b.v[4];
+    return fe_carry_light(r);
 }
 
 inline fe51 fe_neg(const fe51& a) noexcept {
     return fe_sub(FE_ZERO, a);
 }
 
-inline fe51 fe_mul(const fe51& a, const fe51& b) noexcept {
-    const __uint128_t a0 = a.v[0], a1 = a.v[1], a2 = a.v[2], a3 = a.v[3], a4 = a.v[4];
-    const __uint128_t b0 = b.v[0], b1 = b.v[1], b2 = b.v[2], b3 = b.v[3], b4 = b.v[4];
-    const __uint128_t b1_19 = b1 * 19U, b2_19 = b2 * 19U, b3_19 = b3 * 19U, b4_19 = b4 * 19U;
+#define SP8DE_FE_MAC(L, M, H, xl, xh, yl, yh) \
+    do {                                      \
+        (L) += (xl) * (yl);                   \
+        (M) += (xl) * (yh) + (xh) * (yl);     \
+        (H) += (xh) * (yh);                   \
+    } while (0)
 
-    __uint128_t t0 = a0 * b0 + a1 * b4_19 + a2 * b3_19 + a3 * b2_19 + a4 * b1_19;
-    __uint128_t t1 = a0 * b1 + a1 * b0    + a2 * b4_19 + a3 * b3_19 + a4 * b2_19;
-    __uint128_t t2 = a0 * b2 + a1 * b1    + a2 * b0    + a3 * b4_19 + a4 * b3_19;
-    __uint128_t t3 = a0 * b3 + a1 * b2    + a2 * b1    + a3 * b0    + a4 * b4_19;
-    __uint128_t t4 = a0 * b4 + a1 * b3    + a2 * b2    + a3 * b1    + a4 * b0;
+#define SP8DE_FE_SQ_TERM(L, M, H, xl, xh, scale) \
+    do {                                         \
+        (L) += ((xl) * (xl)) * (scale);          \
+        (M) += (((xl) * (xh)) << 1U) * (scale);  \
+        (H) += ((xh) * (xh)) * (scale);          \
+    } while (0)
+
+// Pure native WASM `i64` (`uint64_t`) 26-bit-split `GF(2^255 - 19)` multiplication (zero `__multi3` calls)
+inline fe51 fe_mul(const fe51& a, const fe51& b) noexcept {
+    static constexpr uint64_t MASK26 = (1ULL << 26U) - 1ULL;
+    static constexpr uint64_t MASK25 = (1ULL << 25U) - 1ULL;
+
+    const uint64_t a0l = a.v[0] & MASK26, a0h = a.v[0] >> 26U;
+    const uint64_t a1l = a.v[1] & MASK26, a1h = a.v[1] >> 26U;
+    const uint64_t a2l = a.v[2] & MASK26, a2h = a.v[2] >> 26U;
+    const uint64_t a3l = a.v[3] & MASK26, a3h = a.v[3] >> 26U;
+    const uint64_t a4l = a.v[4] & MASK26, a4h = a.v[4] >> 26U;
+
+    const uint64_t b0l = b.v[0] & MASK26, b0h = b.v[0] >> 26U;
+    const uint64_t b1l = b.v[1] & MASK26, b1h = b.v[1] >> 26U;
+    const uint64_t b2l = b.v[2] & MASK26, b2h = b.v[2] >> 26U;
+    const uint64_t b3l = b.v[3] & MASK26, b3h = b.v[3] >> 26U;
+    const uint64_t b4l = b.v[4] & MASK26, b4h = b.v[4] >> 26U;
+
+    const uint64_t b1l_19 = b1l * 19ULL, b1h_19 = b1h * 19ULL;
+    const uint64_t b2l_19 = b2l * 19ULL, b2h_19 = b2h * 19ULL;
+    const uint64_t b3l_19 = b3l * 19ULL, b3h_19 = b3h * 19ULL;
+    const uint64_t b4l_19 = b4l * 19ULL, b4h_19 = b4h * 19ULL;
 
     fe51 r{};
-    __uint128_t c;
-    r.v[0] = static_cast<uint64_t>(t0) & MASK51; c = t0 >> 51U; t1 += c;
-    r.v[1] = static_cast<uint64_t>(t1) & MASK51; c = t1 >> 51U; t2 += c;
-    r.v[2] = static_cast<uint64_t>(t2) & MASK51; c = t2 >> 51U; t3 += c;
-    r.v[3] = static_cast<uint64_t>(t3) & MASK51; c = t3 >> 51U; t4 += c;
-    r.v[4] = static_cast<uint64_t>(t4) & MASK51; c = t4 >> 51U;
-    r.v[0] += static_cast<uint64_t>(c) * 19ULL;
-    return fe_reduce(r);
+
+    uint64_t L0 = 0ULL, M0 = 0ULL, H0 = 0ULL;
+    SP8DE_FE_MAC(L0, M0, H0, a0l, a0h, b0l,    b0h);
+    SP8DE_FE_MAC(L0, M0, H0, a1l, a1h, b4l_19, b4h_19);
+    SP8DE_FE_MAC(L0, M0, H0, a2l, a2h, b3l_19, b3h_19);
+    SP8DE_FE_MAC(L0, M0, H0, a3l, a3h, b2l_19, b2h_19);
+    SP8DE_FE_MAC(L0, M0, H0, a4l, a4h, b1l_19, b1h_19);
+    const uint64_t m0 = M0 + (L0 >> 26U);
+    r.v[0] = (L0 & MASK26) | ((m0 & MASK25) << 26U);
+    uint64_t c = (m0 >> 25U) + (H0 << 1U);
+
+    uint64_t L1 = c, M1 = 0ULL, H1 = 0ULL;
+    SP8DE_FE_MAC(L1, M1, H1, a0l, a0h, b1l,    b1h);
+    SP8DE_FE_MAC(L1, M1, H1, a1l, a1h, b0l,    b0h);
+    SP8DE_FE_MAC(L1, M1, H1, a2l, a2h, b4l_19, b4h_19);
+    SP8DE_FE_MAC(L1, M1, H1, a3l, a3h, b3l_19, b3h_19);
+    SP8DE_FE_MAC(L1, M1, H1, a4l, a4h, b2l_19, b2h_19);
+    const uint64_t m1 = M1 + (L1 >> 26U);
+    r.v[1] = (L1 & MASK26) | ((m1 & MASK25) << 26U);
+    c = (m1 >> 25U) + (H1 << 1U);
+
+    uint64_t L2 = c, M2 = 0ULL, H2 = 0ULL;
+    SP8DE_FE_MAC(L2, M2, H2, a0l, a0h, b2l,    b2h);
+    SP8DE_FE_MAC(L2, M2, H2, a1l, a1h, b1l,    b1h);
+    SP8DE_FE_MAC(L2, M2, H2, a2l, a2h, b0l,    b0h);
+    SP8DE_FE_MAC(L2, M2, H2, a3l, a3h, b4l_19, b4h_19);
+    SP8DE_FE_MAC(L2, M2, H2, a4l, a4h, b3l_19, b3h_19);
+    const uint64_t m2 = M2 + (L2 >> 26U);
+    r.v[2] = (L2 & MASK26) | ((m2 & MASK25) << 26U);
+    c = (m2 >> 25U) + (H2 << 1U);
+
+    uint64_t L3 = c, M3 = 0ULL, H3 = 0ULL;
+    SP8DE_FE_MAC(L3, M3, H3, a0l, a0h, b3l,    b3h);
+    SP8DE_FE_MAC(L3, M3, H3, a1l, a1h, b2l,    b2h);
+    SP8DE_FE_MAC(L3, M3, H3, a2l, a2h, b1l,    b1h);
+    SP8DE_FE_MAC(L3, M3, H3, a3l, a3h, b0l,    b0h);
+    SP8DE_FE_MAC(L3, M3, H3, a4l, a4h, b4l_19, b4h_19);
+    const uint64_t m3 = M3 + (L3 >> 26U);
+    r.v[3] = (L3 & MASK26) | ((m3 & MASK25) << 26U);
+    c = (m3 >> 25U) + (H3 << 1U);
+
+    uint64_t L4 = c, M4 = 0ULL, H4 = 0ULL;
+    SP8DE_FE_MAC(L4, M4, H4, a0l, a0h, b4l, b4h);
+    SP8DE_FE_MAC(L4, M4, H4, a1l, a1h, b3l, b3h);
+    SP8DE_FE_MAC(L4, M4, H4, a2l, a2h, b2l, b2h);
+    SP8DE_FE_MAC(L4, M4, H4, a3l, a3h, b1l, b1h);
+    SP8DE_FE_MAC(L4, M4, H4, a4l, a4h, b0l, b0h);
+    const uint64_t m4 = M4 + (L4 >> 26U);
+    r.v[4] = (L4 & MASK26) | ((m4 & MASK25) << 26U);
+    c = (m4 >> 25U) + (H4 << 1U);
+
+    r.v[0] += c * 19ULL;
+    const uint64_t c0 = r.v[0] >> 51U;
+    r.v[0] &= MASK51;
+    r.v[1] += c0;
+    return r;
 }
 
+// Pure native WASM `i64` (`uint64_t`) 26-bit-split symmetric `GF(2^255 - 19)` squaring
 inline fe51 fe_sq(const fe51& a) noexcept {
-    return fe_mul(a, a);
+    static constexpr uint64_t MASK26 = (1ULL << 26U) - 1ULL;
+    static constexpr uint64_t MASK25 = (1ULL << 25U) - 1ULL;
+
+    const uint64_t a0l = a.v[0] & MASK26, a0h = a.v[0] >> 26U;
+    const uint64_t a1l = a.v[1] & MASK26, a1h = a.v[1] >> 26U;
+    const uint64_t a2l = a.v[2] & MASK26, a2h = a.v[2] >> 26U;
+    const uint64_t a3l = a.v[3] & MASK26, a3h = a.v[3] >> 26U;
+    const uint64_t a4l = a.v[4] & MASK26, a4h = a.v[4] >> 26U;
+
+    const uint64_t a0l_2  = a0l << 1U,  a0h_2  = a0h << 1U;
+    const uint64_t a1l_2  = a1l << 1U,  a1h_2  = a1h << 1U;
+    const uint64_t a1l_38 = a1l * 38ULL, a1h_38 = a1h * 38ULL;
+    const uint64_t a2l_38 = a2l * 38ULL, a2h_38 = a2h * 38ULL;
+    const uint64_t a3l_38 = a3l * 38ULL, a3h_38 = a3h * 38ULL;
+
+    fe51 r{};
+
+    uint64_t L0 = 0ULL, M0 = 0ULL, H0 = 0ULL;
+    SP8DE_FE_SQ_TERM(L0, M0, H0, a0l, a0h, 1ULL);
+    SP8DE_FE_MAC(L0, M0, H0, a1l_38, a1h_38, a4l, a4h);
+    SP8DE_FE_MAC(L0, M0, H0, a2l_38, a2h_38, a3l, a3h);
+    const uint64_t m0 = M0 + (L0 >> 26U);
+    r.v[0] = (L0 & MASK26) | ((m0 & MASK25) << 26U);
+    uint64_t c = (m0 >> 25U) + (H0 << 1U);
+
+    uint64_t L1 = c, M1 = 0ULL, H1 = 0ULL;
+    SP8DE_FE_MAC(L1, M1, H1, a0l_2,  a0h_2,  a1l, a1h);
+    SP8DE_FE_MAC(L1, M1, H1, a2l_38, a2h_38, a4l, a4h);
+    SP8DE_FE_SQ_TERM(L1, M1, H1, a3l, a3h, 19ULL);
+    const uint64_t m1 = M1 + (L1 >> 26U);
+    r.v[1] = (L1 & MASK26) | ((m1 & MASK25) << 26U);
+    c = (m1 >> 25U) + (H1 << 1U);
+
+    uint64_t L2 = c, M2 = 0ULL, H2 = 0ULL;
+    SP8DE_FE_MAC(L2, M2, H2, a0l_2,  a0h_2,  a2l, a2h);
+    SP8DE_FE_SQ_TERM(L2, M2, H2, a1l, a1h, 1ULL);
+    SP8DE_FE_MAC(L2, M2, H2, a3l_38, a3h_38, a4l, a4h);
+    const uint64_t m2 = M2 + (L2 >> 26U);
+    r.v[2] = (L2 & MASK26) | ((m2 & MASK25) << 26U);
+    c = (m2 >> 25U) + (H2 << 1U);
+
+    uint64_t L3 = c, M3 = 0ULL, H3 = 0ULL;
+    SP8DE_FE_MAC(L3, M3, H3, a0l_2, a0h_2, a3l, a3h);
+    SP8DE_FE_MAC(L3, M3, H3, a1l_2, a1h_2, a2l, a2h);
+    SP8DE_FE_SQ_TERM(L3, M3, H3, a4l, a4h, 19ULL);
+    const uint64_t m3 = M3 + (L3 >> 26U);
+    r.v[3] = (L3 & MASK26) | ((m3 & MASK25) << 26U);
+    c = (m3 >> 25U) + (H3 << 1U);
+
+    uint64_t L4 = c, M4 = 0ULL, H4 = 0ULL;
+    SP8DE_FE_MAC(L4, M4, H4, a0l_2, a0h_2, a4l, a4h);
+    SP8DE_FE_MAC(L4, M4, H4, a1l_2, a1h_2, a3l, a3h);
+    SP8DE_FE_SQ_TERM(L4, M4, H4, a2l, a2h, 1ULL);
+    const uint64_t m4 = M4 + (L4 >> 26U);
+    r.v[4] = (L4 & MASK26) | ((m4 & MASK25) << 26U);
+    c = (m4 >> 25U) + (H4 << 1U);
+
+    r.v[0] += c * 19ULL;
+    const uint64_t c0 = r.v[0] >> 51U;
+    r.v[0] &= MASK51;
+    r.v[1] += c0;
+    return r;
 }
+
+// Register-resident multi-squaring `a^(2^count) mod (2^255 - 19)` (zero sret linear-memory spills)
+inline fe51 fe_sq_iter(fe51 a, uint32_t count) noexcept {
+    static constexpr uint64_t MASK26 = (1ULL << 26U) - 1ULL;
+    static constexpr uint64_t MASK25 = (1ULL << 25U) - 1ULL;
+
+    uint64_t v0 = a.v[0], v1 = a.v[1], v2 = a.v[2], v3 = a.v[3], v4 = a.v[4];
+    while (count-- > 0U) {
+        const uint64_t a0l = v0 & MASK26, a0h = v0 >> 26U;
+        const uint64_t a1l = v1 & MASK26, a1h = v1 >> 26U;
+        const uint64_t a2l = v2 & MASK26, a2h = v2 >> 26U;
+        const uint64_t a3l = v3 & MASK26, a3h = v3 >> 26U;
+        const uint64_t a4l = v4 & MASK26, a4h = v4 >> 26U;
+
+        const uint64_t a0l_2  = a0l << 1U,   a0h_2  = a0h << 1U;
+        const uint64_t a1l_2  = a1l << 1U,   a1h_2  = a1h << 1U;
+        const uint64_t a1l_38 = a1l * 38ULL, a1h_38 = a1h * 38ULL;
+        const uint64_t a2l_38 = a2l * 38ULL, a2h_38 = a2h * 38ULL;
+        const uint64_t a3l_38 = a3l * 38ULL, a3h_38 = a3h * 38ULL;
+
+        uint64_t L0 = 0ULL, M0 = 0ULL, H0 = 0ULL;
+        SP8DE_FE_SQ_TERM(L0, M0, H0, a0l, a0h, 1ULL);
+        SP8DE_FE_MAC(L0, M0, H0, a1l_38, a1h_38, a4l, a4h);
+        SP8DE_FE_MAC(L0, M0, H0, a2l_38, a2h_38, a3l, a3h);
+        const uint64_t m0 = M0 + (L0 >> 26U);
+        v0 = (L0 & MASK26) | ((m0 & MASK25) << 26U);
+        uint64_t c = (m0 >> 25U) + (H0 << 1U);
+
+        uint64_t L1 = c, M1 = 0ULL, H1 = 0ULL;
+        SP8DE_FE_MAC(L1, M1, H1, a0l_2,  a0h_2,  a1l, a1h);
+        SP8DE_FE_MAC(L1, M1, H1, a2l_38, a2h_38, a4l, a4h);
+        SP8DE_FE_SQ_TERM(L1, M1, H1, a3l, a3h, 19ULL);
+        const uint64_t m1 = M1 + (L1 >> 26U);
+        v1 = (L1 & MASK26) | ((m1 & MASK25) << 26U);
+        c = (m1 >> 25U) + (H1 << 1U);
+
+        uint64_t L2 = c, M2 = 0ULL, H2 = 0ULL;
+        SP8DE_FE_MAC(L2, M2, H2, a0l_2,  a0h_2,  a2l, a2h);
+        SP8DE_FE_SQ_TERM(L2, M2, H2, a1l, a1h, 1ULL);
+        SP8DE_FE_MAC(L2, M2, H2, a3l_38, a3h_38, a4l, a4h);
+        const uint64_t m2 = M2 + (L2 >> 26U);
+        v2 = (L2 & MASK26) | ((m2 & MASK25) << 26U);
+        c = (m2 >> 25U) + (H2 << 1U);
+
+        uint64_t L3 = c, M3 = 0ULL, H3 = 0ULL;
+        SP8DE_FE_MAC(L3, M3, H3, a0l_2, a0h_2, a3l, a3h);
+        SP8DE_FE_MAC(L3, M3, H3, a1l_2, a1h_2, a2l, a2h);
+        SP8DE_FE_SQ_TERM(L3, M3, H3, a4l, a4h, 19ULL);
+        const uint64_t m3 = M3 + (L3 >> 26U);
+        v3 = (L3 & MASK26) | ((m3 & MASK25) << 26U);
+        c = (m3 >> 25U) + (H3 << 1U);
+
+        uint64_t L4 = c, M4 = 0ULL, H4 = 0ULL;
+        SP8DE_FE_MAC(L4, M4, H4, a0l_2, a0h_2, a4l, a4h);
+        SP8DE_FE_MAC(L4, M4, H4, a1l_2, a1h_2, a3l, a3h);
+        SP8DE_FE_SQ_TERM(L4, M4, H4, a2l, a2h, 1ULL);
+        const uint64_t m4 = M4 + (L4 >> 26U);
+        v4 = (L4 & MASK26) | ((m4 & MASK25) << 26U);
+        c = (m4 >> 25U) + (H4 << 1U);
+
+        v0 += c * 19ULL;
+        const uint64_t c0 = v0 >> 51U;
+        v0 &= MASK51;
+        v1 += c0;
+    }
+    return fe51{{v0, v1, v2, v3, v4}};
+}
+
+#undef SP8DE_FE_SQ_TERM
+#undef SP8DE_FE_MAC
 
 // Compute z^((p - 5) / 8) = z^(2^252 - 3)
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((flatten, noinline))
+#endif
 inline fe51 fe_pow22523(const fe51& z) noexcept {
-    fe51 t0 = fe_sq(z);
-    fe51 t1 = fe_sq(fe_sq(t0));
+    fe51 t0 = fe_sq_iter(z, 1U);
+    fe51 t1 = fe_sq_iter(t0, 2U);
     t1 = fe_mul(z, t1);
     t0 = fe_mul(t0, t1);
-    t0 = fe_sq(t0);
+    t0 = fe_sq_iter(t0, 1U);
     t0 = fe_mul(t1, t0);
-    t1 = t0;
-    for (int i = 0; i < 5; ++i) t1 = fe_sq(t1);
+    t1 = fe_sq_iter(t0, 5U);
     t0 = fe_mul(t1, t0);
-    t1 = t0;
-    for (int i = 0; i < 10; ++i) t1 = fe_sq(t1);
+    t1 = fe_sq_iter(t0, 10U);
     t1 = fe_mul(t1, t0);
-    fe51 t2 = t1;
-    for (int i = 0; i < 20; ++i) t2 = fe_sq(t2);
+    fe51 t2 = fe_sq_iter(t1, 20U);
     t1 = fe_mul(t2, t1);
-    for (int i = 0; i < 10; ++i) t1 = fe_sq(t1);
+    t1 = fe_sq_iter(t1, 10U);
     t0 = fe_mul(t1, t0);
-    t1 = t0;
-    for (int i = 0; i < 50; ++i) t1 = fe_sq(t1);
+    t1 = fe_sq_iter(t0, 50U);
     t1 = fe_mul(t1, t0);
-    t2 = t1;
-    for (int i = 0; i < 100; ++i) t2 = fe_sq(t2);
+    t2 = fe_sq_iter(t1, 100U);
     t1 = fe_mul(t2, t1);
-    for (int i = 0; i < 50; ++i) t1 = fe_sq(t1);
+    t1 = fe_sq_iter(t1, 50U);
     t0 = fe_mul(t1, t0);
-    t0 = fe_sq(fe_sq(t0));
+    t0 = fe_sq_iter(t0, 2U);
     return fe_mul(t0, z);
 }
 
@@ -473,50 +689,64 @@ inline bytes32 u64_to_scalar_le(uint64_t x) noexcept {
     return s;
 }
 
-// Wide reduction of 64 uniform little-endian bytes modulo `L_ristretto`
+inline int64_t ashr_floor_i64(int64_t v, unsigned bits) noexcept {
+    const uint64_t mask = (1ULL << bits) - 1ULL;
+    const int64_t rem = static_cast<int64_t>(static_cast<uint64_t>(v) & mask);
+    return (v - rem) / static_cast<int64_t>(1ULL << bits);
+}
+
+// Fast word-folded wide reduction of 64 uniform little-endian bytes modulo `L_ristretto`
+// (`2^252 = L - c_L`, `c_L < 2^125`, pure native WASM `i64` arithmetic)
 inline bytes32 scalar_reduce_64(const uint8_t* uniform_64b) noexcept {
-    static constexpr uint64_t L0 = 0x5812631A5CF5D3EDULL;
-    static constexpr uint64_t L1 = 0x14DEF9DEA2F79CD6ULL;
-    static constexpr uint64_t L2 = 0x0000000000000000ULL;
-    static constexpr uint64_t L3 = 0x1000000000000000ULL;
+    int64_t x[64];
+    for (size_t i = 0U; i < 64U; ++i) {
+        x[i] = static_cast<int64_t>(uniform_64b[i]);
+    }
+    for (int i = 63; i >= 32; --i) {
+        const int64_t xi16 = x[i] * 16LL;
+        for (int j = 0; j < 16; ++j) {
+            x[i - 32 + j] -= xi16 * static_cast<int64_t>(L_RISTRETTO_LE[static_cast<size_t>(j)]);
+        }
+    }
+    for (int round = 0; round < 3; ++round) {
+        int64_t carry = 0;
+        for (int i = 0; i < 31; ++i) {
+            x[i] += carry;
+            carry = ashr_floor_i64(x[i], 8U);
+            x[i] &= 0xFFLL;
+        }
+        x[31] += carry;
+        const int64_t q = ashr_floor_i64(x[31], 4U);
+        x[31] &= 0x0FLL;
+        for (int j = 0; j < 16; ++j) {
+            x[j] -= q * static_cast<int64_t>(L_RISTRETTO_LE[static_cast<size_t>(j)]);
+        }
+    }
+    int64_t carry = 0;
+    for (int i = 0; i < 31; ++i) {
+        x[i] += carry;
+        carry = ashr_floor_i64(x[i], 8U);
+        x[i] &= 0xFFLL;
+    }
+    x[31] += carry;
 
-    uint64_t r0 = 0ULL, r1 = 0ULL, r2 = 0ULL, r3 = 0ULL;
-    for (int byte_idx = 63; byte_idx >= 0; --byte_idx) {
-        const uint8_t b = uniform_64b[static_cast<size_t>(byte_idx)];
-        for (int bit = 7; bit >= 0; --bit) {
-            const uint64_t c0 = r0 >> 63U;
-            const uint64_t c1 = r1 >> 63U;
-            const uint64_t c2 = r2 >> 63U;
-            r0 = (r0 << 1U) | static_cast<uint64_t>((b >> bit) & 1U);
-            r1 = (r1 << 1U) | c0;
-            r2 = (r2 << 1U) | c1;
-            r3 = (r3 << 1U) | c2;
-
-            bool ge = false;
-            if (r3 != L3)      ge = (r3 > L3);
-            else if (r2 != L2) ge = (r2 > L2);
-            else if (r1 != L1) ge = (r1 > L1);
-            else               ge = (r0 >= L0);
-
-            if (ge) {
-                const uint64_t b0 = (r0 < L0) ? 1ULL : 0ULL;
-                r0 -= L0;
-                const uint64_t t1 = r1 - b0;
-                const uint64_t b1 = ((r1 < b0) || (t1 < L1)) ? 1ULL : 0ULL;
-                r1 = t1 - L1;
-                const uint64_t t2 = r2 - b1;
-                const uint64_t b2 = ((r2 < b1) || (t2 < L2)) ? 1ULL : 0ULL;
-                r2 = t2 - L2;
-                r3 = r3 - b2 - L3;
-            }
+    bool ge = true;
+    for (int i = 31; i >= 0; --i) {
+        const int64_t li = static_cast<int64_t>(L_RISTRETTO_LE[static_cast<size_t>(i)]);
+        if (x[i] < li) { ge = false; break; }
+        if (x[i] > li) { ge = true;  break; }
+    }
+    if (ge) {
+        int64_t borrow = 0;
+        for (int i = 0; i < 32; ++i) {
+            const int64_t d = x[i] - static_cast<int64_t>(L_RISTRETTO_LE[static_cast<size_t>(i)]) - borrow;
+            if (d < 0) { x[i] = d + 256LL; borrow = 1; }
+            else       { x[i] = d;         borrow = 0; }
         }
     }
     bytes32 out{};
-    for (size_t i = 0U; i < 8U; ++i) {
-        out[0U  + i] = static_cast<uint8_t>((r0 >> (8U * i)) & 0xFFULL);
-        out[8U  + i] = static_cast<uint8_t>((r1 >> (8U * i)) & 0xFFULL);
-        out[16U + i] = static_cast<uint8_t>((r2 >> (8U * i)) & 0xFFULL);
-        out[24U + i] = static_cast<uint8_t>((r3 >> (8U * i)) & 0xFFULL);
+    for (size_t i = 0U; i < 32U; ++i) {
+        out[i] = static_cast<uint8_t>(x[i]);
     }
     return out;
 }
@@ -797,11 +1027,31 @@ inline bool ristretto255_is_canonical_vec(const std::vector<uint8_t>& pt_bytes, 
         : ristretto255_decode_non_identity(pt_bytes.data(), pt);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((flatten, noinline))
+#endif
 inline ristretto_point point_add(const ristretto_point& P, const ristretto_point& Q) noexcept {
+    const fe51 A  = fe_mul(fe_sub(P.Y, P.X), fe_sub(Q.Y, Q.X));
+    const fe51 B  = fe_mul(fe_add(P.Y, P.X), fe_add(Q.Y, Q.X));
+    const fe51 C  = fe_mul(FE_2D, fe_mul(P.T, Q.T));
+    const fe51 zz = fe_mul(P.Z, Q.Z);
+    const fe51 D  = fe_add(zz, zz);
+    const fe51 E  = fe_sub(B, A);
+    const fe51 F  = fe_sub(D, C);
+    const fe51 G  = fe_add(D, C);
+    const fe51 H  = fe_add(B, A);
+    return ristretto_point{ fe_mul(E, F), fe_mul(G, H), fe_mul(F, G), fe_mul(E, H) };
+}
+
+// Mixed Extended Twisted Edwards addition when `Q.Z == 1` (7 field muls instead of 8)
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((flatten, noinline))
+#endif
+inline ristretto_point point_add_z1(const ristretto_point& P, const ristretto_point& Q) noexcept {
     const fe51 A = fe_mul(fe_sub(P.Y, P.X), fe_sub(Q.Y, Q.X));
     const fe51 B = fe_mul(fe_add(P.Y, P.X), fe_add(Q.Y, Q.X));
     const fe51 C = fe_mul(FE_2D, fe_mul(P.T, Q.T));
-    const fe51 D = fe_add(fe_mul(P.Z, Q.Z), fe_mul(P.Z, Q.Z));
+    const fe51 D = fe_add(P.Z, P.Z);
     const fe51 E = fe_sub(B, A);
     const fe51 F = fe_sub(D, C);
     const fe51 G = fe_add(D, C);
@@ -809,6 +1059,9 @@ inline ristretto_point point_add(const ristretto_point& P, const ristretto_point
     return ristretto_point{ fe_mul(E, F), fe_mul(G, H), fe_mul(F, G), fe_mul(E, H) };
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((flatten, noinline))
+#endif
 inline ristretto_point point_double(const ristretto_point& P) noexcept {
     const fe51 A = fe_sq(P.X);
     const fe51 B = fe_sq(P.Y);
@@ -868,9 +1121,79 @@ inline ristretto_point point_scalarmult(const ristretto_point& base, const uint8
     return acc;
 }
 
-inline ristretto_point basepoint() noexcept {
-    ristretto_point G{};
-    (void)ristretto255_decode(G_RISTRETTO_BYTES.data(), G);
+// Fast 2-bit interleaved Strauss-Shamir simultaneous double-scalar multiplication: a * P + b * Q
+inline ristretto_point point_double_scalarmult(
+    const ristretto_point& P,
+    const uint8_t*         a_le32,
+    const ristretto_point& Q,
+    const uint8_t*         b_le32
+) noexcept {
+    const bool a_zero = is_all_zero_32b(a_le32) || point_is_identity(P);
+    const bool b_zero = is_all_zero_32b(b_le32) || point_is_identity(Q);
+    if (a_zero && b_zero) {
+        return identity_point();
+    }
+    if (b_zero) {
+        return point_scalarmult(P, a_le32);
+    }
+    if (a_zero) {
+        return point_scalarmult(Q, b_le32);
+    }
+
+    ristretto_point p_pow[4];
+    p_pow[0] = identity_point();
+    p_pow[1] = P;
+    p_pow[2] = point_double(P);
+    p_pow[3] = point_add(p_pow[2], P);
+
+    ristretto_point q_pow[4];
+    q_pow[0] = identity_point();
+    q_pow[1] = Q;
+    q_pow[2] = point_double(Q);
+    q_pow[3] = point_add(q_pow[2], Q);
+
+    ristretto_point comb[16];
+    for (size_t u = 0U; u < 4U; ++u) {
+        for (size_t v = 0U; v < 4U; ++v) {
+            const size_t idx = (u << 2U) | v;
+            if (u == 0U) {
+                comb[idx] = q_pow[v];
+            } else if (v == 0U) {
+                comb[idx] = p_pow[u];
+            } else {
+                comb[idx] = point_add(p_pow[u], q_pow[v]);
+            }
+        }
+    }
+
+    ristretto_point acc = identity_point();
+    bool started = false;
+    for (int byte_i = 31; byte_i >= 0; --byte_i) {
+        const uint8_t ba = a_le32[static_cast<size_t>(byte_i)];
+        const uint8_t bb = b_le32[static_cast<size_t>(byte_i)];
+        for (int shift = 6; shift >= 0; shift -= 2) {
+            if (started) {
+                acc = point_double(point_double(acc));
+            }
+            const uint8_t u = static_cast<uint8_t>((ba >> static_cast<unsigned>(shift)) & 3U);
+            const uint8_t v = static_cast<uint8_t>((bb >> static_cast<unsigned>(shift)) & 3U);
+            const uint8_t idx = static_cast<uint8_t>((u << 2U) | v);
+            if (idx != 0U) {
+                acc = started ? point_add(acc, comb[idx]) : comb[idx];
+                started = true;
+            }
+        }
+    }
+    return acc;
+}
+
+inline const ristretto_point& basepoint() noexcept {
+    static ristretto_point G{};
+    static bool initialized = false;
+    if (!initialized) {
+        (void)ristretto255_decode(G_RISTRETTO_BYTES.data(), G);
+        initialized = true;
+    }
     return G;
 }
 
@@ -1030,10 +1353,14 @@ inline bytes32 hash_card_to_ristretto255(uint8_t card_id) {
 //   c = hash_to_scalar("SP8DE_DLEQ_V2", g1||y1||g2||y2||r1||r2||LE32(len(ctx))||ctx, non_zero=true)
 //   Checks: z * G1 == R1 + c * Y1  AND  z * G2 == R2 + c * Y2 (all 6 points non-identity, z < L)
 // ============================================================================
-inline bool verify_chaum_pedersen_dleq_96b(
+inline bool verify_chaum_pedersen_dleq_96b_pts(
+    const ristretto_point&      G1,
     const uint8_t*              g1_32b,
+    const ristretto_point&      Y1,
     const uint8_t*              y1_32b,
+    const ristretto_point&      G2,
     const uint8_t*              g2_32b,
+    const ristretto_point&      Y2,
     const uint8_t*              y2_32b,
     const std::vector<uint8_t>& proof_96b,
     const uint8_t*              context,
@@ -1051,12 +1378,8 @@ inline bool verify_chaum_pedersen_dleq_96b(
         return false;
     }
 
-    ristretto_point G1{}, Y1{}, G2{}, Y2{}, R1{}, R2{};
-    if (!ristretto255_decode_non_identity(g1_32b, G1) ||
-        !ristretto255_decode_non_identity(y1_32b, Y1) ||
-        !ristretto255_decode_non_identity(g2_32b, G2) ||
-        !ristretto255_decode_non_identity(y2_32b, Y2) ||
-        !ristretto255_decode_non_identity(r1_bytes, R1) ||
+    ristretto_point R1{}, R2{};
+    if (!ristretto255_decode_non_identity(r1_bytes, R1) ||
         !ristretto255_decode_non_identity(r2_bytes, R2)) {
         return false;
     }
@@ -1078,15 +1401,42 @@ inline bool verify_chaum_pedersen_dleq_96b(
     static constexpr char TAG[] = "SP8DE_DLEQ_V2"; // 13 bytes
     const bytes32 c_scalar = hash_to_scalar(TAG, 13U, tr.data(), tr.size(), true);
 
-    const ristretto_point lhs1 = point_scalarmult(G1, z_bytes);
-    const ristretto_point rhs1 = point_add(R1, point_scalarmult(Y1, c_scalar.data()));
-    if (!point_equal(lhs1, rhs1)) {
+    // z * G_i == R_i + c * Y_i  <=>  z * G_i + c * (-Y_i) == R_i (prime-order Ristretto255 group)
+    const ristretto_point diff1 = point_double_scalarmult(G1, z_bytes, point_neg(Y1), c_scalar.data());
+    if (!point_equal(diff1, R1)) {
         return false;
     }
+    const ristretto_point diff2 = point_double_scalarmult(G2, z_bytes, point_neg(Y2), c_scalar.data());
+    return point_equal(diff2, R2);
+}
 
-    const ristretto_point lhs2 = point_scalarmult(G2, z_bytes);
-    const ristretto_point rhs2 = point_add(R2, point_scalarmult(Y2, c_scalar.data()));
-    return point_equal(lhs2, rhs2);
+inline bool verify_chaum_pedersen_dleq_96b(
+    const uint8_t*              g1_32b,
+    const uint8_t*              y1_32b,
+    const uint8_t*              g2_32b,
+    const uint8_t*              y2_32b,
+    const std::vector<uint8_t>& proof_96b,
+    const uint8_t*              context,
+    size_t                      context_len
+) {
+    if (proof_96b.size() != 96U || context_len > 4096U || (context_len > 0U && context == nullptr) ||
+        g1_32b == nullptr || y1_32b == nullptr || g2_32b == nullptr || y2_32b == nullptr) {
+        return false;
+    }
+    ristretto_point G1{}, Y1{}, G2{}, Y2{};
+    if (std::memcmp(g1_32b, G_RISTRETTO_BYTES.data(), 32U) == 0) {
+        G1 = basepoint();
+    } else if (!ristretto255_decode_non_identity(g1_32b, G1)) {
+        return false;
+    }
+    if (!ristretto255_decode_non_identity(y1_32b, Y1) ||
+        !ristretto255_decode_non_identity(g2_32b, G2) ||
+        !ristretto255_decode_non_identity(y2_32b, Y2)) {
+        return false;
+    }
+    return verify_chaum_pedersen_dleq_96b_pts(
+        G1, g1_32b, Y1, y1_32b, G2, g2_32b, Y2, y2_32b, proof_96b, context, context_len
+    );
 }
 
 // ============================================================================
@@ -1201,6 +1551,325 @@ inline std::vector<uint8_t> prove_shufpk_pok_64b(
 //   - `SP8DE_REKEY_V2`: 14B tag || chain_id (32B) || LE64(self) || LE64(table_id) || LE64(hand_id) || u8(seat) || u8(slot) = 72B
 //   - `SP8DE_DECSHARE_V2`: 17B tag || chain_id (32B) || LE64(self) || LE64(table_id) || LE64(hand_id) || u8(seat) || u8(slot) = 75B
 // ============================================================================
+// Bellare-Garay-Rabin 128-bit Fiat-Shamir + 4-bit Pippenger MSM Batched Verifier for `rekeyslots`:
+//   1. Decodes & validates every slot's (pk_s, delta_pk = pk_s - pk_0, C1, C2, W, R1, R2) as canonical
+//      non-identity Ristretto255 points (`C2` allows identity) and `z_i < L_ristretto`.
+//   2. Computes every slot's exact `SP8DE_REKEY_V2` / `SP8DE_DLEQ_V2` Fiat-Shamir challenge `c_i`
+//      and updates `inout_cards[i][32..64] = encode(C2_i + W_i)`.
+//   3. Derives unpredictable 128-bit weights `(alpha_i, beta_i)` bound to ALL input commitments and verifies
+//      all `2 * dsize` prime-order DLEQ equations via a single 4-bit Pippenger multi-scalar multiplication
+//      (`2^-127` soundness over prime-order Ristretto255, `256` total point doublings across 52 cards).
+inline bool verify_and_apply_rekey_batch_dleq_96b(
+    const uint8_t*                     chain_id_32b,
+    uint64_t                           contract_self_raw,
+    uint64_t                           table_id,
+    uint64_t                           hand_id,
+    uint8_t                            seat_index,
+    uint8_t                            dsize,
+    const ristretto_point&             pk_0_pt,
+    const uint8_t*                     pk_root_32b,
+    const uint8_t*                     batch_hash_32b,
+    const std::vector<std::vector<uint8_t>>& slot_pubkeys,
+    const std::vector<std::vector<uint8_t>>& rekey_offsets,
+    const std::vector<uint8_t>&        dleq_batch_proof_bytes,
+    std::vector<std::vector<uint8_t>>& inout_cards
+) {
+    if (chain_id_32b == nullptr || pk_root_32b == nullptr || batch_hash_32b == nullptr || dsize == 0U ||
+        slot_pubkeys.size() != dsize || rekey_offsets.size() != dsize || inout_cards.size() != dsize ||
+        dleq_batch_proof_bytes.size() != 32U + static_cast<size_t>(dsize) * 96U) {
+        return false;
+    }
+
+    std::vector<ristretto_point> neg_delta_pks(dsize);
+    std::vector<ristretto_point> c1_pts(dsize);
+    std::vector<ristretto_point> neg_w_pts(dsize);
+    std::vector<ristretto_point> neg_r1_pts(dsize);
+    std::vector<ristretto_point> neg_r2_pts(dsize);
+    std::vector<bytes32>         z_scalars(dsize);
+    std::vector<bytes32>         c_scalars(dsize);
+    std::vector<uint8_t>         c1_and_w_transcript;
+    c1_and_w_transcript.reserve(static_cast<size_t>(dsize) * 64U);
+
+    static constexpr char REKEY_CTX_TAG[14] = {
+        'S', 'P', '8', 'D', 'E', '_', 'R', 'E', 'K', 'E', 'Y', '_', 'V', '2'
+    };
+    uint8_t tr[6U * 32U + 4U + 72U] = {0U};
+    std::memcpy(tr + 0U, G_RISTRETTO_BYTES.data(), 32U);
+    tr[192U] = 72U;
+    tr[193U] = 0U;
+    tr[194U] = 0U;
+    tr[195U] = 0U;
+    std::memcpy(tr + 196U, REKEY_CTX_TAG, 14U);
+    std::memcpy(tr + 210U, chain_id_32b,  32U);
+    for (size_t b = 0U; b < 8U; ++b) {
+        tr[242U + b] = static_cast<uint8_t>((contract_self_raw >> (8U * b)) & 0xFFULL);
+        tr[250U + b] = static_cast<uint8_t>((table_id          >> (8U * b)) & 0xFFULL);
+        tr[258U + b] = static_cast<uint8_t>((hand_id           >> (8U * b)) & 0xFFULL);
+    }
+    tr[266U] = seat_index;
+
+    for (uint8_t i = 0U; i < dsize; ++i) {
+        if (slot_pubkeys[i].size() != 32U || rekey_offsets[i].size() != 32U || inout_cards[i].size() != 64U) {
+            return false;
+        }
+        const uint8_t* prf_ptr  = dleq_batch_proof_bytes.data() + 32U + static_cast<size_t>(i) * 96U;
+        const uint8_t* r1_bytes = prf_ptr + 0U;
+        const uint8_t* r2_bytes = prf_ptr + 32U;
+        const uint8_t* z_bytes  = prf_ptr + 64U;
+        if (!le32_strictly_less(z_bytes, L_RISTRETTO_LE.data())) {
+            return false;
+        }
+        std::memcpy(z_scalars[i].data(), z_bytes, 32U);
+
+        ristretto_point pk_s{}, w_pt{}, c1_pt{}, c2_pt{}, r1_pt{}, r2_pt{};
+        if (!ristretto255_decode_non_identity(slot_pubkeys[i].data(), pk_s) ||
+            !ristretto255_decode_non_identity(rekey_offsets[i].data(), w_pt) ||
+            !ristretto255_decode_non_identity(inout_cards[i].data(), c1_pt) ||
+            !ristretto255_decode(inout_cards[i].data() + 32U, c2_pt) ||
+            !ristretto255_decode_non_identity(r1_bytes, r1_pt) ||
+            !ristretto255_decode_non_identity(r2_bytes, r2_pt)) {
+            return false;
+        }
+        const ristretto_point delta_pk_pt = point_sub(pk_s, pk_0_pt);
+        if (point_is_identity(delta_pk_pt)) {
+            return false;
+        }
+        const bytes32 delta_pk_32b = ristretto255_encode(delta_pk_pt);
+
+        std::memcpy(tr + 32U,  delta_pk_32b.data(),      32U);
+        std::memcpy(tr + 64U,  inout_cards[i].data(),    32U);
+        std::memcpy(tr + 96U,  rekey_offsets[i].data(),  32U);
+        std::memcpy(tr + 128U, r1_bytes,                 32U);
+        std::memcpy(tr + 160U, r2_bytes,                 32U);
+        tr[267U] = i;
+
+        c_scalars[i]     = hash_to_scalar("SP8DE_DLEQ_V2", 13U, tr, sizeof(tr), true);
+        neg_delta_pks[i] = point_neg(delta_pk_pt);
+        c1_pts[i]        = c1_pt;
+        neg_w_pts[i]     = point_neg(w_pt);
+        neg_r1_pts[i]    = point_neg(r1_pt);
+        neg_r2_pts[i]    = point_neg(r2_pt);
+
+        c1_and_w_transcript.insert(c1_and_w_transcript.end(), inout_cards[i].data(), inout_cards[i].data() + 32U);
+        c1_and_w_transcript.insert(c1_and_w_transcript.end(), rekey_offsets[i].data(), rekey_offsets[i].data() + 32U);
+
+        const bytes32 new_c2 = ristretto255_encode(point_add(c2_pt, w_pt));
+        std::memcpy(inout_cards[i].data() + 32U, new_c2.data(), 32U);
+    }
+
+    const auto c1w_h = eosio::sha256(
+        reinterpret_cast<const char*>(c1_and_w_transcript.data()),
+        static_cast<uint32_t>(c1_and_w_transcript.size())
+    ).extract_as_byte_array();
+
+    static constexpr char BATCH_TAG[20] = {
+        'S','P','8','D','E','_','R','E','K','E','Y','_','B','A','T','C','H','_','V','2'
+    };
+    uint8_t seed_pre[20U + 32U + 25U + 32U + 32U + 32U] = {0U};
+    std::memcpy(seed_pre + 0U,  BATCH_TAG,    20U);
+    std::memcpy(seed_pre + 20U, chain_id_32b, 32U);
+    for (size_t b = 0U; b < 8U; ++b) {
+        seed_pre[52U + b] = static_cast<uint8_t>((contract_self_raw >> (8U * b)) & 0xFFULL);
+        seed_pre[60U + b] = static_cast<uint8_t>((table_id          >> (8U * b)) & 0xFFULL);
+        seed_pre[68U + b] = static_cast<uint8_t>((hand_id           >> (8U * b)) & 0xFFULL);
+    }
+    seed_pre[76U] = seat_index;
+    std::memcpy(seed_pre + 77U,  pk_root_32b,    32U);
+    std::memcpy(seed_pre + 109U, batch_hash_32b, 32U);
+    std::memcpy(seed_pre + 141U, c1w_h.data(),   32U);
+    const auto b_seed = eosio::sha256(reinterpret_cast<const char*>(seed_pre), sizeof(seed_pre)).extract_as_byte_array();
+
+    const size_t full_cnt  = 1U + 3U * static_cast<size_t>(dsize);
+    const size_t short_cnt = 2U * static_cast<size_t>(dsize);
+    std::vector<ristretto_point> full_pts;
+    std::vector<bytes32>         full_sc;
+    std::vector<ristretto_point> short_pts;
+    std::vector<bytes32>         short_sc;
+    full_pts.reserve(full_cnt);
+    full_sc.reserve(full_cnt);
+    short_pts.reserve(short_cnt);
+    short_sc.reserve(short_cnt);
+
+    bytes32 z_tot = {0U};
+    full_pts.push_back(basepoint());
+    full_sc.push_back(z_tot); // placeholder index 0
+
+    uint8_t w_in[33U] = {0U};
+    std::memcpy(w_in, b_seed.data(), 32U);
+    for (uint8_t i = 0U; i < dsize; ++i) {
+        w_in[32U] = i;
+        const auto wh = eosio::sha256(reinterpret_cast<const char*>(w_in), sizeof(w_in)).extract_as_byte_array();
+        bytes32 alpha = {0U};
+        bytes32 beta  = {0U};
+        std::memcpy(alpha.data(), wh.data() + 0U,  16U);
+        std::memcpy(beta.data(),  wh.data() + 16U, 16U);
+        alpha[0U] |= 1U;
+        beta[0U]  |= 1U;
+
+        z_tot = sc_add_mod_l(z_tot, sc_mul_mod_l(alpha, z_scalars[i]));
+
+        full_pts.push_back(neg_delta_pks[i]);
+        full_sc.push_back(sc_mul_mod_l(alpha, c_scalars[i]));
+
+        full_pts.push_back(c1_pts[i]);
+        full_sc.push_back(sc_mul_mod_l(beta, z_scalars[i]));
+
+        full_pts.push_back(neg_w_pts[i]);
+        full_sc.push_back(sc_mul_mod_l(beta, c_scalars[i]));
+
+        short_pts.push_back(neg_r1_pts[i]);
+        short_sc.push_back(alpha);
+
+        short_pts.push_back(neg_r2_pts[i]);
+        short_sc.push_back(beta);
+    }
+    full_sc[0U] = z_tot;
+
+    // Signed 6-bit Booth recoding (`[-31, +32]`, 32 buckets across 43 windows) + mixed Z=1 addition
+    auto recode6 = [](const bytes32& s, std::array<int8_t, 43>& digits) noexcept {
+        int32_t carry = 0;
+        for (int w = 0; w < 43; ++w) {
+            const int bit_pos  = w * 6;
+            const int byte_idx = bit_pos >> 3;
+            const int bit_off  = bit_pos & 7;
+            uint32_t chunk = 0U;
+            if (byte_idx < 32) {
+                chunk = static_cast<uint32_t>(s[static_cast<size_t>(byte_idx)]) >> bit_off;
+                if (bit_off > 2 && (byte_idx + 1) < 32) {
+                    chunk |= static_cast<uint32_t>(s[static_cast<size_t>(byte_idx + 1)]) << (8 - bit_off);
+                }
+            }
+            int32_t val = static_cast<int32_t>(chunk & 0x3FU) + carry;
+            if (val > 32) {
+                val -= 64;
+                carry = 1;
+            } else {
+                carry = 0;
+            }
+            digits[static_cast<size_t>(w)] = static_cast<int8_t>(val);
+        }
+    };
+
+    std::vector<std::array<int8_t, 43>> full_digits(full_cnt);
+    std::vector<std::array<int8_t, 43>> short_digits(short_cnt);
+    for (size_t k = 0U; k < full_cnt; ++k) {
+        recode6(full_sc[k], full_digits[k]);
+    }
+    for (size_t k = 0U; k < short_cnt; ++k) {
+        recode6(short_sc[k], short_digits[k]);
+    }
+
+    ristretto_point acc = identity_point();
+    bool acc_has = false;
+    for (int w = 42; w >= 0; --w) {
+        const size_t wi = static_cast<size_t>(w);
+        ristretto_point buckets[33];
+        bool bucket_has[33] = {false};
+
+        for (size_t k = 0U; k < full_cnt; ++k) {
+            const int8_t d = full_digits[k][wi];
+            if (d != 0) {
+                const size_t bi = static_cast<size_t>(d > 0 ? d : -d);
+                const ristretto_point pt = (d > 0) ? full_pts[k] : point_neg(full_pts[k]);
+                const bool is_z1 = (k == 0U) || ((k % 3U) != 1U);
+                buckets[bi] = bucket_has[bi] ? (is_z1 ? point_add_z1(buckets[bi], pt) : point_add(buckets[bi], pt)) : pt;
+                bucket_has[bi] = true;
+            }
+        }
+        if (w < 22) {
+            for (size_t k = 0U; k < short_cnt; ++k) {
+                const int8_t d = short_digits[k][wi];
+                if (d != 0) {
+                    const size_t bi = static_cast<size_t>(d > 0 ? d : -d);
+                    const ristretto_point pt = (d > 0) ? short_pts[k] : point_neg(short_pts[k]);
+                    buckets[bi] = bucket_has[bi] ? point_add_z1(buckets[bi], pt) : pt;
+                    bucket_has[bi] = true;
+                }
+            }
+        }
+
+        ristretto_point running = identity_point();
+        ristretto_point win_sum = identity_point();
+        bool running_has = false;
+        bool win_has     = false;
+        for (int bi = 32; bi >= 1; --bi) {
+            if (bucket_has[bi]) {
+                running     = running_has ? point_add(running, buckets[bi]) : buckets[bi];
+                running_has = true;
+            }
+            if (running_has) {
+                win_sum = win_has ? point_add(win_sum, running) : running;
+                win_has = true;
+            }
+        }
+
+        if (acc_has) {
+            for (int db = 0; db < 6; ++db) {
+                acc = point_double(acc);
+            }
+        }
+        if (win_has) {
+            acc     = acc_has ? point_add(acc, win_sum) : win_sum;
+            acc_has = true;
+        }
+    }
+
+    return !acc_has || point_is_identity(acc);
+}
+
+inline bool verify_rekey_slot_offset_dleq_96b_predecoded(
+    const uint8_t*              chain_id_32b,
+    uint64_t                    contract_self_raw,
+    uint64_t                    table_id,
+    uint64_t                    hand_id,
+    uint8_t                     seat_index,
+    uint8_t                     card_slot,
+    const ristretto_point&      pk_0,
+    const ristretto_point&      pk_s,
+    const ristretto_point&      c1_pt,
+    const uint8_t*              c1_32b,
+    const ristretto_point&      w_pt,
+    const uint8_t*              rekey_offset_32b,
+    const std::vector<uint8_t>& proof_96b
+) {
+    if (chain_id_32b == nullptr || c1_32b == nullptr || rekey_offset_32b == nullptr || proof_96b.size() != 96U) {
+        return false;
+    }
+    const ristretto_point delta_pk_pt = point_sub(pk_s, pk_0);
+    if (point_is_identity(delta_pk_pt)) {
+        return false;
+    }
+    const bytes32 delta_pk_32b = ristretto255_encode(delta_pk_pt);
+
+    static constexpr char REKEY_CTX_TAG[14] = {
+        'S', 'P', '8', 'D', 'E', '_', 'R', 'E', 'K', 'E', 'Y', '_', 'V', '2'
+    };
+    uint8_t ctx[72U] = {0U};
+    std::memcpy(ctx + 0U,  REKEY_CTX_TAG, 14U);
+    std::memcpy(ctx + 14U, chain_id_32b,  32U);
+    for (size_t b = 0U; b < 8U; ++b) {
+        ctx[46U + b] = static_cast<uint8_t>((contract_self_raw >> (8U * b)) & 0xFFULL);
+        ctx[54U + b] = static_cast<uint8_t>((table_id          >> (8U * b)) & 0xFFULL);
+        ctx[62U + b] = static_cast<uint8_t>((hand_id           >> (8U * b)) & 0xFFULL);
+    }
+    ctx[70U] = seat_index;
+    ctx[71U] = card_slot;
+
+    return verify_chaum_pedersen_dleq_96b_pts(
+        basepoint(),
+        G_RISTRETTO_BYTES.data(),
+        delta_pk_pt,
+        delta_pk_32b.data(),
+        c1_pt,
+        c1_32b,
+        w_pt,
+        rekey_offset_32b,
+        proof_96b,
+        ctx,
+        sizeof(ctx)
+    );
+}
+
 inline bool verify_rekey_slot_offset_dleq_96b(
     const uint8_t*              chain_id_32b,
     uint64_t                    contract_self_raw,

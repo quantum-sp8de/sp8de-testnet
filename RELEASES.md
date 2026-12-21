@@ -1,74 +1,61 @@
-# Contract Releases
+# Contract Releases — SP8DE Quantelope Public Testnet
 
-Live chain: Spring v1.0.3, chain_id `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
+Live chain: Quantelope / Antelope Spring v1.2.2-pqc (Savanna 1.0s BLS12-381 finality + ML-DSA-65 hybrid consensus)
+Canonical `chain_id`: `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
 Public RPC: <https://rpc-testnet.sp8de.com>
+Public Explorer: <https://explorer-testnet.sp8de.com>
 
-The `qrandom.para` contract has been upgraded in place since genesis. This file is the live record of
-every deployed WASM, how each differs, and how to verify what is actually running. The white papers
-(v2.2 Audit Dossier / Yellow Paper) are **dated historical artifacts** and pin the reproducible build
-hash `ec627f1e…` of 2026-12-05; they are intentionally not rewritten — this file supersedes them as
-the release record.
+This file tracks every live deployed contract WASM SHA-256 (`get_code_hash`) and ABI on the public testnet so external auditors and generator/validator operators always review exact live code.
 
-## Current: `f2b32b88…` — deployed 2026-12-11 ~21:16 UTC
+---
+
+## 1. Live `qrandom.para` — `4125170e…` (deployed 2026-12-20)
 
 | Field | Value |
 |---|---|
-| code hash (`cleos get code hash qrandom.para`) | `f2b32b88370dc2676b8739fbf3a270567d39d0f608cd9d4a60718cba5dd6cc7c` |
-| wasm size | 243,269 bytes |
-| deploy transaction | `ffcd6a7a34e911cad3eab95b9d738db875f5eae5402341125dbcfd3b677339e0` |
-| ABI | unchanged — 53 actions / 21 tables (no `setabi` required) |
-| source | `contracts/qrandom_paradice/` in this repo matches this build |
+| On-chain account | `qrandom.para` |
+| `code_hash` (`/v1/chain/get_code_hash`) | `4125170e607dc96914333468ee99721a1006dda921cf6a6391acff69ed223819` |
+| ABI | `contracts/qrandom_paradice/qrandom_paradice.abi` (`56` actions / `22` tables) |
+| Source tree | `contracts/qrandom_paradice/` + `contracts/wasm_cdt_shim/` |
+
+### What changed since `f2b32b88…` (2026-12-11)
+1. **Post-Quantum V3 Ticket Commitments (`31e13be`):** Added `committicket3`, `committkt3`, `revealticket2`, and validator self-service ML-KEM-768 encapsulation key publication (`setvalkey`, `valkeys` table).
+2. **Inline Zombie-Ticket Expiration (`b3b7c80`, `QRNG-08`):** Inline `EXPIRED` transition on un-acked tickets past deadline + `prunetickets` relaxation.
+3. **Symbol-First `4,SPX` Transfer Dispatch (`78a5ba2`, deployed 2026-12-19 as `42213d7ea20a0b47c78ab59aade17a6307045c7e5890dfda5eb78af0e33cd3e2`):** Fixed `on_transfer` symbol dispatch when `token_contract == spx_token_contract == eosio.token` so `gen_stake`, `cred_escrow`, and `buycred` work natively in single-token `4,SPX` mode.
+4. **Single-Token Native `4,SPX` 40/30/20/10 Waterfall & Mode-2 Hardware Provenance Reward Gate (`8630e58`, live `4125170e…`):**
+   - On paid utility credit consumption (`debit_credits_and_accrue_fee`): `20%` of gross `SPX` is retired immediately (`10%` direct burn + `10%` Mechanism C burn = `50%` of `20%` treasury share), `10%` net treasury settles immediately, and `70%` accrues in `config.epoch_fee_pool_units`.
+   - On `distribute(epoch_id)`: distributes strictly from escrowed `epoch_fee_pool_units` (`40%` generator pool / `30%` validator pool) in `4,SPX` with zero `4,QRNG` mint calls, and routes **100% of the generator reward pool exclusively to non-quarantined Mode-2 (`STICK_ATTEST_ENCLAVE_BOUND = 2`) hardware-bound QCicada sticks** whenever any Mode-2 stick exists on-chain.
+
+---
+
+## 2. Live `paradice.app` — `06af4236…` (deployed 2026-12-21)
+
+| Field | Value |
+|---|---|
+| On-chain account | `paradice.app` |
+| `code_hash` (`/v1/chain/get_code_hash`) | `06af42365e5b676f2e47c6840ace832a0d775b6179d979c874fc0551eb59788f` |
+| WASM size | `1,025,608` bytes |
+| ABI | `contracts/paradice/paradice.abi` (`106` actions / `27` tables) |
+| Source tree | `contracts/paradice/` + `contracts/wasm_cdt_shim/` |
 
 ### What changed
+1. **V1 6-Max Utility-Credit Gate:** `starthand` on V1 (`V1_BLIND_ZOOM`) tables draws solely via paid `qrandom.para` utility credits without requiring legacy `paradice.app::tickets` rows.
+2. **WASM32 Native-`i64` Ristretto255 + Signed 6-Bit Pippenger MSM:** Replaced `__uint128_t` 51-bit limb field arithmetic (which lowered to software `__multi3` on `wasm32`) with pure native-`i64` 26-bit-split `GF(2^255 - 19)` arithmetic, word-folded `scalar_reduce_64`, `point_add_z1`, and a 43-window signed 6-bit Booth Pippenger multi-scalar multiplication so 52-card Chaum-Pedersen DLEQ batch verification (`rekeyslots`) executes comfortably inside the `350,000 us` Savanna transaction CPU budget.
+3. **`wasm_cdt_shim` `multi_index::erase` End-Sentinel Fix:** Treated all negative `db_next_i64` sentinels (`-1`, `-2`) as `end()` during final-row table erasure in `settlehand`.
 
-1. **Proportional surplus pricing.** The internal utilization schedule's overstock leg previously
-   required `unconsumed_count > 2 × target_pool_depth`, which equals the hard pool capacity
-   (`MAX_RANDPOOL_ROWS = 4096`) — an unreachable state, making the discount dead code. The discount
-   now scales linearly from `target_pool_depth` (2048) up to pool capacity, reaching
-   `-max_step_bps` at the cap.
-2. **Staleness enforcement.** `max_staleness_sec` was declared but never checked anywhere in the
-   contract. The price-consuming paths (`buycred`, `on_spx_transfer` buycred branches) now refresh
-   `random_price` lazily whenever the stored value is older than the parameter or diverges from the
-   pure state function of pool depth.
-3. **Clamp-band sanity.** A governance price clamp tighter than the schedule band can no longer
-   silently neutralize the controller; the schedule band is always expressible.
+---
 
-### Build & verify
+## 3. All Live Deployed Protocol Contracts (Verified 2026-12-21 via `/api/v2/contracts-audit`)
 
-- Build: Zig `wasm32-freestanding` via `scripts/build_contracts_wasm32_zig.py` plus the
-  `wasm_cdt_shim` (the shim's `multi_index::const_iterator` alias is required). The build harness
-  ships in the main SP8DE contracts tree, not in this repository; the CDT `CMakeLists.txt` in this
-  directory does **not** reproduce the deployed bytes (CDT 4.1.0 rejects this source's >32-field
-  serializers). The source here is byte-identical to the tree that produced `f2b32b88…`.
-- Verify live: `cleos -u https://rpc-testnet.sp8de.com get code hash qrandom.para` → `f2b32b88…`
-- Behavioral check: `cleos -u https://rpc-testnet.sp8de.com get table qrandom.para qrandom.para config`
-  — `random_price` now tracks pool depth (observed `4.3500 QRNG` at depth 3,824) instead of pinning
-  at `5.0000 QRNG` as it did under the previous build.
-
-## Previous: `95036521…` — live 2026-12-09 12:54 UTC → 2026-12-11 21:16 UTC
-
-- Entropy-pipeline remediation wave: auto-prune of consumed pool rows on submission, the
-  `submitbatch2` / `committkt2` / `pruneqc51` / `queuebftqrm` / `queuespxprc` actions, and the
-  `gensticks` / `promocreds` / `spxpricecfg` tables.
-- Provenance note: this build was not reproducible from any tree retained on the deployment hosts.
-  It has been superseded by `f2b32b88…`, which builds reproducibly from this repository's source.
-
-## Original: `1799044e…` — live 2026-12-03 → 2026-12-09 12:54 UTC
-
-- Initial deployment. Provenance note: CDT 4.1.0-built artifact; it did not match the reproducible
-  Zig build `ec627f1e…` of the same-era source (toolchain divergence, ABI identical).
-
-## Reproducible reference build: `ec627f1e…` — 2026-12-05 (never deployed for qrandom.para)
-
-- Byte-identical Zig build of the pre-Dec-9 source; nine other protocol contracts deployed that day
-  are byte-identical to this build lineage.
-- Pinned by the v2.2 Audit Dossier and Yellow Paper — retained as the historical reference those
-  documents describe.
-
-## Operator notes (current live topology)
-
-- Entropy production is permissionless: QCicada sticks stream via direct-RPC (`submitbatch2` /
-  `submitbatch`) signed by their generator accounts; the randpool is a 1-hour TTL ring buffer
-  (capacity 4096 rows).
-- Pool maintenance (`prunepool`) and price refresh (`syncschedprc`) are permissionless keeper
-  actions, run on a 5-minute cadence in the reference deployment.
+| Account | Module | ABI (`act / tbl`) | Live `code_hash` (`SHA-256`) |
+|---|---|---|---|
+| `eosio` | `quantelope_system` | `18 / 4` | `9f9f9c4443acb64a...` (verify full 64-hex via `/api/v2/contracts-audit`) |
+| `eosio.token` | `eosio.token` | `4 / 2` | `63880d2f00b7c791...` |
+| `qrandom.para` | `qrandom_paradice` | `56 / 22` | `4125170e607dc96914333468ee99721a1006dda921cf6a6391acff69ed223819` |
+| `paradice.app` | `paradice` | `106 / 27` | `06af42365e5b676f2e47c6840ace832a0d775b6179d979c874fc0551eb59788f` |
+| `spade.cert` | `spade_cert` | `18 / 7` | `1817703aa099a77f...` |
+| `spade.gov` | `spadegov` | `18 / 6` | `b8d1e8e721a5a349...` |
+| `spade.roul` | `sp8de_roulette` | `16 / 5` | live on-chain (`/v1/chain/get_code_hash`) |
+| `spade.bj21` | `sp8de_blackjack` | `20 / 6` | live on-chain (`/v1/chain/get_code_hash`) |
+| `spade.arcade` | `sp8de_arcade` | `24 / 7` | live on-chain (`/v1/chain/get_code_hash`) |
+| `spade.chess` | `sp8de_chess` | `16 / 6` | live on-chain (`/v1/chain/get_code_hash`) |
