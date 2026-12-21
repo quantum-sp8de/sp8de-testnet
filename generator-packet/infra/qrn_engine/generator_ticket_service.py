@@ -151,6 +151,7 @@ class GeneratorTicketService:
         self.state_path = cfg.workdir / "generator_state.json"
         self.state: Dict[str, Any] = json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
         self._last_commit_wall = 0.0
+        self._pending_unrevealed_from_scan: Optional[int] = None
         # randomized commit gate: co-deployed generators boot in lockstep and would
         # otherwise collide forever. secrets below (not random) — already imported,
         # and uniformity is all we need.
@@ -178,6 +179,7 @@ class GeneratorTicketService:
 
     def process_reveals(self) -> List[int]:
         revealed: List[int] = []
+        unrevealed = 0
         now = self.backend.now_sec()
         for row in self._scan_by_statuses((STATUS["COMMITTED"],)):
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
@@ -193,6 +195,7 @@ class GeneratorTicketService:
             if not rec:
                 # the honest-refusal invariant: never invent, recompute, or guess a seed;
                 # a missing seed means this commit was never ours to reveal
+                unrevealed += 1
                 log.error("ticket %s COMMITTED but no seed record for hash %s — cannot reveal", row.get("ticket_id"), ch[:12])
                 continue
             tid = int(row["ticket_id"])
@@ -201,7 +204,9 @@ class GeneratorTicketService:
                 revealed.append(tid)
                 log.info("revealed ticket %s", tid)
             else:
+                unrevealed += 1
                 log.error("reveal of ticket %s rejected: %s", tid, info[:200])
+        self._pending_unrevealed_from_scan = unrevealed
         return revealed
 
     # -- pipeline depth ------------------------------------------------------------------
@@ -232,7 +237,27 @@ class GeneratorTicketService:
         # narrow enough that pipeline depth recovery stays quick
         return base * (1.0 + 2.0 * (int.from_bytes(secrets.token_bytes(2), "big") / 65536.0))
 
+    def has_pending_reveal_obligations(self) -> bool:
+        """Return True if any live COMMITTED ticket owned by this generator is still awaiting reveal (#9)."""
+        if self._pending_unrevealed_from_scan is not None:
+            pending = self._pending_unrevealed_from_scan > 0
+            self._pending_unrevealed_from_scan = None
+            return pending
+        now = self.backend.now_sec()
+        for row in self._scan_by_statuses((STATUS["COMMITTED"],)):
+            if str(row.get("generator_account", "")) != self.cfg.generator_account:
+                continue
+            if int(row.get("status", -1)) != STATUS["COMMITTED"]:
+                continue
+            deadline = parse_deadline(row.get("reveal_deadline"))
+            if not deadline or now < deadline:
+                return True
+        return False
+
     def maintain_depth(self) -> Optional[int]:
+        if self.has_pending_reveal_obligations():
+            log.warning("deferring new ticket commit while COMMITTED reveal obligations remain pending")
+            return None
         open_count = len(self.own_open_tickets())
         if open_count >= self.cfg.target_depth:
             return None
