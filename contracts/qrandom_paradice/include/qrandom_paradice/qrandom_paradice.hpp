@@ -770,6 +770,19 @@ public:
         EOSLIB_SERIALIZE(validator_info, (producer)(blocks_in_epoch)(unclaimed_rewards))
     };
 
+    // Validator-published ML-KEM-768 share-encryption keys (V3 ticket format).
+    // Separate table rather than extending validator_info: zero serialization-migration
+    // risk for existing rows, and encryption-key rotation is independent of epoch registration.
+    struct [[eosio::table("valkeys")]] validator_key_row {
+        eosio::name           producer   = {};
+        std::vector<uint8_t>  mlkem_ek   = {};
+        eosio::time_point_sec updated_at = {};
+
+        uint64_t primary_key() const { return producer.value; }
+
+        EOSLIB_SERIALIZE(validator_key_row, (producer)(mlkem_ek)(updated_at))
+    };
+
     // Cross-contract binary ABI layout FROZEN
     struct [[eosio::table("randpool")]] randpool_entry {
         uint64_t              pool_id       = 0;
@@ -1039,6 +1052,7 @@ public:
         eosio::indexed_by<"bystickpk"_n, eosio::const_mem_fun<gen_stick_row, eosio::checksum256, &gen_stick_row::by_stick_pubkey>>
     >;
     using validators_table      = eosio::multi_index<"validators"_n, validator_info>;
+    using valkeys_table         = eosio::multi_index<"valkeys"_n, validator_key_row>;
     using randpool_table        = eosio::multi_index<"randpool"_n, randpool_entry,
         eosio::indexed_by<"byconsumed"_n, eosio::const_mem_fun<randpool_entry, uint64_t, &randpool_entry::by_consumed>>
     >;
@@ -1242,6 +1256,9 @@ public:
     void regvalidator(eosio::name producer, uint32_t blocks_in_epoch);
 
     [[eosio::action]]
+    void setvalkey(eosio::name producer, std::vector<uint8_t> mlkem_ek);
+
+    [[eosio::action]]
     void setrandom(
         eosio::name           generator,
         uint64_t              seq_num,
@@ -1377,6 +1394,36 @@ public:
         eosio::signature                  hw_sig_r1
     );
 
+    // V3 post-quantum ticket format (ML-KEM-768 share encryption + per-share hash
+    // commitments). The digit names the FORMAT version: committicket3 = plain V3,
+    // committkt3 = enclave-bound stick V3. V2 actions are retired in-contract.
+    [[eosio::action]]
+    void committicket3(
+        eosio::name                       generator,
+        uint64_t                          chip_id,
+        uint64_t                          seq_num,
+        eosio::checksum256                commit_hash,
+        std::vector<eosio::checksum256>   share_commitments,
+        std::vector<std::vector<uint8_t>> encrypted_shamir_shares,
+        std::vector<uint8_t>              encrypted_ticket_payload,
+        eosio::checksum256                frame_digest,
+        eosio::signature                  hw_sig_r1
+    );
+
+    [[eosio::action("committkt3")]]
+    void committicket4(
+        eosio::name                       generator,
+        uint64_t                          chip_id,
+        uint64_t                          seq_num,
+        eosio::checksum256                commit_hash,
+        std::vector<eosio::checksum256>   share_commitments,
+        std::vector<std::vector<uint8_t>> encrypted_shamir_shares,
+        std::vector<uint8_t>              encrypted_ticket_payload,
+        std::vector<uint8_t>              qc51_frame_32b,
+        eosio::signature                  qc51_stick_sig_r1,
+        eosio::signature                  hw_sig_r1
+    );
+
     [[eosio::action]]
     void ackticket(eosio::name guardian, uint64_t ticket_id);
 
@@ -1475,6 +1522,21 @@ private:
         uint64_t                                seq_num,
         const eosio::checksum256&               commit_hash,
         const std::vector<eosio::checksum256>&  vss_commitments,
+        const std::vector<std::vector<uint8_t>>& encrypted_shamir_shares,
+        const std::vector<uint8_t>&             encrypted_ticket_payload,
+        const eosio::checksum256&               frame_digest,
+        const eosio::signature&                 hw_sig_r1
+    );
+
+    void commit_ticket_v3_internal(
+        qrandom_config&                         cfg,
+        generators_table&                       gens,
+        generators_table::const_iterator        g_it,
+        eosio::name                             generator,
+        uint64_t                                chip_id,
+        uint64_t                                seq_num,
+        const eosio::checksum256&               commit_hash,
+        const std::vector<eosio::checksum256>&  share_commitments,
         const std::vector<std::vector<uint8_t>>& encrypted_shamir_shares,
         const std::vector<uint8_t>&             encrypted_ticket_payload,
         const eosio::checksum256&               frame_digest,

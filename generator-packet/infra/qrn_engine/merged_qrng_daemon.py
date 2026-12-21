@@ -39,6 +39,20 @@ if str(REPO_ROOT) not in sys.path:
 
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 
+try:
+    import termios as _termios
+    _TERMIOS_EXCS: Tuple[type[BaseException], ...] = (_termios.error,)
+except ImportError:
+    _TERMIOS_EXCS = ()
+
+try:
+    import serial as _pyserial
+    _PYSERIAL_EXCS: Tuple[type[BaseException], ...] = (_pyserial.SerialException,)
+except ImportError:
+    _PYSERIAL_EXCS = ()
+
+SERIAL_DROP_EXCEPTIONS: Tuple[type[BaseException], ...] = _TERMIOS_EXCS + _PYSERIAL_EXCS
+
 log = logging.getLogger("sp8de.merged_qrng_daemon")
 
 
@@ -445,6 +459,8 @@ class MergedQrngDaemon:
                     break
             if not landed:
                 log.warning("submitbatch seq %s NOT reflected on-chain within 2.5s — treating as lost", seq)
+        except SERIAL_DROP_EXCEPTIONS:
+            raise
         except Exception as exc:
             self.seq.note_rejection()
             txt = str(exc)
@@ -460,12 +476,18 @@ class MergedQrngDaemon:
         while not self._stop:
             try:
                 self.ticket_svc.tick()
+            except SERIAL_DROP_EXCEPTIONS:
+                log.critical("USB serial port lost during ticket duty — exiting (code 3) for supervisor restart", exc_info=True)
+                raise SystemExit(3)
             except Exception:
                 log.exception("ticket tick error — daemon continues")
             try:
                 self.pool_state = self._fetch_chain_pool_state(self.rpc_url, self.contract, self.ssl_ctx) or {}
                 if self.submitbatch_due():
                     self.push_batch()
+            except SERIAL_DROP_EXCEPTIONS:
+                log.critical("USB serial port lost during submitbatch duty — exiting (code 3) for supervisor restart", exc_info=True)
+                raise SystemExit(3)
             except Exception:
                 log.exception("submitbatch duty error — daemon continues")
             time.sleep(0.5)

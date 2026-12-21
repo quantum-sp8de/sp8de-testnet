@@ -4948,7 +4948,12 @@ void paradice_contract::starthand(
             break;
         }
     }
-    eosio::check(ticket_ids.size() >= cfg.tv_threshold_t, "insufficient diverse AVAILABLE quantum tickets across active chips");
+    const bool requires_local_tickets =
+        (t_it->arena_variant == static_cast<uint8_t>(arena_variant::V2_SPIN_GO)) ||
+        (cfg.qrandom_contract == eosio::name{});
+    if (requires_local_tickets) {
+        eosio::check(ticket_ids.size() >= cfg.tv_threshold_t, "insufficient diverse AVAILABLE quantum tickets across active chips");
+    }
 
     // Open / advance `botvaults` epoch tracking for vaulted seats (`01 §3.4`)
     for (uint8_t sidx : dealt_seats) {
@@ -5537,8 +5542,9 @@ void paradice_contract::rekeyslots(
     eosio::check(actual_batch_hash == dleq_batch_proof_hash, "dleq_batch_proof_hash mismatch");
 
     std::vector<uint8_t> seat_pk_shuf_32b(dleq_batch_proof_bytes.begin(), dleq_batch_proof_bytes.begin() + 32);
+    ristretto::ristretto_point pk_0_pt{};
     eosio::check(
-        ristretto::ristretto255_is_canonical_vec(seat_pk_shuf_32b, false),
+        ristretto::ristretto255_decode_non_identity(seat_pk_shuf_32b.data(), pk_0_pt),
         "non-canonical or identity Ristretto255 seat_pk_shuf_32b in rekeyslots"
     );
 
@@ -5553,44 +5559,31 @@ void paradice_contract::rekeyslots(
     // Compute seat Merkle root (`seat_commit_roots[dealt_ord]` recorded AFTER DLEQ + device_sig verification `[SC-CRIT-04]`)
     const eosio::checksum256 pk_root = ristretto::compute_slot_pubkeys_merkle_root_v2(seat_pk_shuf_32b, slot_pubkeys_52);
 
-    // Verify per-slot chain/contract/table-bound 96B Chaum-Pedersen DLEQ (`SP8DE_REKEY_V2`), apply offset onto C2, & store `slotpks`
+    // Verify all 52 per-slot chain/contract/table-bound 96B Chaum-Pedersen DLEQ proofs (`SP8DE_REKEY_V2`)
+    // via 128-bit Fiat-Shamir + 4-bit Pippenger MSM, apply offsets onto C2, & store `slotpks`
+    const auto cid_rekey_arr  = cfg.chain_id.extract_as_byte_array();
+    const auto pk_root_arr    = pk_root.extract_as_byte_array();
+    const auto batch_hash_arr = actual_batch_hash.extract_as_byte_array();
     std::vector<std::vector<uint8_t>> updated_cards = dk_it->encrypted_cards;
+    eosio::check(
+        ristretto::verify_and_apply_rekey_batch_dleq_96b(
+            cid_rekey_arr.data(),
+            get_self().value,
+            table_id,
+            hand_id,
+            caller_seat,
+            dsize,
+            pk_0_pt,
+            pk_root_arr.data(),
+            batch_hash_arr.data(),
+            slot_pubkeys_52,
+            rekey_offsets_52,
+            dleq_batch_proof_bytes,
+            updated_cards
+        ),
+        "invalid C-01 96B Chaum-Pedersen slot-offset DLEQ proof in rekeyslots"
+    );
     for (uint8_t i = 0U; i < dsize; ++i) {
-        eosio::check(
-            ristretto::ristretto255_is_canonical_vec(slot_pubkeys_52[i], false) &&
-            ristretto::ristretto255_is_canonical_vec(rekey_offsets_52[i], false),
-            "non-canonical or identity Ristretto255 slot pubkey or rekey offset"
-        );
-        eosio::check(updated_cards[i].size() == 64U, "invalid deck ciphertext length during rekeyslots");
-        std::vector<uint8_t> slot_proof(
-            dleq_batch_proof_bytes.begin() + static_cast<ptrdiff_t>(32U + static_cast<size_t>(i) * 96U),
-            dleq_batch_proof_bytes.begin() + static_cast<ptrdiff_t>(32U + static_cast<size_t>(i + 1U) * 96U)
-        );
-        eosio::check(
-            ristretto::verify_rekey_slot_offset_dleq_96b(
-                cfg.chain_id,
-                get_self(),
-                table_id,
-                hand_id,
-                caller_seat,
-                i,
-                seat_pk_shuf_32b.data(),
-                slot_pubkeys_52[i].data(),
-                updated_cards[i].data(),     // C1_32B
-                rekey_offsets_52[i].data(),  // W_{j,s} = (x_{j,s} - x_{j,0}) * C1_32B
-                slot_proof
-            ),
-            "invalid C-01 96B Chaum-Pedersen slot-offset DLEQ proof in rekeyslots"
-        );
-        ristretto::ristretto_point c2_pt{}, delta_pt{};
-        eosio::check(
-            ristretto::ristretto255_decode(updated_cards[i].data() + 32U, c2_pt) &&
-            ristretto::ristretto255_decode_non_identity(rekey_offsets_52[i].data(), delta_pt),
-            "invalid C2 ciphertext or offset point during rekeyslots"
-        );
-        const auto new_c2 = ristretto::ristretto255_encode(ristretto::point_add(c2_pt, delta_pt));
-        std::memcpy(updated_cards[i].data() + 32U, new_c2.data(), 32U);
-
         const uint64_t skey = make_slotpk_key(caller_seat, i);
         auto sk_it = spks.find(skey);
         if (sk_it == spks.end()) {

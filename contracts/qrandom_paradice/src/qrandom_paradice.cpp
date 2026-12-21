@@ -25,6 +25,14 @@ uint32_t current_utc_day_index() {
     return eosio::current_time_point().sec_since_epoch() / 86400U;
 }
 
+bool is_single_token_spx_mode(const qrandom_paradice_contract::qrandom_config& cfg) {
+    if (cfg.token_contract != cfg.spx_token_contract) {
+        return false;
+    }
+    ::external::currency_stats_table stats(cfg.token_contract, QRNG_SYMBOL.code().raw());
+    return stats.find(QRNG_SYMBOL.code().raw()) == stats.end();
+}
+
 void write_le32_local(uint8_t* dst, uint32_t val) noexcept {
     dst[0] = static_cast<uint8_t>(val & 0xFFU);
     dst[1] = static_cast<uint8_t>((val >> 8U) & 0xFFU);
@@ -51,6 +59,148 @@ eosio::checksum256 compute_ticket_commit_digest(
     const auto c0_bytes = vss_c0.extract_as_byte_array();
     std::memcpy(buf + 31U, c0_bytes.data(), 32U);
     return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+// ============================================================================
+// V3 post-quantum share layer (design: artifacts/security/pq-share-layer-design-20261215.md)
+//
+// The V2 ticket format binds seeds and shares through Ristretto255 curve objects:
+// `vss_commitments[0] = g^seed` is a discrete-log exposure of the unrevealed seed
+// to any future CRQC reading public chain state, and the ECDH share encryption is
+// harvest-now-decrypt-later vulnerable. V3 removes every curve object from the
+// ticket layer:
+//   - seed binding:  sha256("SP8DE_SEED_COMMIT_V3"  || seed32), chained into the
+//     commit digest — nothing needs storing because reveal/recovery recompute it
+//   - share binding: sha256("SP8DE_SHARE_COMMIT_V3" || ordinal_u32le || share32)
+//     per share, replacing the homomorphic Feldman check (recovery still verifies
+//     every share on-chain, so fault attribution survives)
+//   - share encryption: ML-KEM-768 (FIPS 203) encapsulation per guardian — opaque
+//     client-side bytes to the contract, exact-size enforced so rows are
+//     self-describing: 68-byte shares are V2, 1148-byte shares are V3, nothing
+//     else may exist
+// ============================================================================
+
+constexpr size_t   V3_ENCRYPTED_SHARE_BYTES = 1148U;  // mlkem768_ct(1088) || nonce(12) || aead_ct(share32+tag16)
+constexpr size_t   V2_ENCRYPTED_SHARE_BYTES = 68U;
+constexpr size_t   MLKEM768_EK_BYTES        = 1184U;
+constexpr uint16_t MLKEM768_Q               = 3329U;
+
+eosio::checksum256 compute_seed_commitment_v3(const std::vector<uint8_t>& seed32) {
+    static constexpr char TAG[] = "SP8DE_SEED_COMMIT_V3"; // 20 bytes
+    uint8_t buf[20U + 32U] = {0U};
+    std::memcpy(buf, TAG, 20U);
+    std::memcpy(buf + 20U, seed32.data(), 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+eosio::checksum256 compute_ticket_commit_digest_v3(
+    uint64_t                  chip_id,
+    uint64_t                  seq_num,
+    const eosio::checksum256& seed_commitment
+) {
+    static constexpr char TAG[] = "SP8DE_TICKET_V3"; // 15 bytes
+    uint8_t buf[15U + 8U + 8U + 32U] = {0U};
+    std::memcpy(buf, TAG, 15U);
+    write_le64_local(buf + 15U, chip_id);
+    write_le64_local(buf + 23U, seq_num);
+    const auto sc_bytes = seed_commitment.extract_as_byte_array();
+    std::memcpy(buf + 31U, sc_bytes.data(), 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+eosio::checksum256 compute_share_commitment_v3(uint32_t ordinal, const uint8_t* share32) {
+    static constexpr char TAG[] = "SP8DE_SHARE_COMMIT_V3"; // 21 bytes
+    uint8_t buf[21U + 4U + 32U] = {0U};
+    std::memcpy(buf, TAG, 21U);
+    write_le32_local(buf + 21U, ordinal);
+    std::memcpy(buf + 25U, share32, 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+// Lagrange interpolation over the Ristretto scalar field (pure modular arithmetic —
+// no curve objects, so the math is identical and equally valid for V3) with per-share
+// hash verification replacing the homomorphic Feldman check.
+std::vector<uint8_t> reconstruct_shamir_seed_v3(
+    const std::vector<std::vector<uint8_t>>& threshold_shares,
+    const std::vector<eosio::checksum256>&   share_commitments,
+    uint8_t                                  threshold_t
+) {
+    using namespace paradice::ristretto;
+    eosio::check(threshold_t >= 2U, "threshold_t must be >= 2");
+    eosio::check(threshold_shares.size() >= threshold_t, "not enough shares for threshold reconstruction");
+
+    std::vector<uint64_t> xs;
+    std::vector<bytes32>  ys;
+    xs.reserve(threshold_t);
+    ys.reserve(threshold_t);
+
+    for (size_t i = 0U; i < threshold_shares.size() && xs.size() < threshold_t; ++i) {
+        const auto& raw = threshold_shares[i];
+        eosio::check(raw.size() == 36U, "V3 recovery shares must be 36 bytes (ordinal_u32le || scalar32)");
+        const uint64_t x_g = static_cast<uint64_t>(raw[0U]) |
+                             (static_cast<uint64_t>(raw[1U]) << 8U) |
+                             (static_cast<uint64_t>(raw[2U]) << 16U) |
+                             (static_cast<uint64_t>(raw[3U]) << 24U);
+        eosio::check(x_g >= 1ULL && x_g <= share_commitments.size(), "guardian share ordinal out of committed range");
+        for (uint64_t prev_x : xs) {
+            eosio::check(prev_x != x_g, "duplicate guardian index in threshold_shares");
+        }
+        // Per-share framing resistance: the submitted scalar must hash to the exact
+        // commitment the generator published for this ordinal at commit time.
+        const eosio::checksum256 expected = compute_share_commitment_v3(
+            static_cast<uint32_t>(x_g), raw.data() + 4U
+        );
+        eosio::check(
+            expected == share_commitments[static_cast<size_t>(x_g - 1ULL)],
+            "V3 share does not match its on-chain hash commitment"
+        );
+
+        bytes32 y_arr{};
+        std::memcpy(y_arr.data(), raw.data() + 4U, 32U);
+        xs.push_back(x_g);
+        ys.push_back(y_arr);
+    }
+    eosio::check(xs.size() >= threshold_t, "not enough distinct valid shares for threshold reconstruction");
+
+    bytes32 secret_a0 = {0U};
+    const bytes32 zero_s = {0U};
+    for (size_t i = 0U; i < threshold_t; ++i) {
+        bytes32 num = u64_to_scalar_le(1ULL);
+        bytes32 den = u64_to_scalar_le(1ULL);
+        const bytes32 xi_s = u64_to_scalar_le(xs[i]);
+        for (size_t j = 0U; j < threshold_t; ++j) {
+            if (i == j) continue;
+            const bytes32 xj_s = u64_to_scalar_le(xs[j]);
+            const bytes32 neg_xj = sc_sub_mod_l(zero_s, xj_s);
+            const bytes32 diff   = sc_sub_mod_l(xi_s, xj_s);
+            num = sc_mul_mod_l(num, neg_xj);
+            den = sc_mul_mod_l(den, diff);
+        }
+        const bytes32 lagrange_i = sc_mul_mod_l(num, sc_inv_mod_l(den));
+        secret_a0 = sc_add_mod_l(secret_a0, sc_mul_mod_l(ys[i], lagrange_i));
+    }
+    return std::vector<uint8_t>(secret_a0.begin(), secret_a0.end());
+}
+
+// ML-KEM-768 encapsulation-key structural validation (FIPS 203 input validation):
+// the first 1152 bytes are BytePairEncode_12 of 768 coefficients, each required < q.
+// Malformed keys make encapsulation undefined — rejecting them on-chain protects
+// generators from encrypting shares into a void.
+bool is_valid_mlkem768_ek(const std::vector<uint8_t>& ek) noexcept {
+    if (ek.size() != MLKEM768_EK_BYTES) {
+        return false;
+    }
+    for (size_t g = 0U; g < 384U; ++g) {
+        const uint32_t b0 = ek[g * 3U];
+        const uint32_t b1 = ek[g * 3U + 1U];
+        const uint32_t b2 = ek[g * 3U + 2U];
+        const uint32_t c0 = b0 | ((b1 & 0x0FU) << 8U);
+        const uint32_t c1 = (b1 >> 4U) | (b2 << 4U);
+        if (c0 >= MLKEM768_Q || c1 >= MLKEM768_Q) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void check_compressed_r1_pubkey_matches_raw64(
@@ -257,9 +407,16 @@ void qrandom_paradice_contract::on_spx_transfer(
     };
 
     const eosio::name rx = get_first_receiver();
-    if (rx == cfg.token_contract) {
+    // Dispatch on the (contract, symbol) pair, not the contract alone: when legacy QRNG is
+    // phantom (no issuer anywhere) and cfg.token_contract aliases cfg.spx_token_contract,
+    // contract-only dispatch makes the QRNG branch shadow every SPX deposit — including
+    // gen_stake — rendering the entire SPX economy unreachable. The symbol is unforgeable
+    // (only the token contract can issue it), so symbol-first routing is unambiguous under
+    // every config shape.
+    if (quantity.symbol == QRNG_SYMBOL) {
+        eosio::check(rx == cfg.token_contract, "unexpected token contract for QRNG deposit");
         eosio::check(
-            quantity.is_valid() && quantity.symbol == QRNG_SYMBOL && quantity.amount > 0LL,
+            quantity.is_valid() && quantity.amount > 0LL,
             "invalid 4,QRNG transfer quantity"
         );
         if (memo == "buycred" || memo.rfind("buycred:", 0U) == 0U) {
@@ -1382,6 +1539,35 @@ void qrandom_paradice_contract::regvalidator(eosio::name producer, uint32_t bloc
     }
 }
 
+void qrandom_paradice_contract::setvalkey(eosio::name producer, std::vector<uint8_t> mlkem_ek) {
+    // Validator self-service ML-KEM-768 share-encryption key publication. Publishing
+    // encryption keys on-chain (rather than the legacy off-chain file channel) makes
+    // the QRNG committee self-describing: a permissionlessly-joining generator can
+    // discover who to encrypt shares to from chain state alone. Self-service auth —
+    // the validator owns the keypair; the admin cannot substitute keys, which would
+    // be a share-interception vector.
+    require_auth(producer);
+
+    validators_table vals(get_self(), get_self().value);
+    eosio::check(vals.find(producer.value) != vals.end(), "producer is not a registered validator");
+    eosio::check(is_valid_mlkem768_ek(mlkem_ek), "mlkem_ek is not a structurally valid ML-KEM-768 encapsulation key");
+
+    valkeys_table keys(get_self(), get_self().value);
+    auto it = keys.find(producer.value);
+    if (it == keys.end()) {
+        keys.emplace(producer, [&](auto& row) {
+            row.producer   = producer;
+            row.mlkem_ek   = mlkem_ek;
+            row.updated_at = now_sec();
+        });
+    } else {
+        keys.modify(it, eosio::same_payer, [&](auto& row) {
+            row.mlkem_ek   = mlkem_ek;
+            row.updated_at = now_sec();
+        });
+    }
+}
+
 void qrandom_paradice_contract::auto_prune_consumed_pool(qrandom_config& cfg, uint32_t needed_slots) {
     if (cfg.active_pool_rows + needed_slots <= MAX_RANDPOOL_ROWS) {
         return;
@@ -1746,8 +1932,12 @@ void qrandom_paradice_contract::prunetickets(eosio::name caller, uint32_t max_ro
             } else if (target_st == static_cast<uint8_t>(ticket_status_enum::PENDING_VERIFY)) {
                 eligible = (now_s > comm_s + static_cast<uint64_t>(TICKET_PENDING_TTL_SEC));
             } else if (target_st == static_cast<uint8_t>(ticket_status_enum::AVAILABLE)) {
-                eligible = (it->context_id == 0ULL) &&
-                           (now_s >= dead_s + static_cast<uint64_t>(BEACON_RETENTION_SEC));
+                // QRNG-08: an unbound AVAILABLE row past its reveal_deadline is pure garbage —
+                // the canonical scan skips expired rows, so it can never be bound, and reveal/
+                // recovery both require COMMITTED status. The retention wait protects nothing
+                // here; erasing at expiry keeps the scan bucket small even if the inline
+                // assignbeacon sweep is not running.
+                eligible = (it->context_id == 0ULL) && (now_s > dead_s);
             }
 
             if (eligible) {
@@ -2115,11 +2305,24 @@ void qrandom_paradice_contract::debit_credits_and_accrue_fee(
     });
 
     // C-02 & C-05 + QRNG-03 Burn-on-Use Accounting:
-    // Retire paid backing units proportionally upon redemption and accrue ONLY retired QRNG (`qrng_burn`) into `epoch_fee_pool_units`.
+    // - Legacy dual-token path (`qrng_burn > 0` or distinct `token_contract != spx_token_contract`):
+    //   retire paid QRNG backing and accrue ONLY retired QRNG into `epoch_fee_pool_units`.
+    // - Single-token native `4,SPX` path (`cfg.token_contract == cfg.spx_token_contract`, no `4,QRNG`
+    //   stat row, `qrng_burn == 0`, `spx_slice > 0`):
+    //   enforce the exact 40/30/20/10 waterfall directly in `4,SPX`:
+    //     * direct burn (10%) + Mechanism C burn (50% of 20% = 10%) = 20% retired immediately
+    //     * generator + validator pool (40% + 30% = 70%) stays escrowed in `epoch_fee_pool_units`
+    //     * net treasury (10% + integer rounding dust) transferred immediately to `treasury_account`.
     credledger_table cled(get_self(), get_self().value);
     auto cl_it = cled.find(consumer.value);
+    if (cl_it == cled.end()) {
+        // Legacy `credits` minted before the `credledger` backing migration have
+        // no recorded QRNG/SPX backing to retire. The debit above is final; skip
+        // burn accounting so legacy balances can still drain the randpool.
+        return;
+    }
     eosio::check(
-        cl_it != cled.end() && cl_it->purchased_credits >= cl_it->consumed_paid_credits + paid_used,
+        cl_it->purchased_credits >= cl_it->consumed_paid_credits + paid_used,
         "credledger paid credit invariant mismatch"
     );
 
@@ -2137,12 +2340,36 @@ void qrandom_paradice_contract::debit_credits_and_accrue_fee(
               static_cast<__uint128_t>(rem_paid)
           );
 
-    const uint32_t eff_burn_bps = static_cast<uint32_t>(cfg.burn_share_bps) +
-        static_cast<uint32_t>((static_cast<uint64_t>(cfg.treasury_share_bps) * static_cast<uint64_t>(cfg.mech_c_burn_bps)) / 10000ULL);
-    const int64_t spx_burn = static_cast<int64_t>(
-        (static_cast<__uint128_t>(spx_slice) * static_cast<__uint128_t>(std::min<uint32_t>(eff_burn_bps, 10000U))) / 10000ULL
+    const bool single_token_spx_path = is_single_token_spx_mode(cfg) && qrng_burn == 0LL && spx_slice > 0LL;
+    const uint32_t direct_burn_bps = static_cast<uint32_t>(cfg.burn_share_bps);
+    const uint32_t mech_c_bps = static_cast<uint32_t>(
+        (static_cast<uint64_t>(cfg.treasury_share_bps) * static_cast<uint64_t>(cfg.mech_c_burn_bps)) / 10000ULL
     );
-    const int64_t spx_treas = spx_slice - spx_burn;
+    const uint32_t eff_burn_bps = std::min<uint32_t>(10000U, direct_burn_bps + mech_c_bps);
+    const int64_t spx_burn = static_cast<int64_t>(
+        (static_cast<__uint128_t>(spx_slice) * static_cast<__uint128_t>(eff_burn_bps)) / 10000ULL
+    );
+
+    int64_t spx_pool        = 0LL;
+    int64_t spx_mech_c_burn = 0LL;
+    int64_t spx_treas       = spx_slice - spx_burn;
+    if (single_token_spx_path) {
+        const uint32_t pool_bps = std::min<uint32_t>(
+            10000U - eff_burn_bps,
+            static_cast<uint32_t>(cfg.gen_share_bps) + static_cast<uint32_t>(cfg.val_share_bps)
+        );
+        spx_pool = static_cast<int64_t>(
+            (static_cast<__uint128_t>(spx_slice) * static_cast<__uint128_t>(pool_bps)) / 10000ULL
+        );
+        spx_mech_c_burn = static_cast<int64_t>(
+            (static_cast<__uint128_t>(spx_slice) * static_cast<__uint128_t>(mech_c_bps)) / 10000ULL
+        );
+        spx_treas = spx_slice - spx_burn - spx_pool;
+        eosio::check(
+            spx_burn + spx_pool + spx_treas == spx_slice,
+            "single-token SPX burn-on-use waterfall conservation violated"
+        );
+    }
 
     cled.modify(cl_it, eosio::same_payer, [&](auto& row) {
         row.backed_qrng_units        -= qrng_burn;
@@ -2188,11 +2415,26 @@ void qrandom_paradice_contract::debit_credits_and_accrue_fee(
         ).send();
     }
 
-    eosio::check(
-        qrng_burn <= eosio::asset::max_amount - cfg.epoch_fee_pool_units,
-        "epoch fee pool overflow"
-    );
-    cfg.epoch_fee_pool_units += qrng_burn;
+    if (single_token_spx_path) {
+        eosio::check(
+            spx_burn <= eosio::asset::max_amount - cfg.cumulative_burned_units &&
+                spx_mech_c_burn <= eosio::asset::max_amount - cfg.mech_c_burned_units,
+            "cumulative SPX burn counter overflow"
+        );
+        eosio::check(
+            spx_pool <= eosio::asset::max_amount - cfg.epoch_fee_pool_units,
+            "epoch fee pool overflow"
+        );
+        cfg.cumulative_burned_units += spx_burn;
+        cfg.mech_c_burned_units     += spx_mech_c_burn;
+        cfg.epoch_fee_pool_units    += spx_pool;
+    } else {
+        eosio::check(
+            qrng_burn <= eosio::asset::max_amount - cfg.epoch_fee_pool_units,
+            "epoch fee pool overflow"
+        );
+        cfg.epoch_fee_pool_units += qrng_burn;
+    }
 }
 
 std::vector<uint16_t> qrandom_paradice_contract::pop_quantum_values(
@@ -2643,29 +2885,9 @@ void qrandom_paradice_contract::committicket(
     eosio::signature                  hw_sig_r1
 ) {
     require_auth(generator);
-
-    config_singleton cfg_tbl(get_self(), get_self().value);
-    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
-    auto cfg = cfg_tbl.get();
-    eosio::check(!cfg.paused, "qrandom_paradice is paused");
-
-    generators_table gens(get_self(), get_self().value);
-    auto g_it = gens.find(generator.value);
-    eosio::check(g_it != gens.end(), "unregistered generator");
-
-    gensticks_table sticks(get_self(), get_self().value);
-    auto gs_it = sticks.find(generator.value);
-    eosio::check(
-        gs_it == sticks.end() || gs_it->stick_attest_mode == STICK_ATTEST_DIRECT,
-        "enclave-bound generator must use committkt2 with live 0x51 QCicada stick co-signature"
-    );
-
-    commit_ticket_internal(
-        cfg, gens, g_it, generator, chip_id, seq_num, commit_hash,
-        vss_commitments, encrypted_shamir_shares, encrypted_ticket_payload,
-        frame_digest, hw_sig_r1
-    );
-    cfg_tbl.set(cfg, get_self());
+    // V2 ticket format retired: Feldman curve commitments expose unrevealed seeds to
+    // future discrete-log capability directly from public chain state. Use committicket3.
+    eosio::check(false, "committicket (V2) retired: use committicket3");
 }
 
 void qrandom_paradice_contract::committicket2(
@@ -2681,12 +2903,133 @@ void qrandom_paradice_contract::committicket2(
     eosio::signature                  hw_sig_r1
 ) {
     require_auth(generator);
+    // V2 ticket format retired: use committkt3 (ML-KEM-768 share encryption + hash commitments).
+    eosio::check(false, "committkt2 (V2) retired: use committkt3");
+}
+
+void qrandom_paradice_contract::commit_ticket_v3_internal(
+    qrandom_config&                          cfg,
+    generators_table&                        gens,
+    generators_table::const_iterator         g_it,
+    eosio::name                              generator,
+    uint64_t                                 chip_id,
+    uint64_t                                 seq_num,
+    const eosio::checksum256&                commit_hash,
+    const std::vector<eosio::checksum256>&   share_commitments,
+    const std::vector<std::vector<uint8_t>>& encrypted_shamir_shares,
+    const std::vector<uint8_t>&              encrypted_ticket_payload,
+    const eosio::checksum256&                frame_digest,
+    const eosio::signature&                  hw_sig_r1
+) {
+    eosio::check(!g_it->quarantined, "quarantined generator cannot commit tickets");
+    eosio::check(g_it->chip_id == chip_id, "chip_id mismatch for generator");
+    eosio::check(seq_num > g_it->last_seq_num, "ticket seq_num must be strictly monotonic");
+
+    eosio::check(cfg.threshold_t >= 2U && cfg.threshold_t <= 32U, "threshold_t out of bounds");
+    // V3 shape: exactly one hash commitment per share; shares are self-describing at
+    // exactly 1148 bytes (mlkem768_ct || nonce || aead(share32)). The exact-size rule is
+    // what makes the V2/V3 row-format dispatch in reveal/recover sound — no other size
+    // may ever exist in this column.
+    eosio::check(
+        encrypted_shamir_shares.size() >= static_cast<size_t>(2U * cfg.threshold_t - 1U) &&
+        encrypted_shamir_shares.size() <= 64U &&
+        share_commitments.size() == encrypted_shamir_shares.size() &&
+        encrypted_ticket_payload.size() <= 1024U,
+        "invalid V3 share/commitment count or ticket payload size"
+    );
+    for (const auto& s : encrypted_shamir_shares) {
+        eosio::check(s.size() == V3_ENCRYPTED_SHARE_BYTES, "V3 encrypted share must be exactly 1148 bytes");
+    }
+    eosio::check(commit_hash != eosio::checksum256{}, "commit_hash must be non-zero");
+
+    const eosio::checksum256 hw_digest = paradice::ristretto::compute_ticket_hw_sig_digest_v3(
+        cfg.chain_id, get_self(), generator, chip_id, seq_num, frame_digest, commit_hash
+    );
+    verify_p256_hw_signature(hw_digest, hw_sig_r1, g_it->device_pubkey);
+
+    const eosio::time_point_sec now = now_sec();
+    const uint64_t tid = cfg.next_ticket_id++;
+
+    entropytickets_table tickets(get_self(), get_self().value);
+    tickets.emplace(generator, [&](auto& row) {
+        row.ticket_id                = tid;
+        row.generator_account        = generator;
+        row.chip_id                  = chip_id;
+        row.seq_num                  = seq_num;
+        row.commit_hash              = commit_hash;
+        row.vss_commitments          = share_commitments;
+        row.encrypted_shamir_shares  = encrypted_shamir_shares;
+        row.encrypted_ticket_payload = encrypted_ticket_payload;
+        row.frame_digest             = frame_digest;
+        row.hw_sig_r1                = hw_sig_r1;
+        row.ack_count                = 0U;
+        row.committed_at             = now;
+        row.reveal_deadline          = eosio::time_point_sec(now.sec_since_epoch() + TICKET_PENDING_TTL_SEC);
+        row.status                   = static_cast<uint8_t>(ticket_status_enum::PENDING_VERIFY);
+        row.beacon_consumed          = false;
+    });
+
+    gens.modify(g_it, eosio::same_payer, [&](auto& row) {
+        row.last_seq_num = seq_num;
+    });
+}
+
+void qrandom_paradice_contract::committicket3(
+    eosio::name                       generator,
+    uint64_t                          chip_id,
+    uint64_t                          seq_num,
+    eosio::checksum256                commit_hash,
+    std::vector<eosio::checksum256>   share_commitments,
+    std::vector<std::vector<uint8_t>> encrypted_shamir_shares,
+    std::vector<uint8_t>              encrypted_ticket_payload,
+    eosio::checksum256                frame_digest,
+    eosio::signature                  hw_sig_r1
+) {
+    require_auth(generator);
 
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
-    eosio::check(cfg.chain_id != eosio::checksum256{}, "chain_id must be configured before committkt2");
+
+    generators_table gens(get_self(), get_self().value);
+    auto g_it = gens.find(generator.value);
+    eosio::check(g_it != gens.end(), "unregistered generator");
+
+    gensticks_table sticks(get_self(), get_self().value);
+    auto gs_it = sticks.find(generator.value);
+    eosio::check(
+        gs_it == sticks.end() || gs_it->stick_attest_mode == STICK_ATTEST_DIRECT,
+        "enclave-bound generator must use committkt3 with live 0x51 QCicada stick co-signature"
+    );
+
+    commit_ticket_v3_internal(
+        cfg, gens, g_it, generator, chip_id, seq_num, commit_hash,
+        share_commitments, encrypted_shamir_shares, encrypted_ticket_payload,
+        frame_digest, hw_sig_r1
+    );
+    cfg_tbl.set(cfg, get_self());
+}
+
+void qrandom_paradice_contract::committicket4(
+    eosio::name                       generator,
+    uint64_t                          chip_id,
+    uint64_t                          seq_num,
+    eosio::checksum256                commit_hash,
+    std::vector<eosio::checksum256>   share_commitments,
+    std::vector<std::vector<uint8_t>> encrypted_shamir_shares,
+    std::vector<uint8_t>              encrypted_ticket_payload,
+    std::vector<uint8_t>              qc51_frame_32b,
+    eosio::signature                  qc51_stick_sig_r1,
+    eosio::signature                  hw_sig_r1
+) {
+    require_auth(generator);
+
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    auto cfg = cfg_tbl.get();
+    eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    eosio::check(cfg.chain_id != eosio::checksum256{}, "chain_id must be configured before committkt3");
 
     generators_table gens(get_self(), get_self().value);
     auto g_it = gens.find(generator.value);
@@ -2700,9 +3043,9 @@ void qrandom_paradice_contract::committicket2(
         gs_it->stick_pubkey_r1, qc51_frame_32b, qc51_stick_sig_r1
     );
 
-    commit_ticket_internal(
+    commit_ticket_v3_internal(
         cfg, gens, g_it, generator, chip_id, seq_num, commit_hash,
-        vss_commitments, encrypted_shamir_shares, encrypted_ticket_payload,
+        share_commitments, encrypted_shamir_shares, encrypted_ticket_payload,
         frame_digest, hw_sig_r1
     );
     record_qc51_frame(generator, generator, g_it->device_serial, frame_digest);
@@ -2796,12 +3139,23 @@ void qrandom_paradice_contract::revealticket(
         now_sec().sec_since_epoch() < t_it->reveal_deadline.sec_since_epoch(),
         "ticket reveal_deadline has elapsed; use threshold recovticket"
     );
-    eosio::check(!t_it->vss_commitments.empty(), "missing VSS commitments");
+    eosio::check(!t_it->vss_commitments.empty(), "missing ticket commitments");
+    eosio::check(!t_it->encrypted_shamir_shares.empty(), "missing encrypted shares");
 
-    const eosio::checksum256 c0_derived(paradice::ristretto::scalarmult_base_bytes(ticket_seed_a0.data()));
-    eosio::check(c0_derived == t_it->vss_commitments[0U], "ticket_seed_a0 does not match vss_commitments[0]");
-    const eosio::checksum256 commit_chk = compute_ticket_commit_digest(t_it->chip_id, t_it->seq_num, c0_derived);
-    eosio::check(commit_chk == t_it->commit_hash, "commit_hash verification failed");
+    // Format dispatch is definitional, not heuristic: the contract enforces exact
+    // share sizes at commit time on both paths (68B only ever written by legacy V2
+    // commits, 1148B only ever writable by V3 commits), so the row is self-describing.
+    const bool is_v3 = t_it->encrypted_shamir_shares[0U].size() == V3_ENCRYPTED_SHARE_BYTES;
+    if (is_v3) {
+        const eosio::checksum256 seed_commit = compute_seed_commitment_v3(ticket_seed_a0);
+        const eosio::checksum256 commit_chk = compute_ticket_commit_digest_v3(t_it->chip_id, t_it->seq_num, seed_commit);
+        eosio::check(commit_chk == t_it->commit_hash, "V3 commit_hash verification failed");
+    } else {
+        const eosio::checksum256 c0_derived(paradice::ristretto::scalarmult_base_bytes(ticket_seed_a0.data()));
+        eosio::check(c0_derived == t_it->vss_commitments[0U], "ticket_seed_a0 does not match vss_commitments[0]");
+        const eosio::checksum256 commit_chk = compute_ticket_commit_digest(t_it->chip_id, t_it->seq_num, c0_derived);
+        eosio::check(commit_chk == t_it->commit_hash, "commit_hash verification failed");
+    }
 
     std::array<uint8_t, 32> ticket_arr{};
     std::memcpy(ticket_arr.data(), ticket_seed_a0.data(), 32U);
@@ -2850,13 +3204,23 @@ void qrandom_paradice_contract::recovticket(
         "ticket reveal_deadline has not yet elapsed"
     );
 
-    const std::vector<uint8_t> recon_a0 = paradice::ristretto::reconstruct_shamir_vss_seed_32b(
-        threshold_shares, t_it->vss_commitments, cfg.threshold_t
-    );
-    const eosio::checksum256 c0_derived(paradice::ristretto::scalarmult_base_bytes(recon_a0.data()));
-    eosio::check(c0_derived == t_it->vss_commitments[0U], "reconstructed a_0 does not match C_0");
-    const eosio::checksum256 commit_chk = compute_ticket_commit_digest(t_it->chip_id, t_it->seq_num, c0_derived);
-    eosio::check(commit_chk == t_it->commit_hash, "reconstructed commit_hash mismatch");
+    eosio::check(!t_it->encrypted_shamir_shares.empty(), "missing encrypted shares");
+    const bool is_v3 = t_it->encrypted_shamir_shares[0U].size() == V3_ENCRYPTED_SHARE_BYTES;
+    std::vector<uint8_t> recon_a0;
+    if (is_v3) {
+        recon_a0 = reconstruct_shamir_seed_v3(threshold_shares, t_it->vss_commitments, cfg.threshold_t);
+        const eosio::checksum256 seed_commit = compute_seed_commitment_v3(recon_a0);
+        const eosio::checksum256 commit_chk = compute_ticket_commit_digest_v3(t_it->chip_id, t_it->seq_num, seed_commit);
+        eosio::check(commit_chk == t_it->commit_hash, "V3 reconstructed commit_hash mismatch");
+    } else {
+        recon_a0 = paradice::ristretto::reconstruct_shamir_vss_seed_32b(
+            threshold_shares, t_it->vss_commitments, cfg.threshold_t
+        );
+        const eosio::checksum256 c0_derived(paradice::ristretto::scalarmult_base_bytes(recon_a0.data()));
+        eosio::check(c0_derived == t_it->vss_commitments[0U], "reconstructed a_0 does not match C_0");
+        const eosio::checksum256 commit_chk = compute_ticket_commit_digest(t_it->chip_id, t_it->seq_num, c0_derived);
+        eosio::check(commit_chk == t_it->commit_hash, "reconstructed commit_hash mismatch");
+    }
 
     std::array<uint8_t, 32> ticket_arr{};
     std::memcpy(ticket_arr.data(), recon_a0.data(), 32U);
@@ -2969,6 +3333,15 @@ void qrandom_paradice_contract::assignbeacon(
         canonical_gens.reserve(ticket_ids.size());
         canonical_chips.reserve(ticket_ids.size());
 
+        // QRNG-08: expired-never-bound AVAILABLE rows can never be bound (this scan skips them),
+        // revealed, or recovered — yet nothing else transitions them out of this index bucket, so
+        // every one of them would be re-scanned by every future assignbeacon forever. Collect the
+        // zombies this scan necessarily passes (oldest rows sort first in the bucket) and
+        // transition them to EXPIRED after the scan; `prunetickets` erases unbound EXPIRED rows
+        // immediately, so the bucket stays self-cleaning with zero operational dependence.
+        std::vector<uint64_t> expired_zombie_ids;
+        expired_zombie_ids.reserve(64U);
+
         for (auto it = by_st.lower_bound(static_cast<uint64_t>(avail_st));
              it != by_st.end() && it->status == avail_st && canonical_tids.size() < ticket_ids.size();
              ++it) {
@@ -2976,6 +3349,9 @@ void qrandom_paradice_contract::assignbeacon(
                 continue;
             }
             if (now.sec_since_epoch() > it->reveal_deadline.sec_since_epoch()) {
+                if (expired_zombie_ids.size() < 64U) {
+                    expired_zombie_ids.push_back(it->ticket_id);
+                }
                 continue;
             }
             auto g_it = gens.find(it->generator_account.value);
@@ -3000,6 +3376,21 @@ void qrandom_paradice_contract::assignbeacon(
             canonical_tids == ticket_ids,
             "assignbeacon ticket_ids must match canonical oldest AVAILABLE tickets across distinct active generators"
         );
+
+        // Post-scan zombie transition — mutation must never interleave with secondary-index
+        // iteration, and re-validating each row keeps the invariant exact even if a row state
+        // raced within this same transaction. same_payer: status byte only, no RAM delta.
+        for (uint64_t zid : expired_zombie_ids) {
+            auto z_it = tickets.find(zid);
+            if (z_it != tickets.end() &&
+                z_it->status == static_cast<uint8_t>(ticket_status_enum::AVAILABLE) &&
+                z_it->context_id == 0ULL &&
+                now.sec_since_epoch() > z_it->reveal_deadline.sec_since_epoch()) {
+                tickets.modify(z_it, eosio::same_payer, [&](auto& row) {
+                    row.status = static_cast<uint8_t>(ticket_status_enum::EXPIRED);
+                });
+            }
+        }
     }
 
     // QRNG-06 Economic Gate: Debit `ticket_ids.size()` prepaid non-transferable utility credits from `caller`!
@@ -3141,6 +3532,149 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
     );
     eosio::check(epoch_id == cfg.current_epoch_id, "unexpected epoch_id");
     eosio::check(cfg.burn_share_bps <= MAX_BURN_SHARE_BPS, "burn_share_bps exceeds 1000 bps cap");
+
+    // Single-token native `4,SPX` mode (no `4,QRNG` stat row on `cfg.token_contract == cfg.spx_token_contract`):
+    // Distribute ONLY the real escrowed `4,SPX` pool (`epoch_fee_pool_units`) with zero `QRNG_SYMBOL` actions
+    // and zero unbacked `SPX` minting. Enforce Mode-2 (`STICK_ATTEST_ENCLAVE_BOUND`) provenance gate whenever
+    // any Mode-2 stick exists on-chain.
+    if (is_single_token_spx_mode(cfg)) {
+        const int64_t pool_units = cfg.epoch_fee_pool_units;
+        cfg.epoch_fee_pool_units = 0LL;
+        cfg.current_epoch_id    += 1ULL;
+
+        const uint32_t pool_share_bps = static_cast<uint32_t>(cfg.gen_share_bps) +
+                                        static_cast<uint32_t>(cfg.val_share_bps);
+        const int64_t gen_pool = (pool_share_bps > 0U && pool_units > 0LL)
+            ? static_cast<int64_t>(
+                  (static_cast<__uint128_t>(pool_units) * static_cast<__uint128_t>(cfg.gen_share_bps)) /
+                  static_cast<__uint128_t>(pool_share_bps)
+              )
+            : 0LL;
+        const int64_t val_fee_pool = pool_units - gen_pool;
+
+        gensticks_table sticks(get_self(), get_self().value);
+        bool has_mode2_stick = false;
+        for (const auto& s : sticks) {
+            if (s.stick_attest_mode == STICK_ATTEST_ENCLAVE_BOUND) {
+                has_mode2_stick = true;
+                break;
+            }
+        }
+
+        auto is_reward_eligible_gen = [&](const generator_info& g) -> bool {
+            if (g.quarantined || g.quality_eff_bps < QUARANTINE_THRESHOLD_BPS || g.accepted_in_epoch == 0ULL) {
+                return false;
+            }
+            if (has_mode2_stick) {
+                auto s_it = sticks.find(g.owner.value);
+                if (s_it == sticks.end() || s_it->stick_attest_mode != STICK_ATTEST_ENCLAVE_BOUND) {
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        generators_table gens(get_self(), get_self().value);
+        __uint128_t w_sum = 0U;
+        for (const auto& g : gens) {
+            if (is_reward_eligible_gen(g)) {
+                w_sum += static_cast<__uint128_t>(g.accepted_in_epoch) *
+                         static_cast<__uint128_t>(g.quality_eff_bps);
+            }
+        }
+
+        int64_t gen_distributed = 0LL;
+        for (auto g_it = gens.begin(); g_it != gens.end(); ++g_it) {
+            int64_t pay_i = 0LL;
+            if (w_sum > 0U && gen_pool > 0LL && is_reward_eligible_gen(*g_it)) {
+                const __uint128_t wi =
+                    static_cast<__uint128_t>(g_it->accepted_in_epoch) *
+                    static_cast<__uint128_t>(g_it->quality_eff_bps);
+                pay_i = static_cast<int64_t>((static_cast<__uint128_t>(gen_pool) * wi) / w_sum);
+            }
+            gens.modify(g_it, eosio::same_payer, [&](auto& row) {
+                if (pay_i > 0LL) {
+                    if (row.unclaimed_rewards.symbol != SPX_SYMBOL) {
+                        eosio::check(
+                            row.unclaimed_rewards.amount == 0LL,
+                            "cannot migrate non-zero non-SPX unclaimed_rewards to SPX"
+                        );
+                        row.unclaimed_rewards = eosio::asset(pay_i, SPX_SYMBOL);
+                    } else {
+                        eosio::check(
+                            pay_i <= eosio::asset::max_amount - row.unclaimed_rewards.amount,
+                            "generator unclaimed_rewards overflow"
+                        );
+                        row.unclaimed_rewards.amount += pay_i;
+                    }
+                }
+                row.accepted_in_epoch = 0ULL;
+            });
+            gen_distributed += pay_i;
+        }
+
+        validators_table vals(get_self(), get_self().value);
+        uint64_t total_blocks = 0ULL;
+        for (const auto& v : vals) {
+            total_blocks += v.blocks_in_epoch;
+        }
+
+        int64_t val_distributed = 0LL;
+        for (auto v_it = vals.begin(); v_it != vals.end(); ++v_it) {
+            int64_t pay_v = 0LL;
+            if (total_blocks > 0ULL && val_fee_pool > 0LL && v_it->blocks_in_epoch > 0U) {
+                pay_v = static_cast<int64_t>(
+                    (static_cast<__uint128_t>(val_fee_pool) * static_cast<__uint128_t>(v_it->blocks_in_epoch)) /
+                    static_cast<__uint128_t>(total_blocks)
+                );
+            }
+            vals.modify(v_it, eosio::same_payer, [&](auto& row) {
+                if (pay_v > 0LL) {
+                    if (row.unclaimed_rewards.symbol != SPX_SYMBOL) {
+                        eosio::check(
+                            row.unclaimed_rewards.amount == 0LL,
+                            "cannot migrate non-zero non-SPX unclaimed_rewards to SPX"
+                        );
+                        row.unclaimed_rewards = eosio::asset(pay_v, SPX_SYMBOL);
+                    } else {
+                        eosio::check(
+                            pay_v <= eosio::asset::max_amount - row.unclaimed_rewards.amount,
+                            "validator unclaimed_rewards overflow"
+                        );
+                        row.unclaimed_rewards.amount += pay_v;
+                    }
+                }
+                row.blocks_in_epoch = 0U;
+            });
+            val_distributed += pay_v;
+        }
+
+        const int64_t gen_dust      = gen_pool - gen_distributed;
+        const int64_t val_dust      = (total_blocks > 0ULL) ? (val_fee_pool - val_distributed) : val_fee_pool;
+        const int64_t dust_to_treas = gen_dust + val_dust;
+
+        eosio::check(
+            gen_distributed + val_distributed + dust_to_treas == pool_units,
+            "single-token SPX epoch reward conservation invariant violated"
+        );
+
+        cfg_tbl.set(cfg, get_self());
+
+        if (dust_to_treas > 0LL) {
+            eosio::action(
+                eosio::permission_level{get_self(), "active"_n},
+                cfg.spx_token_contract,
+                "transfer"_n,
+                std::make_tuple(
+                    get_self(),
+                    cfg.treasury_account,
+                    eosio::asset(dust_to_treas, SPX_SYMBOL),
+                    std::string("SP8DE single-token SPX epoch dust/unclaimed allocation to treasury")
+                )
+            ).send();
+        }
+        return;
+    }
 
     const uint32_t today = current_utc_day_index();
     if (today > cfg.current_utc_day) {
@@ -3297,12 +3831,17 @@ void qrandom_paradice_contract::claimreward(eosio::name actor) {
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
 
-    int64_t payout_units = 0LL;
+    int64_t       payout_units = 0LL;
+    eosio::symbol reward_sym   = {};
+    bool          has_reward   = false;
 
     generators_table gens(get_self(), get_self().value);
     auto g_it = gens.find(actor.value);
     if (g_it != gens.end() && g_it->unclaimed_rewards.amount > 0LL) {
-        payout_units += g_it->unclaimed_rewards.amount;
+        eosio::check(g_it->unclaimed_rewards.is_valid(), "invalid generator unclaimed_rewards asset");
+        reward_sym   = g_it->unclaimed_rewards.symbol;
+        payout_units = g_it->unclaimed_rewards.amount;
+        has_reward   = true;
         gens.modify(g_it, eosio::same_payer, [&](auto& row) {
             row.unclaimed_rewards.amount = 0LL;
         });
@@ -3311,23 +3850,46 @@ void qrandom_paradice_contract::claimreward(eosio::name actor) {
     validators_table vals(get_self(), get_self().value);
     auto v_it = vals.find(actor.value);
     if (v_it != vals.end() && v_it->unclaimed_rewards.amount > 0LL) {
+        eosio::check(v_it->unclaimed_rewards.is_valid(), "invalid validator unclaimed_rewards asset");
+        if (has_reward) {
+            eosio::check(
+                v_it->unclaimed_rewards.symbol == reward_sym,
+                "mixed non-zero reward symbols across generator and validator rows"
+            );
+        } else {
+            reward_sym = v_it->unclaimed_rewards.symbol;
+            has_reward = true;
+        }
+        eosio::check(
+            v_it->unclaimed_rewards.amount <= eosio::asset::max_amount - payout_units,
+            "claimreward payout overflow"
+        );
         payout_units += v_it->unclaimed_rewards.amount;
         vals.modify(v_it, eosio::same_payer, [&](auto& row) {
             row.unclaimed_rewards.amount = 0LL;
         });
     }
 
-    eosio::check(payout_units > 0LL, "no unclaimed QRNG rewards");
+    eosio::check(has_reward && payout_units > 0LL, "no unclaimed rewards");
+
+    const bool is_spx = (reward_sym == SPX_SYMBOL);
+    eosio::check(
+        is_spx || reward_sym == QRNG_SYMBOL,
+        "unsupported unclaimed reward symbol"
+    );
+    const eosio::name target_token_contract = is_spx ? cfg.spx_token_contract : cfg.token_contract;
 
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
-        cfg.token_contract,
+        target_token_contract,
         "transfer"_n,
         std::make_tuple(
             get_self(),
             actor,
-            eosio::asset(payout_units, QRNG_SYMBOL),
-            std::string("SP8DE Paradice QRNG reward claim")
+            eosio::asset(payout_units, reward_sym),
+            std::string(is_spx
+                ? "SP8DE Paradice SPX reward claim"
+                : "SP8DE Paradice QRNG reward claim")
         )
     ).send();
 }
