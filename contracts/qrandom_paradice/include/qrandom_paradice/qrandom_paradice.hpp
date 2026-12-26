@@ -63,6 +63,38 @@ struct eosio_producer_view {
 
 using eosio_producers_table = eosio::multi_index<"producers"_n, eosio_producer_view>;
 
+struct eosio_voter_view {
+    eosio::name              owner     = {};
+    eosio::name              proxy     = {};
+    std::vector<eosio::name> producers = {};
+    int64_t                  staked    = 0LL;
+
+    uint64_t primary_key() const noexcept { return owner.value; }
+
+    EOSLIB_SERIALIZE(eosio_voter_view, (owner)(proxy)(producers)(staked))
+};
+
+using eosio_voters_table = eosio::multi_index<"voters"_n, eosio_voter_view>;
+
+struct l1_guardian_view {
+    uint64_t           guardian_id       = 0ULL;
+    eosio::name        operator_account  = {};
+    eosio::checksum256 frost_pubkey_32b  = {};
+    int64_t            bond_spx          = 0LL;
+    uint8_t            status            = 2U;
+    uint64_t           dkg_epoch         = 1ULL;
+    eosio::checksum256 bound_group_xonly = {};
+    bool               ever_activated    = false;
+
+    uint64_t primary_key() const noexcept { return guardian_id; }
+
+    EOSLIB_SERIALIZE_EXT(l1_guardian_view,
+        (guardian_id)(operator_account)(frost_pubkey_32b)(bond_spx)(status),
+        (dkg_epoch)(bound_group_xonly)(ever_activated))
+};
+
+using l1_guardians_view_table = eosio::multi_index<"guardians"_n, l1_guardian_view>;
+
 } // namespace external
 
 namespace qrandom_paradice {
@@ -1401,6 +1433,41 @@ public:
         )
     };
 
+    struct [[eosio::table("beaconmeta")]] beacon_meta_row {
+        uint64_t              beacon_id            = 0ULL;
+        eosio::time_point_sec assigned_at          = {};
+        uint8_t               distinct_group_count = 0U;
+
+        uint64_t primary_key() const { return beacon_id; }
+
+        EOSLIB_SERIALIZE(beacon_meta_row, (beacon_id)(assigned_at)(distinct_group_count))
+    };
+
+    struct [[eosio::table("jpcands")]] jackpot_candidates_row {
+        uint8_t                  tier_id    = 0U;
+        uint64_t                 draw_count = 0ULL;
+        std::vector<eosio::name> candidates = {};
+
+        uint64_t primary_key() const { return static_cast<uint64_t>(tier_id); }
+
+        EOSLIB_SERIALIZE(jackpot_candidates_row, (tier_id)(draw_count)(candidates))
+    };
+
+    struct [[eosio::table("spaxgate")]] spax_stake_gate_row {
+        bool    enforce_guardian_spax_bond  = false;
+        int64_t min_guardian_spax_units     = 500000000LL; // 50,000.0000 SPAX
+        bool    enforce_consumer_spax_stake = false;
+        int64_t min_consumer_spax_units     = 10000LL;     // 1.0000 SPAX
+        bool    enforce_two_step_reqbeacon  = false;
+
+        EOSLIB_SERIALIZE(
+            spax_stake_gate_row,
+            (enforce_guardian_spax_bond)(min_guardian_spax_units)
+            (enforce_consumer_spax_stake)(min_consumer_spax_units)
+            (enforce_two_step_reqbeacon)
+        )
+    };
+
     using config_singleton      = eosio::singleton<"config"_n, qrandom_config>;
     using pricecfg_singleton    = eosio::singleton<"pricecfg"_n, price_config>;
     using spxpricecfg_singleton = eosio::singleton<"spxpricecfg"_n, spx_price_config>;
@@ -1461,6 +1528,9 @@ public:
     using beaconreqs_table      = eosio::multi_index<"beaconreqs"_n, beacon_request_row>;
     using genactivity_table     = eosio::multi_index<"genactivity"_n, gen_activity_row>;
     using jpanchors_table       = eosio::multi_index<"jpanchors"_n, jackpot_anchor_row>;
+    using beaconmeta_table      = eosio::multi_index<"beaconmeta"_n, beacon_meta_row>;
+    using jpcands_table         = eosio::multi_index<"jpcands"_n, jackpot_candidates_row>;
+    using spaxgate_singleton    = eosio::singleton<"spaxgate"_n, spax_stake_gate_row>;
 
     [[eosio::on_notify("*::transfer")]]
     void on_spx_transfer(
@@ -1948,6 +2018,24 @@ public:
     );
 
     [[eosio::action]]
+    void cancelreq(
+        eosio::name caller,
+        uint64_t    context_id
+    );
+
+    [[eosio::action]]
+    void setspaxgate(
+        bool    enforce_guardian_spax_bond,
+        int64_t min_guardian_spax_units,
+        bool    enforce_consumer_spax_stake,
+        int64_t min_consumer_spax_units,
+        bool    enforce_two_step_reqbeacon
+    );
+
+    [[eosio::action]]
+    void prunebpstkr(eosio::name bp_account);
+
+    [[eosio::action]]
     void evdraw5(
         eosio::name           consumer,
         uint64_t              context_id,
@@ -2077,13 +2165,16 @@ private:
         bool                  became_available,
         bool                  revealed
     );
+    void require_bonded_guardian(const qrandom_config& cfg, eosio::name guardian) const;
+    void require_consumer_spax_stake(const qrandom_config& cfg, eosio::name acct) const;
     std::vector<uint64_t> select_lafortuna_tickets(
         const qrandom_config&     cfg,
         const eosio::checksum256& anchor_32b,
         uint64_t                  assign_seq,
         size_t                    k_count,
         eosio::time_point_sec     now,
-        std::vector<uint64_t>&    out_expired_zombies
+        std::vector<uint64_t>&    out_expired_zombies,
+        eosio::time_point_sec     max_committed_at = eosio::time_point_sec(0U)
     ) const;
 
     static std::vector<uint16_t> derive_ticket_qvalues(

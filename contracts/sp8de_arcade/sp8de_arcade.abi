@@ -1237,6 +1237,51 @@
           "type": "asset"
         }
       ]
+    },
+    {
+      "name": "sym_cfg2_row",
+      "base": "",
+      "fields": [
+        {"name": "migrated_to_spax", "type": "bool"},
+        {"name": "active_core_symbol", "type": "symbol"},
+        {"name": "active_utility_symbol", "type": "symbol"},
+        {"name": "auto_refill_enabled", "type": "bool"},
+        {"name": "min_credit_watermark", "type": "uint64"},
+        {"name": "refill_spax_units", "type": "int64"}
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"}
+      ]
+    },
+    {
+      "name": "setautorefil",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"},
+        {"name": "enabled", "type": "bool"},
+        {"name": "min_watermark", "type": "uint64"},
+        {"name": "refill_spax_units", "type": "int64"}
+      ]
+    },
+    {
+      "name": "table_beacon_watermark_row",
+      "base": "",
+      "fields": [
+        {"name": "table_id", "type": "uint64"},
+        {"name": "last_beacon_id", "type": "uint64"}
+      ]
+    },
+    {
+      "name": "session_sig_replay_row",
+      "base": "",
+      "fields": [
+        {"name": "session_id", "type": "uint64"},
+        {"name": "used_sig_digests", "type": "checksum256[]"}
+      ]
     }
   ],
   "actions": [
@@ -1374,6 +1419,16 @@
       "name": "withdrawlp",
       "type": "withdrawlp",
       "ricardian_contract": ""
+    },
+    {
+      "name": "migratesym",
+      "type": "migratesym",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setautorefil",
+      "type": "setautorefil",
+      "ricardian_contract": ""
     }
   ],
   "tables": [
@@ -1432,6 +1487,27 @@
       "key_names": [],
       "key_types": [],
       "type": "arcade_table_row"
+    },
+    {
+      "name": "symcfg2",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "sym_cfg2_row"
+    },
+    {
+      "name": "tablebcn",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "table_beacon_watermark_row"
+    },
+    {
+      "name": "sessreplay",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "session_sig_replay_row"
     }
   ],
   "ricardian_clauses": [],

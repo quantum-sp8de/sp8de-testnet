@@ -4,9 +4,10 @@ Implements `02_FRONTEND_INTERFACE_DESIGN.md` Section 1.2 & Track 2 Bridge Securi
   1. Strictly binds `127.0.0.1` ONLY (unconditionally refuses `0.0.0.0`, `::`, or any
      non-loopback interface with `BridgeBindSecurityError`).
   2. Enforces BOTH `Host` (`127.0.0.1:7852` / `localhost:7852`) AND `Origin` allowlist
-     (`https://paradice.sp8de.io`, `http://localhost:8080`, `http://127.0.0.1:8080`,
-     `http://localhost:5173`) on every HTTP request and WebSocket upgrade — returning
-     `HTTP 403 Forbidden` immediately on missing or mismatched `Origin` or `Host`.
+     (`https://app.sp8de.com`, `https://sp8de.com`, `http://localhost:8080`, `http://127.0.0.1:8080`,
+     `http://localhost:8088`, `http://127.0.0.1:8088`, `http://localhost:5173`, `http://127.0.0.1:5173`,
+     `tauri://localhost`, `https://tauri.localhost`, `http://tauri.localhost`) on every HTTP request
+     and WebSocket upgrade — returning `HTTP 403 Forbidden` immediately on missing or mismatched `Origin` or `Host`.
   3. Requires `X-SP8DE-Bridge-Token` on all HTTP endpoints (`/health`, `/v1/attestation`,
      `/v1/sign`, `/v1/qrng`, `/v1/ecdh`) and forbids URL query-string tokens.
   4. On WebSocket `/ws`:
@@ -66,24 +67,30 @@ DEFAULT_BRIDGE_PORT: int = 7852
 
 ALLOWED_ORIGINS: FrozenSet[str] = frozenset(
     {
-        "https://paradice.sp8de.io",
-        "https://app.testnet.sp8de.com",
         "https://app.sp8de.com",
+        "https://sp8de.com",
         "http://127.0.0.1",
         "http://localhost",
+        "http://127.0.0.1:8080",
+        "http://localhost:8080",
         "http://127.0.0.1:8088",
         "http://localhost:8088",
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-        "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:5173",
         "tauri://localhost",
         "https://tauri.localhost",
         "http://tauri.localhost",
     }
 )
 
-# `HIGH_VALUE_ACTIONS` imported directly from `sp8de_hw_daemon` so daemon and `:7852` bridge stay 100% unified.
+# `HIGH_VALUE_ACTIONS` imported directly from `sp8de_hw_daemon`; bridge also explicitly requires
+# local user confirmation for hardware registration (`reggenhw2`) and cold BIP-39 seed generation.
+_BRIDGE_CONFIRM_ACTIONS: FrozenSet[str] = HIGH_VALUE_ACTIONS | frozenset(
+    {
+        "reggenhw2",
+        "generate_bip39_24words",
+    }
+)
 
 _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 WS_CLOSE_AUTH_FAILED = 4001
@@ -435,16 +442,12 @@ class Sp8deHardwareBridge:
         self.enclave._verify_action_policy_only(ct, act, perm)
         return [{"contract": ct, "action": act, "permission": perm}], None
 
-    def _check_user_confirmation(self, sign_params: Mapping[str, Any]) -> Tuple[bool, str]:
-        inspected_actions, tx_digest = self._inspect_sign_request_actions(sign_params)
-        high_val_hits = [
-            item
-            for item in inspected_actions
-            if item["action"] in HIGH_VALUE_ACTIONS or item.get("permission") == "owner"
-        ]
-        if not high_val_hits:
-            return True, "NOT_REQUIRED"
-
+    def _prompt_user_confirmation(
+        self,
+        inspected_actions: List[Dict[str, Any]],
+        sign_params: Mapping[str, Any],
+        tx_digest: Optional[bytes] = None,
+    ) -> Tuple[bool, str]:
         with self._lock:
             self.confirmations_prompted += 1
             cb = self._user_confirm_callback
@@ -454,7 +457,7 @@ class Sp8deHardwareBridge:
                 self.confirmations_denied += 1
             return False, "USER_CONFIRMATION_REQUIRED"
 
-        primary = high_val_hits[0]
+        primary = inspected_actions[0]
         meta = dict(sign_params.get("details") or sign_params.get("metadata") or {})
         ctx = {
             "contract": primary["contract"],
@@ -474,6 +477,17 @@ class Sp8deHardwareBridge:
                 self.confirmations_denied += 1
             return False, "USER_CONFIRMATION_DENIED"
         return True, "CONFIRMED"
+
+    def _check_user_confirmation(self, sign_params: Mapping[str, Any]) -> Tuple[bool, str]:
+        inspected_actions, tx_digest = self._inspect_sign_request_actions(sign_params)
+        high_val_hits = [
+            item
+            for item in inspected_actions
+            if item["action"] in _BRIDGE_CONFIRM_ACTIONS or item.get("permission") == "owner"
+        ]
+        if not high_val_hits:
+            return True, "NOT_REQUIRED"
+        return self._prompt_user_confirmation(high_val_hits, sign_params, tx_digest)
 
     @staticmethod
     def _normalize_bridge_params(cmd_type: str, payload: Mapping[str, Any]) -> Dict[str, Any]:
@@ -590,6 +604,23 @@ class Sp8deHardwareBridge:
             res["keyStorageMode"] = self._key_storage_mode
             return 200, {"ok": True, "result": res}
         if cmd_type == "generate_bip39_24words":
+            approved, reason = self._prompt_user_confirmation(
+                [
+                    {
+                        "contract": "local.hw_bridge",
+                        "action": "generate_bip39_24words",
+                        "permission": "owner",
+                    }
+                ],
+                {
+                    "details": {
+                        "account_name": str(norm_payload.get("account_name") or ""),
+                        "has_qcicada": self._qcicada_device is not None,
+                    }
+                },
+            )
+            if not approved:
+                return 403, {"ok": False, "error": reason}
             from infra.hw_daemon.bip39_recovery import (
                 entropy_to_bip39_mnemonic,
                 generate_quantum_bip39_mnemonic_24,
@@ -669,6 +700,21 @@ class Sp8deHardwareBridge:
                     "submit structured SP8DE_QRNG_ENCLAVE_BIND_V1 fields (chain_id, owner, chip_id, device_serial, "
                     "stick_pubkey_64b/stick_pub_r1, nonce_32b, qc51_frame_digest_32b)"
                 )
+
+            confirm_payload: Dict[str, Any] = {
+                "contract": str(norm_payload.get("contract", "qrandom.para")).strip(),
+                "action": "reggenhw2",
+                "permission": str(norm_payload.get("permission", "active")).strip(),
+                "details": {
+                    "chip_id": norm_payload.get("chip_id"),
+                    "device_serial": norm_payload.get("device_serial", norm_payload.get("device_serial_u32")),
+                    "owner": norm_payload.get("owner", norm_payload.get("owner_account")),
+                    "has_structured_bind": has_structured_bind,
+                },
+            }
+            approved, reason = self._check_user_confirmation(confirm_payload)
+            if not approved:
+                return 403, {"ok": False, "error": reason}
 
             attestation = self.enclave.get_attestation()
             res: Dict[str, Any] = {
@@ -1123,7 +1169,7 @@ class BridgeWebSocketClient:
         port: int = DEFAULT_BRIDGE_PORT,
         *,
         path: str = "/ws",
-        origin: Optional[str] = "https://paradice.sp8de.io",
+        origin: Optional[str] = "https://app.sp8de.com",
         host_header: Optional[str] = None,
         extra_headers: Optional[Mapping[str, str]] = None,
         timeout: float = 5.0,

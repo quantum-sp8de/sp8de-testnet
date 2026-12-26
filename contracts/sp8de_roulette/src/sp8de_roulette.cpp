@@ -81,7 +81,14 @@ void sp8de_roulette_contract::on_transfer(
     const auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "sp8de_roulette is paused");
     eosio::check(get_first_receiver() == cfg.spx_token_contract, "unexpected token contract");
-    eosio::check(quantity.symbol == SPX_SYMBOL, "only 4,SPX deposits accepted");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL),
+        "deposit symbol must match active core symbol (4,SPAX)"
+    );
     eosio::check(quantity.is_valid() && quantity.amount >= sp8de_game_sdk::MIN_ARCADE_STAKE_UNITS, "deposit too small");
     eosio::check(memo.size() <= 128U, "transfer memo exceeds 128 bytes");
 
@@ -327,20 +334,12 @@ void sp8de_roulette_contract::commit_roulette_spin_internal(
             "chain_id must be configured via setchainid before placespins"
         );
         sessions_table sess(get_self(), get_self().value);
-        const uint64_t session_id = sp8de_game_sdk::lookup_active_session_id(sess, player, table_id);
         const auto payload_hash_primary = sp8de_game_sdk::compute_roulette_bets_payload_hash_v1(bets, shares_commit);
         const auto payload_hash_mask64  = sp8de_game_sdk::compute_roulette_bets_mask64_payload_hash_v1(bets, shares_commit);
-        const auto digest_primary = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-            cfg.chain_id, get_self(), player, table_id, session_id,
-            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, total_wager_spx, payload_hash_primary
-        );
-        const auto digest_mask64 = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-            cfg.chain_id, get_self(), player, table_id, session_id,
-            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, total_wager_spx, payload_hash_mask64
-        );
-        sp8de_game_sdk::authorize_signed_session_action_either_digest(
-            sess, player, table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET,
-            total_wager_spx, now_sec_roul(), digest_primary, digest_mask64, session_sig_r1
+        sp8de_game_sdk::authorize_signed_gameplay_action_either_payload(
+            sess, cfg.chain_id, get_self(), player, table_id,
+            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, total_wager_spx, now_sec_roul(),
+            payload_hash_primary, payload_hash_mask64, session_sig_r1
         );
     } else {
         require_roulette_gameplay_auth(player, table_id, total_wager_spx);
@@ -446,6 +445,16 @@ void sp8de_roulette_contract::settlespin(
     eosio::check(t_it != tbls.end(), "roulette table not found");
 
     auto updated_policy = t_it->entropy_policy;
+    if (updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_PUBLIC_REP ||
+        updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_HYBRID_PUB_FRIENDS) {
+        symcfg2_singleton sc_tbl(get_self(), get_self().value);
+        const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+        sp8de_game_sdk::consume_or_refill_utility_credits(
+            cfg.qrandom_contract, cfg.spx_token_contract, get_self(), p_it->player, 1ULL,
+            round_id, sc.auto_refill_enabled, sc.min_credit_watermark, sc.refill_spax_units,
+            sc.migrated_to_spax, cfg.accrued_rake_spx
+        );
+    }
     const eosio::checksum256 n_win = sp8de_game_sdk::resolve_table_entropy_draw(
         cfg.qrandom_contract,
         get_self(),
@@ -592,7 +601,15 @@ void sp8de_roulette_contract::withdraw(eosio::name player, eosio::asset quantity
     roulette_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_roulette not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol withdraw asset"
+    );
 
     debit_player_balance_roul(get_self(), player, quantity.amount);
 
@@ -609,7 +626,15 @@ void sp8de_roulette_contract::withdrawlp(eosio::name owner, uint64_t table_id, e
     roulette_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_roulette not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX LP withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol LP withdraw asset"
+    );
 
     roulette_tables_table tbls(get_self(), get_self().value);
     auto t_it = tbls.find(table_id);
@@ -642,16 +667,54 @@ void sp8de_roulette_contract::claimrake(eosio::name admin) {
     cfg.accrued_rake_spx = 0LL;
     cfg_tbl.set(cfg, get_self());
 
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
         cfg.spx_token_contract,
         "transfer"_n,
-        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, SPX_SYMBOL), std::string("roulette protocol rake"))
+        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, core_sym), std::string("roulette protocol rake"))
     ).send();
 }
 
 void sp8de_roulette_contract::evroulspin(roulette_spin_event /*payload*/) {
     eosio::require_auth(get_self());
+}
+
+void sp8de_roulette_contract::migratesym(eosio::name caller) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    roulette_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_roulette not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "migratesym requires admin authority");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.migrated_to_spax      = true;
+    sc.active_core_symbol    = SPAX_SYMBOL;
+    sc.active_utility_symbol = QRC_SYMBOL;
+    sc_tbl.set(sc, get_self());
+}
+
+void sp8de_roulette_contract::setautorefil(
+    eosio::name caller,
+    bool        enabled,
+    uint64_t    min_watermark,
+    int64_t     refill_spax_units
+) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    roulette_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_roulette not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "setautorefil requires admin authority");
+    eosio::check(refill_spax_units > 0LL, "refill_spax_units must be positive");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.auto_refill_enabled  = enabled;
+    sc.min_credit_watermark = min_watermark;
+    sc.refill_spax_units    = refill_spax_units;
+    sc_tbl.set(sc, get_self());
 }
 
 } // namespace sp8de_roulette

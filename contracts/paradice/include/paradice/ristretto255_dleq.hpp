@@ -730,6 +730,16 @@ inline bytes32 scalar_reduce_64(const uint8_t* uniform_64b) noexcept {
     }
     x[31] += carry;
 
+    if (x[31] < 0) {
+        int64_t add_c = 0;
+        for (int i = 0; i < 31; ++i) {
+            x[i] += static_cast<int64_t>(L_RISTRETTO_LE[static_cast<size_t>(i)]) + add_c;
+            add_c = ashr_floor_i64(x[i], 8U);
+            x[i] &= 0xFFLL;
+        }
+        x[31] += static_cast<int64_t>(L_RISTRETTO_LE[31U]) + add_c;
+    }
+
     bool ge = true;
     for (int i = 31; i >= 0; --i) {
         const int64_t li = static_cast<int64_t>(L_RISTRETTO_LE[static_cast<size_t>(i)]);

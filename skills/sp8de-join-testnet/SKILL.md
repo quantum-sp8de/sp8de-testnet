@@ -76,7 +76,7 @@ Then invoke the matching sub-skill:
 | Explorer | `https://explorer-testnet.sp8de.com` | Blocks, accounts, entropy telemetry |
 | Faucet | `https://faucet-testnet.sp8de.com` | Testnet account/SPX bootstrap, PoW-18 |
 | DevReg | `https://devreg-testnet.sp8de.com` | QCicada device enrollment API |
-| App | `https://app.testnet.sp8de.com` | Public testnet app / Quantra Hub |
+| App | `https://app.sp8de.com` | Public testnet app / Quantra Hub |
 | Live `chain_id` | `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296` | Must match exactly |
 
 Public RPC paths currently allowlisted at the edge:

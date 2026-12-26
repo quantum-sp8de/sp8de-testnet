@@ -81,11 +81,34 @@ class SeedStore:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     def put(self, commit_hash_hex: str, record: Dict[str, Any]) -> None:
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         p = self.root / f"{commit_hash_hex}.json"
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(record, indent=1))
-        tmp.replace(p)
-        os.chmod(p, 0o600)
+        tmp = self.root / f".{p.name}.{secrets.token_hex(6)}.tmp"
+        raw = json.dumps(record, indent=1).encode("utf-8")
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
+        fd = os.open(str(tmp), flags, 0o600)
+        try:
+            os.write(fd, raw)
+            os.fsync(fd)
+        except Exception:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
+        os.close(fd)
+        os.replace(tmp, p)
+        if os.name == "posix":
+            try:
+                os.chmod(p, 0o600)
+            except OSError:
+                pass
 
     def get(self, commit_hash_hex: str) -> Optional[Dict[str, Any]]:
         p = self.root / f"{commit_hash_hex}.json"

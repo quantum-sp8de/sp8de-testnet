@@ -5981,6 +5981,42 @@
           "type": "bytes"
         }
       ]
+    },
+    {
+      "name": "sym_cfg2_row",
+      "base": "",
+      "fields": [
+        {"name": "migrated_to_spax", "type": "bool"},
+        {"name": "active_core_symbol", "type": "symbol"},
+        {"name": "active_utility_symbol", "type": "symbol"},
+        {"name": "auto_refill_enabled", "type": "bool"},
+        {"name": "min_credit_watermark", "type": "uint64"},
+        {"name": "refill_spax_units", "type": "int64"}
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"}
+      ]
+    },
+    {
+      "name": "setautorefil",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"},
+        {"name": "enabled", "type": "bool"},
+        {"name": "min_watermark", "type": "uint64"},
+        {"name": "refill_spax_units", "type": "int64"}
+      ]
+    },
+    {
+      "name": "refill_reserve_row",
+      "base": "",
+      "fields": [
+        {"name": "accrued_rake_spx", "type": "int64"}
+      ]
     }
   ],
   "actions": [
@@ -6518,6 +6554,16 @@
       "name": "withdrawvt",
       "type": "withdrawvt",
       "ricardian_contract": ""
+    },
+    {
+      "name": "migratesym",
+      "type": "migratesym",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setautorefil",
+      "type": "setautorefil",
+      "ricardian_contract": ""
     }
   ],
   "tables": [
@@ -6716,11 +6762,23 @@
       "key_names": [],
       "key_types": [],
       "type": "vendor_ca_row"
+    },
+    {
+      "name": "symcfg2",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "sym_cfg2_row"
+    },
+    {
+      "name": "refillresv",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "refill_reserve_row"
     }
   ],
   "ricardian_clauses": [],
-  "error_messages": [],
-  "abi_extensions": [],
   "variants": [],
   "action_results": []
 }

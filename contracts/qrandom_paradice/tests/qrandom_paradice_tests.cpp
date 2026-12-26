@@ -3641,6 +3641,81 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
                      "[BJ-2] zero-activity generator g_fl6 must never win drawjackpot");
         eosio::check(jpa_t.find(2ULL) == jpa_t.end(),
                      "[BJ-2] jpanchors[2] must be consumed cleanly after drawjackpot");
+
+        // [C2] Duplicate share ordinal in `recovticket` MUST revert (never trigger FAULT_UNVERIFIED bond slash!)
+        {
+            const auto dup_tids = pbc_papp.get(99001ULL).ticket_ids;
+            const uint64_t target_tid = dup_tids[0U];
+            eosio::test_env::mock_now_sec() += 45U; // past 30s V4 reveal window
+            const std::vector<std::vector<uint8_t>>* chosen_rc = &f1_rc;
+            if (target_tid == bg_t3 + 1ULL) chosen_rc = &r9_rc;
+            else if (target_tid == bg_t3 + 2ULL) chosen_rc = &r10_rc;
+            else if (target_tid == bg_t3 + 4ULL) chosen_rc = &f2_rc;
+            else if (target_tid == bg_t3 + 5ULL) chosen_rc = &f3_rc;
+            const std::vector<std::vector<uint8_t>> dup_shares = {
+                (*chosen_rc)[0U],
+                (*chosen_rc)[0U],
+                (*chosen_rc)[0U],
+            };
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(admin, true);
+            eosio::check(expect_throws([&]() {
+                con.recovticket(admin, 99001ULL, target_tid, dup_shares);
+            }), "[C2] duplicate share ordinals in recovticket must revert instead of framing generator");
+        }
+
+        // [M1] `cancelreq` timeout refund + `lower_bound` prune-resilience + `setspaxgate` Guardian/Consumer SPAX stake gate!
+        {
+            const eosio::name unbonded_user = "nostakespax1"_n;
+            notify_tok.on_spx_transfer(unbonded_user, self, eosio::asset(500000LL, qrandom_paradice::QRC_SYMBOL), "cred_escrow");
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(admin, true);
+            con.setspaxgate(true, 500000000LL, true, 10000LL, true);
+
+            // Unstaked user MUST be rejected by `buycred` and `reqbeacon`!
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(unbonded_user, true);
+            eosio::check(expect_throws([&]() {
+                con.buycred(unbonded_user, unbonded_user, 5ULL);
+            }), "[SPAX-GATE] unstaked user buycred must revert when enforce_consumer_spax_stake is active");
+
+            // External caller 1-step `assignbeacon` MUST be rejected when `enforce_two_step_reqbeacon` is active!
+            eosio::check(expect_throws([&]() {
+                con.assignbeacon(unbonded_user, 99500ULL, {}, req_ctx);
+            }), "[H2a] public 1-step assignbeacon must revert when enforce_two_step_reqbeacon is active");
+
+            // Seed `eosio::voters` stake (10.0000 SPAX >= 1.0000 SPAX) for `unbonded_user` -> `buycred` + `reqbeacon` + `cancelreq` succeed!
+            external::eosio_voters_table evoters("eosio"_n, "eosio"_n.value);
+            evoters.emplace("eosio"_n, [&](auto& vr) {
+                vr.owner  = unbonded_user;
+                vr.staked = 100000LL; // 10.0000 SPAX
+            });
+
+            con.buycred(unbonded_user, unbonded_user, 5ULL);
+            con.reqbeacon(unbonded_user, 99501ULL, 3U, req_ctx);
+            eosio::check(expect_throws([&]() {
+                con.cancelreq(unbonded_user, 99501ULL);
+            }), "[M1] cancelreq before 3600s timeout must revert");
+            eosio::test_env::mock_now_sec() += 3601U;
+            con.cancelreq(unbonded_user, 99501ULL);
+            qrandom_paradice_contract::credits_table cr_t(self, self.value);
+            eosio::check(cr_t.get(unbonded_user.value).balance_credits == 5ULL,
+                         "[M1] cancelreq must refund paid credits cleanly after timeout");
+
+            // Guardian without 50,000.0000 SPAX bond MUST be rejected on `setvalkey`!
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(vals[0U], true);
+            std::vector<uint8_t> dummy_ek(1184U, 0x01U);
+            eosio::check(expect_throws([&]() {
+                con.setvalkey(vals[0U], dummy_ek);
+            }), "[SPAX-GATE] unbonded guardian setvalkey must revert when enforce_guardian_spax_bond is active");
+
+            evoters.emplace("eosio"_n, [&](auto& vr) {
+                vr.owner  = vals[0U];
+                vr.staked = 500000000LL; // 50,000.0000 SPAX
+            });
+            con.setvalkey(vals[0U], dummy_ek);
+        }
     }
 }
 

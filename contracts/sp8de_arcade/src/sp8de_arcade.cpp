@@ -6,6 +6,12 @@
 
 #include <cstring>
 
+#ifdef SP8DE_ACTIVE_WASM32_RAM_SELF_PAYER
+#define SP8DE_USER_OR_SELF_PAYER(user_acct) (get_self())
+#else
+#define SP8DE_USER_OR_SELF_PAYER(user_acct) (user_acct)
+#endif
+
 namespace sp8de_arcade {
 
 namespace {
@@ -82,7 +88,14 @@ void sp8de_arcade_contract::on_transfer(
     const auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "sp8de_arcade is paused");
     eosio::check(get_first_receiver() == cfg.spx_token_contract, "unexpected token contract");
-    eosio::check(quantity.symbol == SPX_SYMBOL, "only 4,SPX deposits accepted");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL),
+        "deposit symbol must match active core symbol (4,SPAX)"
+    );
     eosio::check(quantity.is_valid() && quantity.amount >= sp8de_game_sdk::MIN_ARCADE_STAKE_UNITS, "deposit too small");
     eosio::check(memo.size() <= 128U, "transfer memo exceeds 128 bytes");
 
@@ -313,17 +326,13 @@ void sp8de_arcade_contract::commit_plinko_internal(
             "chain_id must be configured via setchainid before placeplinkos"
         );
         sessions_table sess(get_self(), get_self().value);
-        const uint64_t session_id = sp8de_game_sdk::lookup_active_session_id(sess, player, table_id);
         const auto payload_hash = sp8de_game_sdk::compute_plinko_bet_payload_hash_v1(
             rows, risk_level, wager_spx, shares_commit
         );
-        const auto action_digest = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-            cfg.chain_id, get_self(), player, table_id, session_id,
-            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, payload_hash
-        );
-        sp8de_game_sdk::authorize_signed_session_action(
-            sess, player, table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET,
-            wager_spx, now_sec_arc(), action_digest, session_sig_r1
+        sp8de_game_sdk::authorize_signed_gameplay_action(
+            sess, cfg.chain_id, get_self(), player, table_id,
+            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, now_sec_arc(),
+            payload_hash, session_sig_r1
         );
     } else {
         require_arcade_gameplay_auth(player, table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx);
@@ -434,6 +443,16 @@ void sp8de_arcade_contract::settleplinko(
     eosio::check(t_it != tbls.end(), "arcade table not found");
 
     auto updated_policy = t_it->entropy_policy;
+    if (updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_PUBLIC_REP ||
+        updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_HYBRID_PUB_FRIENDS) {
+        symcfg2_singleton sc_tbl(get_self(), get_self().value);
+        const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+        sp8de_game_sdk::consume_or_refill_utility_credits(
+            cfg.qrandom_contract, cfg.spx_token_contract, get_self(), p_it->player, 1ULL,
+            round_id, sc.auto_refill_enabled, sc.min_credit_watermark, sc.refill_spax_units,
+            sc.migrated_to_spax, cfg.accrued_rake_spx
+        );
+    }
     const eosio::checksum256 n_win = sp8de_game_sdk::resolve_table_entropy_draw(
         cfg.qrandom_contract,
         get_self(),
@@ -732,17 +751,13 @@ void sp8de_arcade_contract::place_crash_bet_internal(
             "chain_id must be configured via setchainid before placecrashs"
         );
         sessions_table sess(get_self(), get_self().value);
-        const uint64_t session_id = sp8de_game_sdk::lookup_active_session_id(sess, player, r_it->table_id);
         const auto payload_hash = sp8de_game_sdk::compute_crash_bet_payload_hash_v1(
             round_id, wager_spx, target_cashout_bps
         );
-        const auto action_digest = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-            cfg.chain_id, get_self(), player, r_it->table_id, session_id,
-            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, payload_hash
-        );
-        sp8de_game_sdk::authorize_signed_session_action(
-            sess, player, r_it->table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET,
-            wager_spx, now_sec_arc(), action_digest, session_sig_r1
+        sp8de_game_sdk::authorize_signed_gameplay_action(
+            sess, cfg.chain_id, get_self(), player, r_it->table_id,
+            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, now_sec_arc(),
+            payload_hash, session_sig_r1
         );
     } else {
         require_arcade_gameplay_auth(player, r_it->table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx);
@@ -770,6 +785,19 @@ void sp8de_arcade_contract::place_crash_bet_internal(
         next_round_liability, avail_before_round, t_it->max_exposure_bps
     );
 
+    crash_bets_table cbets_cap(get_self(), get_self().value);
+    auto by_rnd_cap = cbets_cap.get_index<"byround"_n>();
+    uint32_t round_bets_cnt = 0U;
+    for (auto it = by_rnd_cap.lower_bound(round_id);
+         it != by_rnd_cap.end() && it->round_id == round_id;
+         ++it) {
+        ++round_bets_cnt;
+        eosio::check(
+            round_bets_cnt < MAX_BETS_PER_CRASH_ROUND,
+            "Crash round reached MAX_BETS_PER_CRASH_ROUND (128) cap"
+        );
+    }
+
     debit_balance_arc(get_self(), player, wager_spx);
 
     const uint64_t bet_id = cfg.next_bet_id++;
@@ -779,7 +807,7 @@ void sp8de_arcade_contract::place_crash_bet_internal(
     cfg_tbl.set(cfg, get_self());
 
     crash_bets_table cbets(get_self(), get_self().value);
-    cbets.emplace(get_self(), [&](auto& row) {
+    cbets.emplace(SP8DE_USER_OR_SELF_PAYER(player), [&](auto& row) {
         row.bet_id               = bet_id;
         row.round_id             = round_id;
         row.table_id             = r_it->table_id;
@@ -916,6 +944,16 @@ void sp8de_arcade_contract::settle_crash_round_internal(
     // Post-betting-cutoff sequential entropy (`submitted_at > betting_close_at`, first unconsumed `pool_id >= min_pool_id`)!
     const uint64_t req_min_pid = (r_it->min_pool_id > 0ULL) ? r_it->min_pool_id : 1ULL;
     auto updated_policy = t_it->entropy_policy;
+    if (updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_PUBLIC_REP ||
+        updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_HYBRID_PUB_FRIENDS) {
+        symcfg2_singleton sc_tbl(get_self(), get_self().value);
+        const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+        sp8de_game_sdk::consume_or_refill_utility_credits(
+            cfg.qrandom_contract, cfg.spx_token_contract, get_self(), r_it->host, 1ULL,
+            round_id, sc.auto_refill_enabled, sc.min_credit_watermark, sc.refill_spax_units,
+            sc.migrated_to_spax, cfg.accrued_rake_spx
+        );
+    }
     const eosio::checksum256 n_pool = sp8de_game_sdk::resolve_table_entropy_draw(
         cfg.qrandom_contract,
         get_self(),
@@ -1204,7 +1242,15 @@ void sp8de_arcade_contract::withdraw(eosio::name player, eosio::asset quantity) 
     arcade_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_arcade not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol withdraw asset"
+    );
 
     debit_balance_arc(get_self(), player, quantity.amount);
 
@@ -1221,7 +1267,15 @@ void sp8de_arcade_contract::withdrawlp(eosio::name owner, uint64_t table_id, eos
     arcade_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_arcade not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX LP withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol LP withdraw asset"
+    );
 
     arcade_tables_table tbls(get_self(), get_self().value);
     auto t_it = tbls.find(table_id);
@@ -1254,11 +1308,15 @@ void sp8de_arcade_contract::claimrake(eosio::name admin) {
     cfg.accrued_rake_spx = 0LL;
     cfg_tbl.set(cfg, get_self());
 
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
         cfg.spx_token_contract,
         "transfer"_n,
-        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, SPX_SYMBOL), std::string("arcade protocol rake"))
+        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, core_sym), std::string("arcade protocol rake"))
     ).send();
 }
 
@@ -1268,6 +1326,40 @@ void sp8de_arcade_contract::evplinko(plinko_drop_event /*payload*/) {
 
 void sp8de_arcade_contract::evcrash(crash_resolve_event /*payload*/) {
     eosio::require_auth(get_self());
+}
+
+void sp8de_arcade_contract::migratesym(eosio::name caller) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    arcade_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_arcade not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "migratesym requires admin authority");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.migrated_to_spax      = true;
+    sc.active_core_symbol    = SPAX_SYMBOL;
+    sc.active_utility_symbol = QRC_SYMBOL;
+    sc_tbl.set(sc, get_self());
+}
+
+void sp8de_arcade_contract::setautorefil(
+    eosio::name caller,
+    bool        enabled,
+    uint64_t    min_watermark,
+    int64_t     refill_spax_units
+) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    arcade_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_arcade not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "setautorefil requires admin authority");
+    eosio::check(refill_spax_units > 0LL, "refill_spax_units must be positive");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.auto_refill_enabled  = enabled;
+    sc.min_credit_watermark = min_watermark;
+    sc.refill_spax_units    = refill_spax_units;
+    sc_tbl.set(sc, get_self());
 }
 
 } // namespace sp8de_arcade

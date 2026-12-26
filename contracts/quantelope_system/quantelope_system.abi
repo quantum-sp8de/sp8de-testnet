@@ -1,0 +1,311 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [
+    {
+      "new_type_name": "account_name",
+      "type": "name"
+    },
+    {
+      "new_type_name": "permission_name",
+      "type": "name"
+    },
+    {
+      "new_type_name": "weight_type",
+      "type": "uint16"
+    }
+  ],
+  "structs": [
+    {
+      "name": "permission_level",
+      "base": "",
+      "fields": [
+        { "name": "actor", "type": "name" },
+        { "name": "permission", "type": "name" }
+      ]
+    },
+    {
+      "name": "key_weight",
+      "base": "",
+      "fields": [
+        { "name": "key", "type": "public_key" },
+        { "name": "weight", "type": "uint16" }
+      ]
+    },
+    {
+      "name": "permission_level_weight",
+      "base": "",
+      "fields": [
+        { "name": "permission", "type": "permission_level" },
+        { "name": "weight", "type": "uint16" }
+      ]
+    },
+    {
+      "name": "wait_weight",
+      "base": "",
+      "fields": [
+        { "name": "wait_sec", "type": "uint32" },
+        { "name": "weight", "type": "uint16" }
+      ]
+    },
+    {
+      "name": "authority",
+      "base": "",
+      "fields": [
+        { "name": "threshold", "type": "uint32" },
+        { "name": "keys", "type": "key_weight[]" },
+        { "name": "accounts", "type": "permission_level_weight[]" },
+        { "name": "waits", "type": "wait_weight[]" }
+      ]
+    },
+    {
+      "name": "newaccount",
+      "base": "",
+      "fields": [
+        { "name": "creator", "type": "name" },
+        { "name": "name", "type": "name" },
+        { "name": "owner", "type": "authority" },
+        { "name": "active", "type": "authority" }
+      ]
+    },
+    {
+      "name": "updateauth",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "permission", "type": "name" },
+        { "name": "parent", "type": "name" },
+        { "name": "auth", "type": "authority" }
+      ]
+    },
+    {
+      "name": "setcode",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "vmtype", "type": "uint8" },
+        { "name": "vmversion", "type": "uint8" },
+        { "name": "code", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "setabi",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "abi", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "activate",
+      "base": "",
+      "fields": [
+        { "name": "feature_digest", "type": "checksum256" }
+      ]
+    },
+    {
+      "name": "setwasmcfg",
+      "base": "",
+      "fields": [
+        { "name": "max_linear_memory_init", "type": "uint32" }
+      ]
+    },
+    {
+      "name": "setpriv",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "is_priv", "type": "uint8" }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        { "name": "version", "type": "uint32" },
+        { "name": "core", "type": "symbol" }
+      ]
+    },
+    {
+      "name": "buyrambytes",
+      "base": "",
+      "fields": [
+        { "name": "payer", "type": "name" },
+        { "name": "receiver", "type": "name" },
+        { "name": "bytes", "type": "uint32" }
+      ]
+    },
+    {
+      "name": "buyram",
+      "base": "",
+      "fields": [
+        { "name": "payer", "type": "name" },
+        { "name": "receiver", "type": "name" },
+        { "name": "quant", "type": "asset" }
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        { "name": "delband_scopes", "type": "name[]" }
+      ]
+    },
+    {
+      "name": "delegatebw",
+      "base": "",
+      "fields": [
+        { "name": "from", "type": "name" },
+        { "name": "receiver", "type": "name" },
+        { "name": "stake_net_quantity", "type": "asset" },
+        { "name": "stake_cpu_quantity", "type": "asset" },
+        { "name": "transfer", "type": "bool" }
+      ]
+    },
+    {
+      "name": "regproducer",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" },
+        { "name": "classical_key", "type": "public_key" },
+        { "name": "pq_block_key", "type": "public_key" },
+        { "name": "url", "type": "string" },
+        { "name": "location", "type": "uint16" }
+      ]
+    },
+    {
+      "name": "approveprod",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" },
+        { "name": "approved", "type": "bool" }
+      ]
+    },
+    {
+      "name": "rmvproducer",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" }
+      ]
+    },
+    {
+      "name": "regfinkey",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" },
+        { "name": "finalizer_bls_96b", "type": "bytes" },
+        { "name": "bls_pop_sig", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "regpqfinkey",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" },
+        { "name": "finalizer_bls_96b", "type": "bytes" },
+        { "name": "pq_raw_pk_1952b", "type": "bytes" },
+        { "name": "pq_pop_sig_3309b", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "voteproducer",
+      "base": "",
+      "fields": [
+        { "name": "voter", "type": "name" },
+        { "name": "proxy", "type": "name" },
+        { "name": "producers", "type": "name[]" }
+      ]
+    },
+    {
+      "name": "switchtosvnn",
+      "base": "",
+      "fields": []
+    },
+    {
+      "name": "noop",
+      "base": "",
+      "fields": [
+        { "name": "actor", "type": "name" }
+      ]
+    },
+    {
+      "name": "global_state",
+      "base": "",
+      "fields": [
+        { "name": "total_activated_stake", "type": "uint64" },
+        { "name": "core_symbol_contract", "type": "name" },
+        { "name": "core_symbol", "type": "symbol" },
+        { "name": "max_ram_size_mb", "type": "uint32" },
+        { "name": "savanna_active", "type": "bool" },
+        { "name": "policy_generation", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "producer_info",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "classical_key", "type": "public_key" },
+        { "name": "pq_block_key", "type": "public_key" },
+        { "name": "url", "type": "string" },
+        { "name": "location", "type": "uint16" },
+        { "name": "is_active", "type": "bool" },
+        { "name": "has_finkey", "type": "bool" },
+        { "name": "has_pq_finkey", "type": "bool" },
+        { "name": "finalizer_bls_96b", "type": "bytes" },
+        { "name": "pq_raw_pk_1952b", "type": "bytes" },
+        { "name": "total_votes", "type": "uint64" },
+        { "name": "approved", "type": "bool$" }
+      ]
+    },
+    {
+      "name": "voter_info",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "proxy", "type": "name" },
+        { "name": "producers", "type": "name[]" },
+        { "name": "staked", "type": "int64" }
+      ]
+    },
+    {
+      "name": "delegated_bandwidth",
+      "base": "",
+      "fields": [
+        { "name": "from", "type": "name" },
+        { "name": "to", "type": "name" },
+        { "name": "net_weight", "type": "asset" },
+        { "name": "cpu_weight", "type": "asset" }
+      ]
+    }
+  ],
+  "actions": [
+    { "name": "newaccount", "type": "newaccount", "ricardian_contract": "" },
+    { "name": "updateauth", "type": "updateauth", "ricardian_contract": "" },
+    { "name": "setcode", "type": "setcode", "ricardian_contract": "" },
+    { "name": "setabi", "type": "setabi", "ricardian_contract": "" },
+    { "name": "activate", "type": "activate", "ricardian_contract": "" },
+    { "name": "setwasmcfg", "type": "setwasmcfg", "ricardian_contract": "" },
+    { "name": "setpriv", "type": "setpriv", "ricardian_contract": "" },
+    { "name": "init", "type": "init", "ricardian_contract": "" },
+    { "name": "buyrambytes", "type": "buyrambytes", "ricardian_contract": "" },
+    { "name": "buyram", "type": "buyram", "ricardian_contract": "" },
+    { "name": "migratesym", "type": "migratesym", "ricardian_contract": "" },
+    { "name": "delegatebw", "type": "delegatebw", "ricardian_contract": "" },
+    { "name": "regproducer", "type": "regproducer", "ricardian_contract": "" },
+    { "name": "approveprod", "type": "approveprod", "ricardian_contract": "" },
+    { "name": "rmvproducer", "type": "rmvproducer", "ricardian_contract": "" },
+    { "name": "regfinkey", "type": "regfinkey", "ricardian_contract": "" },
+    { "name": "regpqfinkey", "type": "regpqfinkey", "ricardian_contract": "" },
+    { "name": "voteproducer", "type": "voteproducer", "ricardian_contract": "" },
+    { "name": "switchtosvnn", "type": "switchtosvnn", "ricardian_contract": "" },
+    { "name": "noop", "type": "noop", "ricardian_contract": "" }
+  ],
+  "tables": [
+    { "name": "global", "index_type": "i64", "key_names": [], "key_types": [], "type": "global_state" },
+    { "name": "producers", "index_type": "i64", "key_names": [], "key_types": [], "type": "producer_info" },
+    { "name": "voters", "index_type": "i64", "key_names": [], "key_types": [], "type": "voter_info" },
+    { "name": "delband", "index_type": "i64", "key_names": [], "key_types": [], "type": "delegated_bandwidth" }
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

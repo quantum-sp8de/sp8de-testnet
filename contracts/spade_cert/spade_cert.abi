@@ -1,0 +1,926 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "slot_proof_item",
+      "base": "",
+      "fields": [
+        {
+          "name": "slot_index",
+          "type": "uint8"
+        },
+        {
+          "name": "family_id",
+          "type": "uint8"
+        },
+        {
+          "name": "security_tier",
+          "type": "uint8"
+        },
+        {
+          "name": "wots_leaf_index",
+          "type": "uint32"
+        },
+        {
+          "name": "wots_subtree_pos",
+          "type": "uint32"
+        },
+        {
+          "name": "pubkey_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "signature_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "p256_sig",
+          "type": "signature"
+        },
+        {
+          "name": "wots_subtree_siblings",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "merkle_siblings",
+          "type": "checksum256[]"
+        }
+      ]
+    },
+    {
+      "name": "cert_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "token_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "min_ca_bond_units",
+          "type": "int64"
+        },
+        {
+          "name": "next_notary_id",
+          "type": "uint64"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "bond_symbol",
+          "type": "symbol"
+        }
+      ]
+    },
+    {
+      "name": "pqc_keyring_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "slot_count",
+          "type": "uint8"
+        },
+        {
+          "name": "threshold_k",
+          "type": "uint8"
+        },
+        {
+          "name": "required_families",
+          "type": "uint8"
+        },
+        {
+          "name": "security_tier",
+          "type": "uint8"
+        },
+        {
+          "name": "epoch",
+          "type": "uint64"
+        },
+        {
+          "name": "wots_next_index",
+          "type": "uint32"
+        },
+        {
+          "name": "epoch_wots_min_index",
+          "type": "uint32"
+        },
+        {
+          "name": "max_epoch_age_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_epoch_uses",
+          "type": "uint32"
+        },
+        {
+          "name": "epoch_uses",
+          "type": "uint32"
+        },
+        {
+          "name": "epoch_used_wots_leaves",
+          "type": "uint32[]"
+        },
+        {
+          "name": "ring_merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "last_qrng_challenge",
+          "type": "checksum256"
+        },
+        {
+          "name": "last_verified_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "rotated_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "quarantined_by_admin",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "ca_escrow_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "balance_units",
+          "type": "int64"
+        },
+        {
+          "name": "bond_symbol",
+          "type": "symbol"
+        }
+      ]
+    },
+    {
+      "name": "corp_ca_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "org_namespace",
+          "type": "string"
+        },
+        {
+          "name": "root_ca_pubkey_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "security_tier",
+          "type": "uint8"
+        },
+        {
+          "name": "bonded_spax_units",
+          "type": "int64"
+        },
+        {
+          "name": "total_slashed_units",
+          "type": "int64"
+        },
+        {
+          "name": "batches_published",
+          "type": "uint64"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "registered_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "bond_symbol",
+          "type": "symbol"
+        },
+        {
+          "name": "quarantined_by_admin",
+          "type": "bool"
+        },
+        {
+          "name": "workload_count",
+          "type": "uint32"
+        },
+        {
+          "name": "revoke_cursor",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "cert_batch_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "batch_merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "leaf_count",
+          "type": "uint32"
+        },
+        {
+          "name": "published_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "valid_until",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "revoked",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "workload_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "workload_account",
+          "type": "name"
+        },
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "enclave_pubkey_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "guard_policy_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "valid_until",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "quarantined_by_admin",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "notary_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "notary_id",
+          "type": "uint64"
+        },
+        {
+          "name": "signer",
+          "type": "name"
+        },
+        {
+          "name": "artifact_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "qrng_beacon_q",
+          "type": "checksum256"
+        },
+        {
+          "name": "beacon_block_num",
+          "type": "uint32"
+        },
+        {
+          "name": "memo_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "notarized_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "token_contract",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "min_ca_bond_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "setsymbol",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "bond_symbol",
+          "type": "symbol"
+        }
+      ]
+    },
+    {
+      "name": "setpaused",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "initring",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "slot_count",
+          "type": "uint8"
+        },
+        {
+          "name": "threshold_k",
+          "type": "uint8"
+        },
+        {
+          "name": "required_families",
+          "type": "uint8"
+        },
+        {
+          "name": "security_tier",
+          "type": "uint8"
+        },
+        {
+          "name": "max_epoch_age_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "max_epoch_uses",
+          "type": "uint32"
+        },
+        {
+          "name": "initial_ring_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "initial_qrng_challenge",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "rotatering",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "new_ring_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "next_qrng_challenge",
+          "type": "checksum256"
+        },
+        {
+          "name": "proofs",
+          "type": "slot_proof_item[]"
+        },
+        {
+          "name": "beacon_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "verifyring",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "action_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "proofs",
+          "type": "slot_proof_item[]"
+        }
+      ]
+    },
+    {
+      "name": "emergfreeze",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "reason_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "regcorpca",
+      "base": "",
+      "fields": [
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "org_namespace",
+          "type": "string"
+        },
+        {
+          "name": "root_ca_pubkey_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "security_tier",
+          "type": "uint8"
+        },
+        {
+          "name": "bond_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "pubcertbatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        },
+        {
+          "name": "batch_merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "leaf_count",
+          "type": "uint32"
+        },
+        {
+          "name": "valid_until_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "revokebatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "cascaderev",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "checkbatch",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "batch_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "withdrawesc",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "bindworkload",
+      "base": "",
+      "fields": [
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "workload_account",
+          "type": "name"
+        },
+        {
+          "name": "enclave_pubkey_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "guard_policy_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "valid_until_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "notarize",
+      "base": "",
+      "fields": [
+        {
+          "name": "signer",
+          "type": "name"
+        },
+        {
+          "name": "artifact_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "qrng_beacon_q",
+          "type": "checksum256"
+        },
+        {
+          "name": "beacon_block_num",
+          "type": "uint32"
+        },
+        {
+          "name": "memo_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "notarize2",
+      "base": "",
+      "fields": [
+        {
+          "name": "signer",
+          "type": "name"
+        },
+        {
+          "name": "artifact_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "qrng_beacon_q",
+          "type": "checksum256"
+        },
+        {
+          "name": "beacon_id",
+          "type": "uint64"
+        },
+        {
+          "name": "memo_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "quarantine",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "target_account",
+          "type": "name"
+        },
+        {
+          "name": "reason_code",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "unquarantine",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "target_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "slashca",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "corp_account",
+          "type": "name"
+        },
+        {
+          "name": "victim_account",
+          "type": "name"
+        },
+        {
+          "name": "victim_loss_units",
+          "type": "int64"
+        },
+        {
+          "name": "reporter_account",
+          "type": "name"
+        },
+        {
+          "name": "evidence_hash",
+          "type": "checksum256"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setsymbol",
+      "type": "setsymbol",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpaused",
+      "type": "setpaused",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "initring",
+      "type": "initring",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "rotatering",
+      "type": "rotatering",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "verifyring",
+      "type": "verifyring",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "emergfreeze",
+      "type": "emergfreeze",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regcorpca",
+      "type": "regcorpca",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pubcertbatch",
+      "type": "pubcertbatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokebatch",
+      "type": "revokebatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "cascaderev",
+      "type": "cascaderev",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "checkbatch",
+      "type": "checkbatch",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdrawesc",
+      "type": "withdrawesc",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "bindworkload",
+      "type": "bindworkload",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "notarize",
+      "type": "notarize",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "notarize2",
+      "type": "notarize2",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "quarantine",
+      "type": "quarantine",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "unquarantine",
+      "type": "unquarantine",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "slashca",
+      "type": "slashca",
+      "ricardian_contract": ""
+    }
+  ],
+  "tables": [
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "cert_config"
+    },
+    {
+      "name": "keyrings",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "pqc_keyring_row"
+    },
+    {
+      "name": "caescrow",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "ca_escrow_row"
+    },
+    {
+      "name": "corpcas",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "corp_ca_row"
+    },
+    {
+      "name": "certbatches",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "cert_batch_row"
+    },
+    {
+      "name": "workloads",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "workload_row"
+    },
+    {
+      "name": "notarylog",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "notary_row"
+    }
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

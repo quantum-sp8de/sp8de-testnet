@@ -1375,41 +1375,82 @@ void test_ticket_commit_vs_vss_grinding_and_qrandom_real_ristretto() {
     eosio::check((tks.get(2ULL).status == static_cast<uint8_t>(paradice::ticket_status::REVEALED)), "tks.get(2ULL).status == static_cast<uint8_t>(paradice::ticket_status::REVEALED)");
     eosio::check((tks.get(2ULL).revealed_qvalues.size() == 5U), "tks.get(2ULL).revealed_qvalues.size() == 5U");
 
-    // Part B: `qrandom_paradice` real Ristretto255 C_0 + real Lagrange recovery parity!
+    // Part B: `qrandom_paradice` V3 ticket commit + reveal vs Lagrange recovery bit-for-bit parity!
     const eosio::name qself = "qrand.c4"_n;
     qrandom_paradice::qrandom_paradice_contract qcon(qself, qself);
     qrandom_paradice::qrandom_paradice_contract::config_singleton qcfg_tbl(qself, qself.value);
     qrandom_paradice::qrandom_paradice_contract::qrandom_config qcfg{};
     qcfg.threshold_t = 2U;
+    qcfg.chain_id    = eosio::sha256("paradice_qrand_c4", 17U);
     qcfg_tbl.set(qcfg, qself);
 
+    const std::string qgen_lbl = "paradice_qrand_c4_gen1";
+    const eosio::public_key qgen_pk = eosio::test_crypto::derive_pubkey_from_label(
+        1U, qgen_lbl.data(), qgen_lbl.size(), nullptr
+    );
     qrandom_paradice::qrandom_paradice_contract::generators_table qgens(qself, qself.value);
     qgens.emplace(qself, [&](auto& row) {
         row.owner         = "chipgen1"_n;
         row.chip_id       = 1ULL;
-        row.device_pubkey = make_mock_r1_pubkey(0x55U);
+        row.device_pubkey = qgen_pk;
         row.device_serial = 1001U;
         row.staked_spx_units = qrandom_paradice::MIN_GENERATOR_STAKE_UNITS;
     });
 
-    // Reject fake non-canonical SHA-256 C_0 (odd LSB)
-    std::array<uint8_t, 32> fake_pt_arr{};
-    fake_pt_arr[0] = 0x01U; // odd LSB -> non-canonical Ristretto255!
-    const eosio::checksum256 fake_c0(fake_pt_arr);
-    bool fake_q_c0_rejected = false;
-    try {
-        qcon.committicket("chipgen1"_n, 1ULL, 10ULL, make_ticket_commit_v2_test(1ULL, 10ULL, fake_c0),
-                          {fake_c0, c1_b}, {sh1, sh2, sh1}, {}, frame_dig, hw_sig);
-    } catch (const std::exception&) {
-        fake_q_c0_rejected = true;
-    }
-    eosio::check((fake_q_c0_rejected), "fake_q_c0_rejected");
+    auto make_seed_cm_v3 = [](const r255::bytes32& a0) {
+        uint8_t buf[20U + 32U] = {0U};
+        std::memcpy(buf, "SP8DE_SEED_COMMIT_V3", 20U);
+        std::memcpy(buf + 20U, a0.data(), 32U);
+        return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+    };
+    auto make_tkt_cm_v3 = [](uint64_t chip_id, uint64_t seq, const eosio::checksum256& scm) {
+        uint8_t buf[15U + 8U + 8U + 32U] = {0U};
+        std::memcpy(buf, "SP8DE_TICKET_V3", 15U);
+        qrandom_paradice::write_u64_le_hdr(buf + 15U, chip_id);
+        qrandom_paradice::write_u64_le_hdr(buf + 23U, seq);
+        const auto a = scm.extract_as_byte_array();
+        std::memcpy(buf + 31U, a.data(), 32U);
+        return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+    };
+    auto make_sh_cm_v3 = [](uint32_t ord, const r255::bytes32& y) {
+        uint8_t buf[21U + 4U + 32U] = {0U};
+        std::memcpy(buf, "SP8DE_SHARE_COMMIT_V3", 21U);
+        qrandom_paradice::write_u32_le_hdr(buf + 21U, ord);
+        std::memcpy(buf + 25U, y.data(), 32U);
+        return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+    };
 
-    // Commit two tickets with identical (chip_id, C_0), compare revealticket vs recovticket!
-    qcon.committicket("chipgen1"_n, 1ULL, 10ULL, make_ticket_commit_v2_test(1ULL, 10ULL, c0_b),
-                      {c0_b, c1_b}, {sh1, sh2, sh1}, {}, frame_dig, hw_sig);
-    qcon.committicket("chipgen1"_n, 1ULL, 11ULL, make_ticket_commit_v2_test(1ULL, 11ULL, c0_b),
-                      {c0_b, c1_b}, {sh1, sh2, sh1}, {}, frame_dig, hw_sig);
+    const eosio::checksum256 seed_cm_b = make_seed_cm_v3(seed_b);
+    const r255::bytes32 y3 = r255::sc_add_mod_l(y2, coeff1);
+    std::vector<eosio::checksum256> q_sc = {
+        make_sh_cm_v3(1U, y1), make_sh_cm_v3(2U, y2), make_sh_cm_v3(3U, y3)
+    };
+    std::vector<std::vector<uint8_t>> q_esh(3U, std::vector<uint8_t>(1148U, 0U));
+    std::vector<uint8_t> sh1_36(36U, 0U), sh2_36(36U, 0U);
+    qrandom_paradice::write_u32_le_hdr(sh1_36.data(), 1U); std::memcpy(sh1_36.data() + 4U, y1.data(), 32U);
+    qrandom_paradice::write_u32_le_hdr(sh2_36.data(), 2U); std::memcpy(sh2_36.data() + 4U, y2.data(), 32U);
+
+    const eosio::checksum256 ch10 = make_tkt_cm_v3(1ULL, 10ULL, seed_cm_b);
+    const eosio::checksum256 ch11 = make_tkt_cm_v3(1ULL, 11ULL, seed_cm_b);
+    const auto hwd10 = r255::compute_ticket_hw_sig_digest_v3(qcfg.chain_id, qself, "chipgen1"_n, 1ULL, 10ULL, frame_dig, ch10);
+    const auto hwd11 = r255::compute_ticket_hw_sig_digest_v3(qcfg.chain_id, qself, "chipgen1"_n, 1ULL, 11ULL, frame_dig, ch11);
+    const auto qsig10 = eosio::test_crypto::sign_digest_from_label(1U, qgen_lbl.data(), qgen_lbl.size(), hwd10, true);
+    const auto qsig11 = eosio::test_crypto::sign_digest_from_label(1U, qgen_lbl.data(), qgen_lbl.size(), hwd11, true);
+
+    // Reject V3 committicket3 with tampered share size (!= 1148B)
+    bool bad_v3_share_rejected = false;
+    try {
+        std::vector<std::vector<uint8_t>> bad_esh = q_esh;
+        bad_esh[0].resize(68U);
+        qcon.committicket3("chipgen1"_n, 1ULL, 10ULL, ch10, q_sc, bad_esh, {}, frame_dig, qsig10);
+    } catch (const std::exception&) {
+        bad_v3_share_rejected = true;
+    }
+    eosio::check((bad_v3_share_rejected), "bad_v3_share_rejected");
+
+    // Commit two V3 tickets with identical seed_b, compare revealticket vs recovticket!
+    qcon.committicket3("chipgen1"_n, 1ULL, 10ULL, ch10, q_sc, q_esh, {}, frame_dig, qsig10);
+    qcon.committicket3("chipgen1"_n, 1ULL, 11ULL, ch11, q_sc, q_esh, {}, frame_dig, qsig11);
 
     qrandom_paradice::qrandom_paradice_contract::entropytickets_table qtks(qself, qself.value);
     qtks.modify(qtks.find(1ULL), qself, [&](auto& r) {
@@ -1418,12 +1459,19 @@ void test_ticket_commit_vs_vss_grinding_and_qrandom_real_ristretto() {
     qtks.modify(qtks.find(2ULL), qself, [&](auto& r) {
         r.status = static_cast<uint8_t>(qrandom_paradice::ticket_status_enum::COMMITTED);
         r.seq_num = 10ULL; // set same seq_num & commit_hash to prove exact bit-for-bit qvalues parity!
-        r.commit_hash = make_ticket_commit_v2_test(1ULL, 10ULL, c0_b);
+        r.commit_hash = ch10;
         r.reveal_deadline = eosio::time_point_sec(eosio::test_env::mock_now_sec() - 5U);
     });
 
     qcon.revealticket("chipgen1"_n, 1ULL, std::vector<uint8_t>(seed_b.begin(), seed_b.end()));
-    qcon.recovticket("submitter1"_n, 99ULL, 2ULL, {sh1, sh2});
+    {
+        qrandom_paradice::qrandom_paradice_contract::validators_table qvals(qself, qself.value);
+        qvals.emplace(qself, [&](auto& r) {
+            r.producer        = "submitter1"_n;
+            r.blocks_in_epoch = 1U;
+        });
+    }
+    qcon.recovticket("submitter1"_n, 99ULL, 2ULL, {sh1_36, sh2_36});
     eosio::check((qtks.get(1ULL).revealed_qvalues == qtks.get(2ULL).revealed_qvalues), "qtks.get(1ULL).revealed_qvalues == qtks.get(2ULL).revealed_qvalues");
 }
 
@@ -8545,7 +8593,7 @@ void test_c05_spin_reject_limit_and_live_qrandom_buycred_integration() {
     const auto a_pk  = eosio::test_crypto::derive_pubkey_from_label(1U, a_lbl,  std::strlen(a_lbl), &a_xy);
 
     eosio::test_env::set_auth(admin, true);
-    qcon.initconfig(admin, verif, treas, qtok, pself, 0U);
+    qcon.initconfig(admin, verif, treas, qtok, pself, 1U);
     pcon.initconfig(admin, spxtk, qself, "spade.migr"_n, treas, cid, ca_pk, ca_pk);
     {
         paradice::config_singleton cfg_tbl(pself, pself.value);
@@ -10158,6 +10206,55 @@ static int g_test_count    = 0;
     eosio::test_env::clear_inline_dispatcher(); \
 } while (0)
 
+void test_m1_paradice_spax_migratesym_and_auto_refill() {
+    const eosio::name self  = "para.m1spax"_n;
+    const eosio::name tok   = "eosio.token"_n;
+    const eosio::name qrand = "qrandom.para"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name lp    = "lp.m1spax"_n;
+
+    paradice::paradice_contract con(self, self);
+    paradice::paradice_contract notify_spx(self, tok);
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::mock_now_sec() = 1860000000U;
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, tok, qrand, "spade.migr"_n, "spade.treas"_n,
+                   eosio::sha256("SP8DE_M1_PARA", 13U),
+                   make_mock_r1_pubkey(0x31U), make_mock_r1_pubkey(0x32U));
+
+    con.migratesym(admin);
+    {
+        paradice::symcfg2_singleton sc(self, self.value);
+        const auto v = sc.get();
+        eosio::check(v.migrated_to_spax && v.active_core_symbol == paradice::SPAX_SYMBOL &&
+                     v.active_utility_symbol == paradice::QRC_SYMBOL, "[M1] paradice symcfg2 migrated");
+    }
+
+    notify_spx.on_spx_transfer(lp, self, eosio::asset(100000000LL, paradice::SPAX_SYMBOL), "lp_deposit:dice.lp");
+    con.setautorefil(admin, true, 5ULL, 500000LL);
+    eosio::test_env::set_auth(lp, true);
+    con.reqlpwithdr(lp, "dice.lp"_n, 10000000ULL);
+    const uint64_t req_id = paradice::config_singleton(self, self.value).get().next_withdraw_req_id - 1ULL;
+    eosio::test_env::mock_now_sec() += 86405U;
+    eosio::test_env::clear_dispatched_actions();
+    con.claimlpwd(lp, "dice.lp"_n, req_id);
+    {
+        const auto& acts = eosio::test_env::dispatched_actions();
+        eosio::check(acts.size() == 1U && acts[0U].account == tok && acts[0U].act_name == "transfer"_n,
+                     "[M1] claimlpwd emits SPAX transfer");
+        const auto args = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0U].packed_args);
+        eosio::check(std::get<2>(args).symbol == paradice::SPAX_SYMBOL, "[M1] claimlpwd uses 4,SPAX after migratesym");
+    }
+
+    // HIGH-03: Verify refill_reserve memo credits companion refillresv singleton without touching LP pools
+    notify_spx.on_spx_transfer(admin, self, eosio::asset(500000LL, paradice::SPAX_SYMBOL), "refill_reserve");
+    {
+        paradice::refillresv_singleton r_tbl(self, self.value);
+        eosio::check(r_tbl.get().accrued_rake_spx == 500000LL, "[HIGH-03] refill_reserve must credit accrued_rake_spx");
+    }
+}
+
 int main(int argc, char** argv) {
     if (argc >= 3 && std::string(argv[1]) == "--cli") {
         return run_cli(std::string(argv[2]));
@@ -10205,6 +10302,7 @@ int main(int argc, char** argv) {
     PARADICE_RUN_TEST(test_r2_para03_06_09_10_11_12_markets_vaults_lp_and_jackpot_regressions);
     PARADICE_RUN_TEST(test_swarm_s1_zk_low_02_03_and_para_low_01);
     PARADICE_RUN_TEST(test_r1_on_spx_transfer_overflow_and_u128_guards);
+    PARADICE_RUN_TEST(test_m1_paradice_spax_migratesym_and_auto_refill);
     if (g_test_failures != 0) {
         std::cout << "PARADICE_CPP17_TESTS_FAILED count=" << g_test_failures << " of " << g_test_count << "\n";
         return 1;

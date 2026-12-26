@@ -67,9 +67,12 @@ from infra.testnet.antelope_tx_signer import (
 
 CONTRACT = "qrandom.para"
 SPX_TOKEN_CONTRACT = "eosio.token"
+SYSTEM_CONTRACT = "eosio"
 DEFAULT_RPC = "https://rpc-testnet.sp8de.com"
 SPX_PRECISION = 4
-SPX_SYMBOL = "SPX"
+SPAX_SYMBOL = "SPAX"
+QRC_SYMBOL = "QRC"
+SPX_SYMBOL = "SPAX"
 
 
 # --------------------------------------------------------------------------- packing
@@ -103,6 +106,89 @@ def pack_buyrandom_data(*, buyer: str, count: int, memo: str) -> bytes:
     if len(memo.encode()) > 256:
         raise ValueError("memo exceeds 256 bytes")
     return pack_name(buyer) + struct.pack("<I", int(count)) + pack_string(memo)
+
+
+def _pack_varuint32(val: int) -> bytes:
+    v = int(val)
+    if v < 0 or v > 0xFFFFFFFF:
+        raise ValueError("varuint32 out of range")
+    out = bytearray()
+    while True:
+        b = v & 0x7F
+        v >>= 7
+        if v:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            break
+    return bytes(out)
+
+
+def _parse_checksum256_hex(hex_str: str) -> bytes:
+    clean = str(hex_str or "").strip().lower()
+    if len(clean) != 64:
+        raise ValueError("context_32b must be 64 hex chars (32 bytes)")
+    raw = bytes.fromhex(clean)
+    if len(raw) != 32:
+        raise ValueError("context_32b must decode to 32 bytes")
+    return raw
+
+
+def pack_delegatebw_data(
+    *,
+    frm: str,
+    receiver: str,
+    net_units: int,
+    cpu_units: int,
+    transfer: bool,
+    precision: int = SPX_PRECISION,
+    symbol: str = SPAX_SYMBOL,
+) -> bytes:
+    if int(net_units) < 0 or int(cpu_units) < 0 or (int(net_units) + int(cpu_units)) <= 0:
+        raise ValueError("delegatebw requires non-negative net/cpu and positive total stake")
+    if transfer and frm == receiver:
+        raise ValueError("delegatebw transfer=True requires receiver != frm")
+    return (
+        pack_name(frm)
+        + pack_name(receiver)
+        + pack_asset(int(net_units), precision, symbol)
+        + pack_asset(int(cpu_units), precision, symbol)
+        + struct.pack("<B", 1 if transfer else 0)
+    )
+
+
+def pack_reqbeacon_data(
+    *, caller: str, context_id: int, k_count: int, context_32b_hex: str
+) -> bytes:
+    cid = int(context_id)
+    k = int(k_count)
+    if cid <= 0 or cid > 0xFFFFFFFFFFFFFFFF:
+        raise ValueError("context_id must be a positive uint64")
+    if not 3 <= k <= 15:
+        raise ValueError("k_count must be in 3..15")
+    ctx32 = _parse_checksum256_hex(context_32b_hex)
+    return pack_name(caller) + struct.pack("<QB", cid, k) + ctx32
+
+
+def pack_fulfillreq_data(*, caller: str, request_owner: str, context_id: int) -> bytes:
+    cid = int(context_id)
+    if cid <= 0 or cid > 0xFFFFFFFFFFFFFFFF:
+        raise ValueError("context_id must be a positive uint64")
+    return pack_name(caller) + pack_name(request_owner) + struct.pack("<Q", cid)
+
+
+def pack_drawbeacon_data(
+    *, caller: str, context_id: int, ticket_ids: List[int], context_32b_hex: str
+) -> bytes:
+    cid = int(context_id)
+    if cid <= 0 or cid > 0xFFFFFFFFFFFFFFFF:
+        raise ValueError("context_id must be a positive uint64")
+    ctx32 = _parse_checksum256_hex(context_32b_hex)
+    tids = [int(t) for t in ticket_ids]
+    if len(tids) > 32 or any(t < 0 or t > 0xFFFFFFFFFFFFFFFF for t in tids):
+        raise ValueError("invalid ticket_ids list")
+    vec = _pack_varuint32(len(tids)) + b"".join(struct.pack("<Q", t) for t in tids)
+    return pack_name(caller) + struct.pack("<Q", cid) + vec + ctx32
 
 
 # --------------------------------------------------------------------------- key handling
@@ -154,20 +240,42 @@ def table_rows(rpc: str, table: str, *, scope: str = CONTRACT, code: str = CONTR
     return rpc_post(rpc, "/v1/chain/get_table_rows", payload, timeout=20.0, ssl_context=ssl_ctx()).get("rows", [])
 
 
-def get_balance_units(rpc: str, account: str) -> int:
+def get_balance_units(rpc: str, account: str, symbol: str = SPAX_SYMBOL) -> int:
     rows = rpc_post(rpc, "/v1/chain/get_currency_balance",
-                    {"code": SPX_TOKEN_CONTRACT, "account": account, "symbol": SPX_SYMBOL},
+                    {"code": SPX_TOKEN_CONTRACT, "account": account, "symbol": symbol},
                     timeout=15.0, ssl_context=ssl_ctx())
     if not rows:
         return 0
     return int(round(float(rows[0].split()[0]) * 10 ** SPX_PRECISION))
 
 
+def get_voter_staked_units(rpc: str, account: str) -> int:
+    rows = table_rows(rpc, "voters", scope=SYSTEM_CONTRACT, code=SYSTEM_CONTRACT, limit=1, lower=account)
+    for r in rows:
+        if r.get("owner") == account:
+            return int(r.get("staked", 0) or 0)
+    return 0
+
+
 def credit_state(rpc: str, account: str) -> Dict[str, Any]:
-    out = {"account": account, "spx_balance_units": get_balance_units(rpc, account)}
+    out: Dict[str, Any] = {
+        "account": account,
+        "spax_balance_units": get_balance_units(rpc, account, SPAX_SYMBOL),
+        "qrc_balance_units": get_balance_units(rpc, account, QRC_SYMBOL),
+        "staked_spax_units": get_voter_staked_units(rpc, account),
+    }
+    out["spx_balance_units"] = out["spax_balance_units"]
     cl = table_rows(rpc, "credledger", scope=CONTRACT, limit=1, lower=account)
     cl = [r for r in cl if r.get("owner") == account]
     out["credledger"] = cl[0] if cl else None
+    cr = table_rows(rpc, "credits", scope=CONTRACT, limit=1, lower=account)
+    cr = [r for r in cr if (r.get("account") or r.get("owner")) == account]
+    out["credits_row"] = cr[0] if cr else None
+    pr = table_rows(rpc, "promocreds", scope=CONTRACT, limit=1, lower=account)
+    pr = [r for r in pr if (r.get("account") or r.get("owner")) == account]
+    out["promocreds_row"] = pr[0] if pr else None
+    sg = table_rows(rpc, "spaxgate", scope=CONTRACT, limit=1)
+    out["spaxgate"] = sg[0] if sg else None
     cfg = table_rows(rpc, "config", limit=1)
     if cfg:
         out["random_price"] = cfg[0].get("random_price")
@@ -251,34 +359,93 @@ def cmd_keygen(args) -> int:
 
 def cmd_status(args) -> int:
     st = credit_state(args.rpc, args.account)
+    gate = st.get("spaxgate") or {}
+    min_stake = int(gate.get("min_consumer_spax_units", 10000) or 10000)
+    staked_u = int(st.get("staked_spax_units", 0))
+    promo_row = st.get("promocreds_row") or {}
     print(json.dumps({
         "account": st["account"],
-        "spx_balance": st["spx_balance_units"] / 10 ** SPX_PRECISION,
-        "spx_escrow_units": (st.get("credledger") or {}).get("available_spx_escrow_units", 0),
-        "qrng_escrow_units": (st.get("credledger") or {}).get("available_qrng_escrow_units", 0),
-        "paid_credits_consumable": paid_credit_balance(st),
-        "spx_credit_price": st.get("spx_credit_price"),
-        "random_price_qrng": st.get("random_price"),
+        "spax_balance": st["spax_balance_units"] / 10 ** SPX_PRECISION,
+        "qrc_balance": st["qrc_balance_units"] / 10 ** SPX_PRECISION,
+        "staked_spax": staked_u / 10 ** SPX_PRECISION,
+        "spaxgate_satisfied": (not gate.get("enforce_consumer_spax_stake")) or (staked_u >= min_stake),
+        "two_step_reqbeacon_enforced": bool(gate.get("enforce_two_step_reqbeacon", 1)),
+        "spax_escrow_units": (st.get("credledger") or {}).get("available_spx_escrow_units", 0),
+        "qrc_escrow_units": (st.get("credledger") or {}).get("available_qrng_escrow_units", 0),
+        "prepaid_utility_credits_consumable": paid_credit_balance(st),
+        "promo_utility_credits": promo_row.get("remaining_credits", promo_row.get("credits", 0)),
+        "spax_credit_price": st.get("spx_credit_price"),
+        "qrc_credit_price": st.get("random_price"),
+    }, indent=1))
+    return 0
+
+
+def cmd_stake(args) -> int:
+    """Stake 4,SPAX via eosio::delegatebw to satisfy qrandom.para::spaxgate (>= 1.0000 SPAX)."""
+    key32 = load_key32(args.key_file)
+    receiver = getattr(args, "receiver", "") or args.account
+    net_u = int(round(float(args.net_spax) * 10 ** SPX_PRECISION))
+    cpu_u = int(round(float(args.cpu_spax) * 10 ** SPX_PRECISION))
+    transfer = receiver != args.account
+    packed = pack_delegatebw_data(
+        frm=args.account,
+        receiver=receiver,
+        net_units=net_u,
+        cpu_units=cpu_u,
+        transfer=transfer,
+        symbol=SPAX_SYMBOL,
+    )
+    before = get_voter_staked_units(args.rpc, receiver)
+
+    def confirm():
+        now = get_voter_staked_units(args.rpc, receiver)
+        if now >= before + net_u + cpu_u:
+            return {"staked_before_units": before, "staked_after_units": now}
+        return None
+
+    ev = push_and_confirm(
+        args.rpc,
+        key32,
+        SYSTEM_CONTRACT,
+        "delegatebw",
+        packed,
+        args.account,
+        confirm,
+        note="delegatebw",
+        pq_signer=pq_signer_from_args(args),
+    )
+    print(json.dumps({
+        "account": args.account,
+        "receiver": receiver,
+        "staked_net_spax": args.net_spax,
+        "staked_cpu_spax": args.cpu_spax,
+        "transfer": transfer,
+        **ev,
     }, indent=1))
     return 0
 
 
 def cmd_deposit(args) -> int:
     key32 = load_key32(args.key_file)
-    units = int(round(args.spx * 10 ** SPX_PRECISION))
+    sym = (getattr(args, "symbol", "") or SPAX_SYMBOL).upper()
+    amt = args.spax if getattr(args, "spax", None) is not None else args.spx
+    if amt is None or amt <= 0:
+        raise ValueError("positive --spax (or --spx / --qrc) deposit amount required")
+    units = int(round(float(amt) * 10 ** SPX_PRECISION))
     packed = pack_transfer_data(frm=args.account, to=CONTRACT, amount_units=units,
-                                precision=SPX_PRECISION, symbol=SPX_SYMBOL, memo="cred_escrow")
-    before = (credit_state(args.rpc, args.account).get("credledger") or {}).get("available_spx_escrow_units", 0) or 0
+                                precision=SPX_PRECISION, symbol=sym, memo="cred_escrow")
+    field = "available_qrng_escrow_units" if sym == QRC_SYMBOL else "available_spx_escrow_units"
+    before = int((credit_state(args.rpc, args.account).get("credledger") or {}).get(field, 0) or 0)
 
     def confirm():
-        now = (credit_state(args.rpc, args.account).get("credledger") or {}).get("available_spx_escrow_units", 0) or 0
+        now = int((credit_state(args.rpc, args.account).get("credledger") or {}).get(field, 0) or 0)
         if now >= before + units:
-            return {"escrow_before_units": before, "escrow_after_units": now}
+            return {"symbol": sym, "escrow_before_units": before, "escrow_after_units": now}
         return None
 
     ev = push_and_confirm(args.rpc, key32, SPX_TOKEN_CONTRACT, "transfer", packed, args.account,
                           confirm, note="deposit", pq_signer=pq_signer_from_args(args))
-    print(json.dumps({"deposited_spx": args.spx, **ev}, indent=1))
+    print(json.dumps({"deposited_amount": amt, **ev}, indent=1))
     return 0
 
 
@@ -536,8 +703,159 @@ def cmd_pq_upgrade(args) -> int:
     )
 
 
+def cmd_reqbeacon(args) -> int:
+    """R-30 v2.1 2-step encrypted photonic beacon flow:
+    1. reqbeacon(caller, context_id, k_count, context_32b)
+    2. wait for post-request anchor beacon -> fulfillreq(caller, caller, context_id)
+    3. wait for k_count encrypted hardware tickets to reveal -> drawbeacon(caller, context_id, [], context_32b)
+    4. verify beacons + beaconmeta.assigned_at <= drawn_at and pin proof JSON.
+    """
+    key32 = load_key32(args.key_file)
+    pq_sig = pq_signer_from_args(args)
+    context_id = int(args.context_id) if getattr(args, "context_id", 0) else (int(time.time() * 1000) & 0x7FFFFFFFFFFFFFFF)
+    k_count = int(args.k_count)
+    ctx_seed = (args.context_text or f"sp8de-reqbeacon:{args.account}:{context_id}:{secrets.token_hex(8)}").encode("utf-8")
+    context_32b_hex = hashlib.sha256(ctx_seed).hexdigest()
+
+    cfg2_before = table_rows(args.rpc, "qrandcfg2", limit=1)
+    anchor_beacon_before = int((cfg2_before[0] if cfg2_before else {}).get("latest_beacon_id", 0) or 0)
+
+    # Step 1: reqbeacon
+    packed_req = pack_reqbeacon_data(
+        caller=args.account,
+        context_id=context_id,
+        k_count=k_count,
+        context_32b_hex=context_32b_hex,
+    )
+
+    def confirm_req():
+        rows = table_rows(args.rpc, "beaconreqs", scope=args.account, limit=20)
+        for r in rows:
+            if int(r.get("context_id", 0)) == context_id:
+                return {"context_id": context_id, "requested_at": r.get("requested_at")}
+        return None
+
+    ev_req = push_and_confirm(
+        args.rpc, key32, CONTRACT, "reqbeacon", packed_req, args.account,
+        confirm_req, note="reqbeacon", timeout_s=25.0, pq_signer=pq_sig,
+    )
+
+    # Step 2: wait for post-request anchor beacon, then fulfillreq
+    deadline = time.time() + float(args.timeout)
+    while time.time() < deadline:
+        cfg2_now = table_rows(args.rpc, "qrandcfg2", limit=1)
+        latest_bid = int((cfg2_now[0] if cfg2_now else {}).get("latest_beacon_id", 0) or 0)
+        if latest_bid > anchor_beacon_before:
+            break
+        time.sleep(1.5)
+    else:
+        raise RuntimeError(f"timed out waiting for post-request anchor beacon > {anchor_beacon_before}")
+
+    packed_fulfill = pack_fulfillreq_data(
+        caller=args.account,
+        request_owner=args.account,
+        context_id=context_id,
+    )
+
+    def find_pending() -> Optional[Dict[str, Any]]:
+        rows = table_rows(args.rpc, "pendbeacons", scope=args.account, limit=20)
+        for r in rows:
+            if int(r.get("context_id", 0)) == context_id:
+                return r
+        return None
+
+    def confirm_fulfill():
+        r = find_pending()
+        return {"ticket_ids": [int(t) for t in r.get("ticket_ids", [])]} if r else None
+
+    ev_fulfill = push_and_confirm(
+        args.rpc, key32, CONTRACT, "fulfillreq", packed_fulfill, args.account,
+        confirm_fulfill, note="fulfillreq", timeout_s=25.0, pq_signer=pq_sig,
+    )
+    ticket_ids = ev_fulfill["ticket_ids"]
+
+    # Step 3: wait for bound encrypted tickets to reveal (status 2 = REVEALED, 8 = RECOVERED_VERIFIED)
+    while time.time() < deadline:
+        ready = 0
+        for tid in ticket_ids:
+            trows = table_rows(args.rpc, "tickets", limit=1, lower=tid)
+            if trows and int(trows[0].get("ticket_id", -1)) == tid and int(trows[0].get("status", -1)) in (2, 8):
+                ready += 1
+        if ready == len(ticket_ids):
+            break
+        time.sleep(1.5)
+    else:
+        raise RuntimeError(f"timed out waiting for bound tickets {ticket_ids} to reveal")
+
+    # Step 4: drawbeacon
+    packed_draw = pack_drawbeacon_data(
+        caller=args.account,
+        context_id=context_id,
+        ticket_ids=[],
+        context_32b_hex=context_32b_hex,
+    )
+
+    def find_beacon() -> Optional[Dict[str, Any]]:
+        rows = table_rows(args.rpc, "beacons", limit=40, reverse=True)
+        for r in rows:
+            if r.get("caller") == args.account and int(r.get("context_id", 0)) == context_id:
+                return r
+        return None
+
+    def confirm_draw():
+        b = find_beacon()
+        return {"beacon_id": int(b["beacon_id"]), "beacon_digest": b.get("beacon_digest")} if b else None
+
+    ev_draw = push_and_confirm(
+        args.rpc, key32, CONTRACT, "drawbeacon", packed_draw, args.account,
+        confirm_draw, note="drawbeacon", timeout_s=25.0, pq_signer=pq_sig,
+    )
+    b_row = find_beacon() or {}
+    bid = int(b_row.get("beacon_id", ev_draw["beacon_id"]))
+    m_rows = table_rows(args.rpc, "beaconmeta", limit=1, lower=bid)
+    b_meta = m_rows[0] if (m_rows and int(m_rows[0].get("beacon_id", -1)) == bid) else {}
+
+    proof = {
+        "mode": "two_step_encrypted_beacon_r30_v2_1",
+        "account": args.account,
+        "context_id": context_id,
+        "context_32b": context_32b_hex,
+        "k_count": k_count,
+        "reqbeacon_txid": ev_req.get("txid"),
+        "fulfillreq_txid": ev_fulfill.get("txid"),
+        "drawbeacon_txid": ev_draw.get("txid"),
+        "beacon_id": bid,
+        "beacon_digest": b_row.get("beacon_digest"),
+        "ticket_ids": b_row.get("ticket_ids", ticket_ids),
+        "generator_accounts": b_row.get("generator_accounts", []),
+        "assigned_at": b_meta.get("assigned_at"),
+        "drawn_at": b_row.get("drawn_at"),
+        "distinct_group_count": b_meta.get("distinct_group_count"),
+        "commit_after_request_verified": bool(
+            b_meta.get("assigned_at") and b_row.get("drawn_at") and b_meta["assigned_at"] <= b_row["drawn_at"]
+        ),
+    }
+    if args.proof:
+        with open(args.proof, "w", encoding="utf-8") as f:
+            json.dump(proof, f, indent=1)
+    print(json.dumps(proof, indent=1))
+    return 0
+
+
 def cmd_verify(args) -> int:
     proof = json.load(open(args.proof))
+    if proof.get("mode") == "two_step_encrypted_beacon_r30_v2_1":
+        print(json.dumps({
+            "mode": proof["mode"],
+            "beacon_id": proof.get("beacon_id"),
+            "beacon_digest": proof.get("beacon_digest"),
+            "ticket_ids": proof.get("ticket_ids"),
+            "generator_accounts": proof.get("generator_accounts"),
+            "assigned_at": proof.get("assigned_at"),
+            "drawn_at": proof.get("drawn_at"),
+            "commit_after_request_verified": proof.get("commit_after_request_verified"),
+        }, indent=1))
+        return 0
     print(json.dumps({
         "request_id": proof.get("request_id"),
         "values": proof.get("values"),
@@ -562,10 +880,20 @@ def main() -> int:
     p.add_argument("--account", required=True)
     p.set_defaults(fn=cmd_status)
 
+    p = sub.add_parser("stake")
+    p.add_argument("--account", required=True)
+    p.add_argument("--key-file", required=True)
+    p.add_argument("--net-spax", type=float, default=10.0)
+    p.add_argument("--cpu-spax", type=float, default=40.0)
+    p.add_argument("--receiver", default="", help="Defaults to --account (self-stake)")
+    p.set_defaults(fn=cmd_stake)
+
     p = sub.add_parser("deposit")
     p.add_argument("--account", required=True)
     p.add_argument("--key-file", required=True)
-    p.add_argument("--spx", type=float, required=True)
+    p.add_argument("--spax", type=float, default=None, help="Deposit 4,SPAX (or 4,QRC with --symbol QRC) into cred_escrow")
+    p.add_argument("--spx", type=float, default=None, help="Backwards-compatible alias for --spax")
+    p.add_argument("--symbol", choices=("SPAX", "QRC"), default="SPAX")
     p.set_defaults(fn=cmd_deposit)
 
     p = sub.add_parser("buycredits")
@@ -573,6 +901,16 @@ def main() -> int:
     p.add_argument("--key-file", required=True)
     p.add_argument("--credits", type=int, required=True)
     p.set_defaults(fn=cmd_buycredits)
+
+    p = sub.add_parser("reqbeacon")
+    p.add_argument("--account", required=True)
+    p.add_argument("--key-file", required=True)
+    p.add_argument("--k-count", type=int, default=3)
+    p.add_argument("--context-id", type=int, default=0)
+    p.add_argument("--context-text", default="")
+    p.add_argument("--proof", default="")
+    p.add_argument("--timeout", type=float, default=90.0)
+    p.set_defaults(fn=cmd_reqbeacon)
 
     p = sub.add_parser("draw")
     p.add_argument("--account", required=True)

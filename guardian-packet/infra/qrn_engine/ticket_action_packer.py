@@ -273,6 +273,50 @@ def pack_pruneqc51(d: dict) -> bytes:
     return int(d["max_rows"]).to_bytes(4, "little")
 
 
+def pack_reqbeacon(d: dict) -> bytes:
+    """reqbeacon: name caller, uint64 context_id, uint8 k_count, checksum256 context_32b."""
+    ctx = d["context_32b"]
+    raw = bytes.fromhex(ctx) if isinstance(ctx, str) else bytes(ctx)
+    if len(raw) != 32:
+        raise ValueError(f"context_32b must be 32 bytes, got {len(raw)}")
+    return (
+        pack_name(str(d["caller"]))
+        + int(d["context_id"]).to_bytes(8, "little")
+        + bytes([int(d["k_count"]) & 0xFF])
+        + raw
+    )
+
+
+def pack_fulfillreq(d: dict) -> bytes:
+    """fulfillreq: name caller, name request_owner, uint64 context_id."""
+    return (
+        pack_name(str(d["caller"]))
+        + pack_name(str(d["request_owner"]))
+        + int(d["context_id"]).to_bytes(8, "little")
+    )
+
+
+def pack_cancelreq(d: dict) -> bytes:
+    """cancelreq: name caller, uint64 context_id."""
+    return pack_name(str(d["caller"])) + int(d["context_id"]).to_bytes(8, "little")
+
+
+def pack_setspaxgate(d: dict) -> bytes:
+    """setspaxgate: bool, int64, bool, int64, bool."""
+    return (
+        bytes([1 if d.get("enforce_guardian_spax_bond") else 0])
+        + int(d["min_guardian_spax_units"]).to_bytes(8, "little", signed=True)
+        + bytes([1 if d.get("enforce_consumer_spax_stake") else 0])
+        + int(d["min_consumer_spax_units"]).to_bytes(8, "little", signed=True)
+        + bytes([1 if d.get("enforce_two_step_reqbeacon") else 0])
+    )
+
+
+def pack_prunebpstkr(d: dict) -> bytes:
+    """prunebpstkr: name bp_account."""
+    return pack_name(str(d["bp_account"]))
+
+
 def pack_committkt3(d: dict) -> bytes:
     """committkt3 (enclave-bound V3 ticket commit):
     name generator, uint64 chip_id, uint64 seq_num, checksum256 commit_hash,

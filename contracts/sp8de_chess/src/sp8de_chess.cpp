@@ -569,7 +569,14 @@ void sp8de_chess_contract::on_transfer(
     const auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "sp8de_chess is paused");
     eosio::check(get_first_receiver() == cfg.spx_token_contract, "unexpected token contract");
-    eosio::check(quantity.symbol == SPX_SYMBOL, "only 4,SPX deposits accepted");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL),
+        "deposit symbol must match active core symbol (4,SPAX)"
+    );
     eosio::check(quantity.is_valid() && quantity.amount >= sp8de_game_sdk::MIN_ARCADE_STAKE_UNITS, "deposit too small");
     eosio::check(memo.size() <= 128U, "transfer memo exceeds 128 bytes");
 
@@ -807,17 +814,13 @@ void sp8de_chess_contract::start_chess_match_internal(
             "chain_id must be configured via setchainid before startchesss"
         );
         sessions_table sess(get_self(), get_self().value);
-        const uint64_t session_id = sp8de_game_sdk::lookup_active_session_id(sess, player, table_id);
         const auto payload_hash = compute_chess_start_payload_hash_v1(
             game_mode, bet_side, wager_spx, shares_commit
         );
-        const auto action_digest = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-            cfg.chain_id, get_self(), player, table_id, session_id,
-            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, payload_hash
-        );
-        sp8de_game_sdk::authorize_signed_session_action(
-            sess, player, table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET,
-            wager_spx, now_sec_chess(), action_digest, session_sig_r1
+        sp8de_game_sdk::authorize_signed_gameplay_action(
+            sess, cfg.chain_id, get_self(), player, table_id,
+            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, now_sec_chess(),
+            payload_hash, session_sig_r1
         );
     } else {
         require_chess_gameplay_auth(player, table_id, wager_spx);
@@ -923,7 +926,7 @@ void sp8de_chess_contract::settlespin(
     eosio::require_auth(caller);
     chess_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_chess not initialized");
-    const auto cfg = cfg_tbl.get();
+    auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "sp8de_chess is paused");
 
     chess_matches_table matches(get_self(), get_self().value);
@@ -946,6 +949,20 @@ void sp8de_chess_contract::settlespin(
     const uint64_t spin_round_nonce = (match_id << 12U) ^ static_cast<uint64_t>(target_ply);
 
     auto updated_policy = t_it->entropy_policy;
+    if (updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_PUBLIC_REP ||
+        updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_HYBRID_PUB_FRIENDS) {
+        symcfg2_singleton sc_tbl(get_self(), get_self().value);
+        const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+        const int64_t rake_before = cfg.accrued_rake_spx;
+        sp8de_game_sdk::consume_or_refill_utility_credits(
+            cfg.qrandom_contract, cfg.spx_token_contract, get_self(), m_it->player, 1ULL,
+            spin_round_nonce, sc.auto_refill_enabled, sc.min_credit_watermark, sc.refill_spax_units,
+            sc.migrated_to_spax, cfg.accrued_rake_spx
+        );
+        if (cfg.accrued_rake_spx != rake_before) {
+            cfg_tbl.set(cfg, get_self());
+        }
+    }
     const eosio::checksum256 n_pool_32b = sp8de_game_sdk::resolve_table_entropy_draw(
         cfg.qrandom_contract,
         get_self(),
@@ -985,6 +1002,7 @@ void sp8de_chess_contract::settlespin(
         row.forced_piece      = spin.forced_piece;
         row.step_mode         = spin.step_mode;
         row.allowed_move_ids  = spin.allowed_move_ids;
+        row.spin_committed_at = now;
         row.last_spin_seed    = spin.spin_seed_32b;
         row.last_proof_digest = spin.piece_digest;
     });
@@ -1151,18 +1169,29 @@ void sp8de_chess_contract::playchess(
     chess_matches_table matches(get_self(), get_self().value);
     auto m_it = matches.find(match_id);
     eosio::check(m_it != matches.end(), "chess match not found");
-    eosio::check(m_it->player == player, "only match player can submit chess moves");
     eosio::check(m_it->phase == MATCH_PHASE_AWAITING_MOVE, "chess match is awaiting settlespin, not playchess");
+
+    chess_tables_table tbls(get_self(), get_self().value);
+    auto t_it = tbls.find(m_it->table_id);
+    eosio::check(t_it != tbls.end(), "chess table not found");
+
+    const bool is_ai_ply =
+        (m_it->game_mode == CHESS_MODE_AI_VS_AI) ||
+        (m_it->game_mode == CHESS_MODE_HUMAN_VS_AI &&
+         ((m_it->turn_white && m_it->bet_side != CHESS_BET_WHITE) ||
+          (!m_it->turn_white && m_it->bet_side != CHESS_BET_BLACK)));
+
+    if (is_ai_ply) {
+        eosio::check(player == t_it->owner, "house/AI ply must be submitted by table owner");
+    } else {
+        eosio::check(m_it->player == player, "only match player can submit chess moves");
+    }
 
     sessions_table sess(get_self(), get_self().value);
     const auto now = now_sec_chess();
     sp8de_game_sdk::authorize_gameplay_action(
         sess, player, m_it->table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, 0LL, now
     );
-
-    chess_tables_table tbls(get_self(), get_self().value);
-    auto t_it = tbls.find(m_it->table_id);
-    eosio::check(t_it != tbls.end(), "chess table not found");
 
     const uint16_t packed_choice = pack_move_squares(from_sq, to_sq);
     bool allowed_by_spin = false;
@@ -1285,20 +1314,41 @@ void sp8de_chess_contract::resignchess(eosio::name player, uint64_t match_id) {
 
 void sp8de_chess_contract::expirechess(eosio::name caller, uint64_t match_id) {
     eosio::require_auth(caller);
+    chess_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_chess not initialized");
+    auto cfg = cfg_tbl.get();
+
     chess_matches_table matches(get_self(), get_self().value);
     auto m_it = matches.find(match_id);
     eosio::check(m_it != matches.end(), "chess match not found");
-    eosio::check(m_it->phase == MATCH_PHASE_AWAITING_SPIN, "only matches awaiting stalled spin can expire");
+    eosio::check(
+        m_it->phase == MATCH_PHASE_AWAITING_SPIN || m_it->phase == MATCH_PHASE_AWAITING_MOVE,
+        "only matches awaiting stalled spin or stalled move can expire"
+    );
 
     const auto now = now_sec_chess();
     eosio::check(
-        now.sec_since_epoch() >= m_it->spin_committed_at.sec_since_epoch() + CHESS_SPIN_SETTLE_TTL_SEC,
-        "cannot expire pending chess spin before 120s settlement window"
+        now.sec_since_epoch() >= m_it->spin_committed_at.sec_since_epoch() + CHESS_SPIN_TTL_SEC,
+        "cannot expire chess match before 120s TTL window"
     );
 
     chess_tables_table tbls(get_self(), get_self().value);
     auto t_it = tbls.find(m_it->table_id);
     eosio::check(t_it != tbls.end(), "chess table not found");
+
+    if (m_it->phase == MATCH_PHASE_AWAITING_MOVE) {
+        const bool is_ai_ply =
+            (m_it->game_mode == CHESS_MODE_AI_VS_AI) ||
+            (m_it->game_mode == CHESS_MODE_HUMAN_VS_AI &&
+             ((m_it->turn_white && m_it->bet_side != CHESS_BET_WHITE) ||
+              (!m_it->turn_white && m_it->bet_side != CHESS_BET_BLACK)));
+        if (!is_ai_ply) {
+            finalize_chess_match_settlement(
+                cfg, cfg_tbl, tbls, t_it, matches, m_it, STATUS_RESIGNED, 255U, 255U, 0U, now
+            );
+            return;
+        }
+    }
 
     const eosio::name refund_player = m_it->player;
     const int64_t     refund_wager  = m_it->wager_spx;
@@ -1320,7 +1370,15 @@ void sp8de_chess_contract::withdraw(eosio::name player, eosio::asset quantity) {
     chess_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_chess not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol withdraw asset"
+    );
 
     debit_player_balance_chess(get_self(), player, quantity.amount);
 
@@ -1337,7 +1395,15 @@ void sp8de_chess_contract::withdrawlp(eosio::name owner, uint64_t table_id, eosi
     chess_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_chess not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX LP withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol LP withdraw asset"
+    );
 
     chess_tables_table tbls(get_self(), get_self().value);
     auto t_it = tbls.find(table_id);
@@ -1370,16 +1436,54 @@ void sp8de_chess_contract::claimrake(eosio::name admin) {
     cfg.accrued_rake_spx = 0LL;
     cfg_tbl.set(cfg, get_self());
 
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
         cfg.spx_token_contract,
         "transfer"_n,
-        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, SPX_SYMBOL), std::string("chess protocol rake"))
+        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, core_sym), std::string("chess protocol rake"))
     ).send();
 }
 
 void sp8de_chess_contract::evchessmove(chess_move_event /*payload*/) {
     eosio::require_auth(get_self());
+}
+
+void sp8de_chess_contract::migratesym(eosio::name caller) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    chess_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_chess not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "migratesym requires admin authority");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.migrated_to_spax      = true;
+    sc.active_core_symbol    = SPAX_SYMBOL;
+    sc.active_utility_symbol = QRC_SYMBOL;
+    sc_tbl.set(sc, get_self());
+}
+
+void sp8de_chess_contract::setautorefil(
+    eosio::name caller,
+    bool        enabled,
+    uint64_t    min_watermark,
+    int64_t     refill_spax_units
+) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    chess_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_chess not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "setautorefil requires admin authority");
+    eosio::check(refill_spax_units > 0LL, "refill_spax_units must be positive");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.auto_refill_enabled  = enabled;
+    sc.min_credit_watermark = min_watermark;
+    sc.refill_spax_units    = refill_spax_units;
+    sc_tbl.set(sc, get_self());
 }
 
 } // namespace sp8de_chess

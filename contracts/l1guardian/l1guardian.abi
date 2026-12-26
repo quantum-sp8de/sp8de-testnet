@@ -1,0 +1,830 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "authorized_sighash_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "auth_id",
+          "type": "uint64"
+        },
+        {
+          "name": "sighash_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "intent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "agent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "authorized_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "cancelcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "claimunbond",
+      "base": "",
+      "fields": [
+        {
+          "name": "operator_account",
+          "type": "name"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "cosig_session_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "intent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "agent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "sighash_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "signer_guardian_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "agg_sig_r_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "agg_sig_s_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "execcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "agentguard_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "jackpot_account",
+          "type": "name"
+        },
+        {
+          "name": "frost_group_xonly",
+          "type": "checksum256"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "l1_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "agentguard_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "jackpot_account",
+          "type": "name"
+        },
+        {
+          "name": "frost_group_xonly",
+          "type": "checksum256"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "next_guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "dkg_epoch",
+          "type": "uint64$"
+        }
+      ]
+    },
+    {
+      "name": "l1_guardian_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "operator_account",
+          "type": "name"
+        },
+        {
+          "name": "frost_pubkey_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "bond_spx",
+          "type": "int64"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "dkg_epoch",
+          "type": "uint64$"
+        },
+        {
+          "name": "bound_group_xonly",
+          "type": "checksum256$"
+        },
+        {
+          "name": "ever_activated",
+          "type": "bool$"
+        }
+      ]
+    },
+    {
+      "name": "l1_pending_cfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "active",
+          "type": "bool"
+        },
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "agentguard_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "jackpot_account",
+          "type": "name"
+        },
+        {
+          "name": "frost_group_xonly",
+          "type": "checksum256"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "l1_vault_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "agent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "owner_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "csv_blocks",
+          "type": "uint32"
+        },
+        {
+          "name": "vault_output_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "internal_key_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "frost_group_xonly",
+          "type": "checksum256"
+        },
+        {
+          "name": "enclave_pubkey_33b",
+          "type": "bytes"
+        },
+        {
+          "name": "dkg_epoch",
+          "type": "uint64"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "opensession",
+      "base": "",
+      "fields": [
+        {
+          "name": "relayer",
+          "type": "name"
+        },
+        {
+          "name": "intent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "agent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "sighash_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "prunesess",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuecfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "new_admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "agentguard_account",
+          "type": "name"
+        },
+        {
+          "name": "treasury_account",
+          "type": "name"
+        },
+        {
+          "name": "jackpot_account",
+          "type": "name"
+        },
+        {
+          "name": "frost_group_xonly",
+          "type": "checksum256"
+        },
+        {
+          "name": "threshold_t",
+          "type": "uint8"
+        },
+        {
+          "name": "timelock_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "regguardian",
+      "base": "",
+      "fields": [
+        {
+          "name": "operator_account",
+          "type": "name"
+        },
+        {
+          "name": "frost_pubkey_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "regvault",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "agent_id",
+          "type": "uint64"
+        },
+        {
+          "name": "chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "owner_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "csv_blocks",
+          "type": "uint32"
+        },
+        {
+          "name": "vault_output_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "enclave_pubkey_33b",
+          "type": "bytes"
+        },
+        {
+          "name": "frost_group_pubkey_33b",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "requnbond",
+      "base": "",
+      "fields": [
+        {
+          "name": "operator_account",
+          "type": "name"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "slashguard",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "unauthorized_sighash_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "rogue_sig_r_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "rogue_sig_s_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "slashshare",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "unauthorized_sighash_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "target_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "agg_r_xonly_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "nonce_commitment_33b",
+          "type": "bytes"
+        },
+        {
+          "name": "lagrange_coeff_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "partial_z_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "nonce_auth_sig_64b",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "slashvault",
+      "base": "",
+      "fields": [
+        {
+          "name": "challenger",
+          "type": "name"
+        },
+        {
+          "name": "vault_id",
+          "type": "uint64"
+        },
+        {
+          "name": "unauthorized_sighash_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "rogue_sig_r_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "rogue_sig_s_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "submitcosig",
+      "base": "",
+      "fields": [
+        {
+          "name": "coordinator",
+          "type": "name"
+        },
+        {
+          "name": "session_id",
+          "type": "uint64"
+        },
+        {
+          "name": "signer_guardian_ids",
+          "type": "uint64[]"
+        },
+        {
+          "name": "agg_sig_r_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "agg_sig_s_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "unbond_request_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian_id",
+          "type": "uint64"
+        },
+        {
+          "name": "operator_account",
+          "type": "name"
+        },
+        {
+          "name": "unbonding_spx",
+          "type": "int64"
+        },
+        {
+          "name": "requested_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "sym_cfg2_row",
+      "base": "",
+      "fields": [
+        {"name": "migrated_to_spax", "type": "bool"},
+        {"name": "active_core_symbol", "type": "symbol"},
+        {"name": "qrc_token_contract", "type": "name"},
+        {"name": "qrc_reward_pool_units", "type": "int64"}
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"}
+      ]
+    },
+    {
+      "name": "claimguardq",
+      "base": "",
+      "fields": [
+        {"name": "operator_account", "type": "name"}
+      ]
+    },
+    {
+      "name": "guard_qacc_row",
+      "base": "",
+      "fields": [
+        {"name": "acc_qrc_per_guard_e6", "type": "uint64"},
+        {"name": "unallocated_qrc_units", "type": "int64"}
+      ]
+    },
+    {
+      "name": "guard_qclaim_row",
+      "base": "",
+      "fields": [
+        {"name": "operator_account", "type": "name"},
+        {"name": "div_debt_e6", "type": "uint64"},
+        {"name": "unclaimed_qrc", "type": "int64"}
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "cancelcfg",
+      "type": "cancelcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimunbond",
+      "type": "claimunbond",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "execcfg",
+      "type": "execcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "opensession",
+      "type": "opensession",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "prunesess",
+      "type": "prunesess",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuecfg",
+      "type": "queuecfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regguardian",
+      "type": "regguardian",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regvault",
+      "type": "regvault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "requnbond",
+      "type": "requnbond",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "slashguard",
+      "type": "slashguard",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "slashshare",
+      "type": "slashshare",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "slashvault",
+      "type": "slashvault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "submitcosig",
+      "type": "submitcosig",
+      "ricardian_contract": ""
+    },
+    {"name": "migratesym", "type": "migratesym", "ricardian_contract": ""},
+    {"name": "claimguardq", "type": "claimguardq", "ricardian_contract": ""}
+  ],
+  "tables": [
+    {
+      "name": "authsighash",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "authorized_sighash_row"
+    },
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "l1_config"
+    },
+    {
+      "name": "cosigsess",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "cosig_session_row"
+    },
+    {
+      "name": "guardians",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "l1_guardian_row"
+    },
+    {
+      "name": "pendingcfg",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "l1_pending_cfg"
+    },
+    {
+      "name": "unbondreqs",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "unbond_request_row"
+    },
+    {
+      "name": "vaults",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "l1_vault_row"
+    },
+    {"name": "symcfg2", "index_type": "i64", "key_names": [], "key_types": [], "type": "sym_cfg2_row"},
+    {"name": "guardqacc", "index_type": "i64", "key_names": [], "key_types": [], "type": "guard_qacc_row"},
+    {"name": "guardqclaims", "index_type": "i64", "key_names": [], "key_types": [], "type": "guard_qclaim_row"}
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

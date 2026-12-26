@@ -1046,6 +1046,7 @@ void qrandom_paradice_contract::on_spx_transfer(
                 "QRC/QRNG buycred transfer must be an exact positive multiple of stable utility price"
             );
             const uint64_t credits_bought = static_cast<uint64_t>(quantity.amount / price_units);
+            require_consumer_spax_stake(cfg, beneficiary);
             mint_paid_utility_credits(beneficiary, credits_bought, quantity.amount, 0LL);
             return;
         }
@@ -1165,6 +1166,7 @@ void qrandom_paradice_contract::on_spx_transfer(
 
     if (memo == "swapqrc" || memo.rfind("swapqrc:", 0U) == 0U) {
         eosio::check(quantity.symbol == SPAX_SYMBOL, "swapqrc core input must be 4,SPAX");
+        require_consumer_spax_stake(cfg, from);
         const int64_t min_out_u = (memo == "swapqrc") ? 1LL : parse_i64_after(8U);
         ammstate_singleton amm_tbl(get_self(), get_self().value);
         auto amm = amm_tbl.get_or_default(amm_state_row{});
@@ -1184,6 +1186,7 @@ void qrandom_paradice_contract::on_spx_transfer(
     if (memo == "refillqrc" || memo.rfind("refillqrc:", 0U) == 0U) {
         eosio::check(quantity.symbol == SPAX_SYMBOL, "refillqrc requires 4,SPAX");
         const eosio::name beneficiary = (memo == "refillqrc") ? from : parse_beneficiary(10U);
+        require_consumer_spax_stake(cfg, beneficiary);
         ammstate_singleton amm_tbl(get_self(), get_self().value);
         auto amm = amm_tbl.get_or_default(amm_state_row{});
         const eosio::asset out_qrc = execute_amm_swap_internal(
@@ -1212,6 +1215,7 @@ void qrandom_paradice_contract::on_spx_transfer(
 
     if (memo == "buycred" || memo.rfind("buycred:", 0U) == 0U) {
         const eosio::name beneficiary = (memo == "buycred") ? from : parse_beneficiary(8U);
+        require_consumer_spax_stake(cfg, beneficiary);
         spxpricecfg_singleton spxcfg_tbl(get_self(), get_self().value);
         const auto spxcfg = spxcfg_tbl.get_or_default(spx_price_config{});
         const int64_t spx_unit_price = spxcfg.spx_credit_price.amount;
@@ -2330,6 +2334,11 @@ void qrandom_paradice_contract::setvalkey(eosio::name producer, std::vector<uint
     // be a share-interception vector.
     require_auth(producer);
 
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    if (cfg_tbl.exists()) {
+        require_bonded_guardian(cfg_tbl.get(), producer);
+    }
+
     validators_table vals(get_self(), get_self().value);
     eosio::check(vals.find(producer.value) != vals.end(), "producer is not a registered validator");
     eosio::check(is_valid_mlkem768_ek(mlkem_ek), "mlkem_ek is not a structurally valid ML-KEM-768 encapsulation key");
@@ -3132,10 +3141,15 @@ void qrandom_paradice_contract::prunebeacons(eosio::name caller, uint32_t max_ro
 
     const uint32_t now_s = now_sec().sec_since_epoch();
     beacons_table beacons(get_self(), get_self().value);
+    beaconmeta_table bmeta(get_self(), get_self().value);
     uint32_t pruned = 0U;
     auto it = beacons.begin();
     while (it != beacons.end() && pruned < max_rows) {
         if (now_s >= it->drawn_at.sec_since_epoch() + BEACON_RETENTION_SEC) {
+            auto bm_it = bmeta.find(it->beacon_id);
+            if (bm_it != bmeta.end()) {
+                bmeta.erase(bm_it);
+            }
             it = beacons.erase(it);
             ++pruned;
         } else {
@@ -3347,6 +3361,7 @@ void qrandom_paradice_contract::buycred(
         "buycred requires beneficiary, paradice_contract, or admin_account authority"
     );
     eosio::check(eosio::is_account(beneficiary), "beneficiary account does not exist");
+    require_consumer_spax_stake(cfg, beneficiary);
     eosio::check(credits_amount > 0ULL && credits_amount <= 1000000000ULL, "invalid credits_amount");
     const int64_t price_units = resolve_price_units(cfg);
     cfg_tbl.set(cfg, get_self());
@@ -3786,6 +3801,7 @@ void qrandom_paradice_contract::redeemcred(eosio::name consumer, uint64_t credit
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_consumer_spax_stake(cfg, consumer);
 
     debit_credits_and_accrue_fee(cfg, consumer, credits_amount);
     (void)pop_quantum_values(cfg, consumer, static_cast<uint32_t>(credits_amount), 0ULL, "redeemcred");
@@ -3918,6 +3934,7 @@ void qrandom_paradice_contract::draw5(eosio::name consumer, uint64_t context_id)
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_consumer_spax_stake(cfg, consumer);
 
     debit_credits_and_accrue_fee(cfg, consumer, 5ULL);
     const auto vals = pop_quantum_values(cfg, consumer, 5U, context_id, "la_fortuna_draw5");
@@ -3942,6 +3959,7 @@ void qrandom_paradice_contract::buyrandom(eosio::name buyer, uint32_t count, std
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_consumer_spax_stake(cfg, buyer);
 
     debit_credits_and_accrue_fee(cfg, buyer, static_cast<uint64_t>(count));
     (void)pop_quantum_values(cfg, buyer, count, 0ULL, memo);
@@ -4495,6 +4513,7 @@ void qrandom_paradice_contract::ackticket(eosio::name guardian, uint64_t ticket_
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_bonded_guardian(cfg, guardian);
 
     entropytickets_table tickets(get_self(), get_self().value);
     auto t_it = tickets.find(ticket_id);
@@ -4816,6 +4835,7 @@ void qrandom_paradice_contract::recovticket(
         submitter == cfg.admin_account,
         "recovticket submitter must be a registered validator, verifier, or admin"
     );
+    require_bonded_guardian(cfg, submitter);
     eosio::check(
         threshold_shares.size() >= cfg.threshold_t && threshold_shares.size() <= 64U,
         "invalid threshold_shares cardinality"
@@ -4854,6 +4874,8 @@ void qrandom_paradice_contract::recovticket(
         // once share_commitments check passes, ANY commit_hash or P-256 failure is provably the
         // committing generator's fault => FAULT_UNVERIFIED + 100% bond confiscation WITHOUT reverting!
         eosio::check(threshold_shares.size() >= cfg.threshold_t, "insufficient V4 threshold shares");
+        std::vector<uint32_t> seen_v4_ordinals;
+        seen_v4_ordinals.reserve(threshold_shares.size());
         for (size_t i = 0U; i < threshold_shares.size(); ++i) {
             const auto& raw = threshold_shares[i];
             eosio::check(raw.size() == V4_RECOV_SHARE_BYTES, "V4 recovery share must be 100 bytes (ordinal_u32le || share_96b)");
@@ -4861,7 +4883,14 @@ void qrandom_paradice_contract::recovticket(
                                    (static_cast<uint32_t>(raw[1U]) << 8U) |
                                    (static_cast<uint32_t>(raw[2U]) << 16U) |
                                    (static_cast<uint32_t>(raw[3U]) << 24U);
-            eosio::check(x_u32 >= 1U && x_u32 <= t_it->vss_commitments.size(), "V4 share ordinal out of range");
+            eosio::check(
+                x_u32 >= 1U && x_u32 <= 255U && x_u32 <= t_it->vss_commitments.size(),
+                "V4 share ordinal out of range"
+            );
+            for (uint32_t prev_ord : seen_v4_ordinals) {
+                eosio::check(prev_ord != x_u32, "duplicate V4 share ordinal in recovticket");
+            }
+            seen_v4_ordinals.push_back(x_u32);
             eosio::check(
                 compute_share_commitment_v4(x_u32, raw.data() + 4U) == t_it->vss_commitments[static_cast<size_t>(x_u32 - 1U)],
                 "V4 recovery share does not match its on-chain hash commitment"
@@ -5234,13 +5263,145 @@ size_t sample_unbiased_index_u64_local(
 
 } // namespace
 
+void qrandom_paradice_contract::require_bonded_guardian(
+    const qrandom_config& cfg,
+    eosio::name           guardian
+) const {
+    spaxgate_singleton sgate_tbl(get_self(), get_self().value);
+    if (!sgate_tbl.exists()) {
+        return;
+    }
+    const auto sgate = sgate_tbl.get();
+    if (!sgate.enforce_guardian_spax_bond || sgate.min_guardian_spax_units <= 0LL) {
+        return;
+    }
+    if (guardian == cfg.admin_account || guardian == cfg.verifier_account || guardian == get_self()) {
+        return;
+    }
+
+    int64_t total_bond_units = 0LL;
+    {
+        external::l1_guardians_view_table l1_guards("spade.l1g"_n, "spade.l1g"_n.value);
+        for (const auto& g : l1_guards) {
+            if (g.operator_account == guardian && g.status == 0U && g.bond_spx > 0LL) {
+                total_bond_units += g.bond_spx;
+            }
+        }
+    }
+    {
+        external::eosio_voters_table voters("eosio"_n, "eosio"_n.value);
+        auto v_it = voters.find(guardian.value);
+        if (v_it != voters.end() && v_it->staked > 0LL) {
+            total_bond_units += v_it->staked;
+        }
+    }
+    eosio::check(
+        total_bond_units >= sgate.min_guardian_spax_units,
+        "guardian requires active SPAX bond (>= 50,000.0000 SPAX) in spade.l1g or eosio::voters"
+    );
+}
+
+void qrandom_paradice_contract::require_consumer_spax_stake(
+    const qrandom_config& cfg,
+    eosio::name           acct
+) const {
+    spaxgate_singleton sgate_tbl(get_self(), get_self().value);
+    if (!sgate_tbl.exists()) {
+        return;
+    }
+    const auto sgate = sgate_tbl.get();
+    if (!sgate.enforce_consumer_spax_stake || sgate.min_consumer_spax_units <= 0LL) {
+        return;
+    }
+    if (acct == get_self() ||
+        acct == cfg.admin_account ||
+        acct == cfg.verifier_account ||
+        acct == cfg.faucet_account ||
+        acct == cfg.paradice_contract ||
+        acct == "eosio"_n ||
+        acct == "spade.roul"_n ||
+        acct == "spade.arcade"_n ||
+        acct == "spade.bj21"_n ||
+        acct == "spade.chess"_n ||
+        acct == "spade.poker"_n ||
+        acct == "spade.cert"_n ||
+        acct == "spade.gov"_n ||
+        acct == "spade.guard"_n ||
+        acct == "spade.l1g"_n ||
+        acct == "spade.htlc"_n ||
+        acct == "spade.migr"_n) {
+        return;
+    }
+
+    int64_t total_staked = 0LL;
+    {
+        external::eosio_voters_table voters("eosio"_n, "eosio"_n.value);
+        auto v_it = voters.find(acct.value);
+        if (v_it != voters.end() && v_it->staked > 0LL) {
+            total_staked += v_it->staked;
+        }
+    }
+    if (total_staked >= sgate.min_consumer_spax_units) return;
+
+    {
+        generators_table gens(get_self(), get_self().value);
+        auto g_it = gens.find(acct.value);
+        if (g_it != gens.end() && !g_it->quarantined && g_it->staked_spx_units > 0LL) {
+            total_staked += g_it->staked_spx_units;
+        }
+        genescrow_table escrows(get_self(), get_self().value);
+        auto e_it = escrows.find(acct.value);
+        if (e_it != escrows.end() && e_it->locked_spx_units > 0LL) {
+            total_staked = std::max(total_staked, e_it->locked_spx_units);
+        }
+    }
+    if (total_staked >= sgate.min_consumer_spax_units) return;
+
+    {
+        bpstakers_table bpst(get_self(), get_self().value);
+        for (const auto& bp : bpst) {
+            stakerdivs_table sdivs(get_self(), bp.bp_account.value);
+            auto sd_it = sdivs.find(acct.value);
+            if (sd_it != sdivs.end() && sd_it->staked_spax > 0LL) {
+                total_staked += sd_it->staked_spax;
+                if (total_staked >= sgate.min_consumer_spax_units) return;
+            }
+        }
+    }
+    {
+        bondvaults_table vaults(get_self(), get_self().value);
+        for (const auto& v : vaults) {
+            bondbackers_table backers(get_self(), v.stick_owner.value);
+            auto b_it = backers.find(acct.value);
+            if (b_it != backers.end() && b_it->backed_spax > 0LL) {
+                total_staked += b_it->backed_spax;
+                if (total_staked >= sgate.min_consumer_spax_units) return;
+            }
+        }
+    }
+    {
+        external::l1_guardians_view_table l1_guards("spade.l1g"_n, "spade.l1g"_n.value);
+        for (const auto& g : l1_guards) {
+            if (g.operator_account == acct && g.status == 0U && g.bond_spx > 0LL) {
+                total_staked += g.bond_spx;
+                if (total_staked >= sgate.min_consumer_spax_units) return;
+            }
+        }
+    }
+    eosio::check(
+        total_staked >= sgate.min_consumer_spax_units,
+        "account must stake SPAX (CPU/NET, BP, Guardian, or Stick Bond Vault) before purchasing or requesting randomness"
+    );
+}
+
 std::vector<uint64_t> qrandom_paradice_contract::select_lafortuna_tickets(
     const qrandom_config&     cfg,
     const eosio::checksum256& anchor_32b,
     uint64_t                  assign_seq,
     size_t                    k_count,
     eosio::time_point_sec     now,
-    std::vector<uint64_t>&    out_expired_zombies
+    std::vector<uint64_t>&    out_expired_zombies,
+    eosio::time_point_sec     max_committed_at
 ) const {
     struct cand_bucket {
         uint64_t key_hi    = 0ULL;
@@ -5278,6 +5439,10 @@ std::vector<uint64_t> qrandom_paradice_contract::select_lafortuna_tickets(
                 if (out_expired_zombies.size() < 64U) {
                     out_expired_zombies.push_back(it->ticket_id);
                 }
+                continue;
+            }
+            if (max_committed_at.sec_since_epoch() > 0U &&
+                it->committed_at.sec_since_epoch() > max_committed_at.sec_since_epoch()) {
                 continue;
             }
             if (!eligible_gen) {
@@ -5321,7 +5486,15 @@ std::vector<uint64_t> qrandom_paradice_contract::select_lafortuna_tickets(
         }
     }
 
-    // Prefer distinct operator_group_id buckets; fall back to distinct (generator_account, chip_id) on cold-start/outage
+    const size_t min_t = std::max<size_t>(MIN_BEACON_DISTINCT_TICKETS, static_cast<size_t>(cfg.threshold_t));
+    if (group_buckets.size() >= min_t) {
+        eosio::check(
+            k_count <= group_buckets.size(),
+            "k_count exceeds distinct active operator groups; cannot force chip-bucket fallback"
+        );
+    }
+
+    // Prefer distinct operator_group_id buckets; fall back to distinct (generator_account, chip_id) ONLY when < min_t groups exist
     std::vector<cand_bucket> buckets = (group_buckets.size() >= k_count)
         ? std::move(group_buckets)
         : std::move(chip_buckets);
@@ -5374,6 +5547,22 @@ void qrandom_paradice_contract::assignbeacon(
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_consumer_spax_stake(cfg, caller);
+
+    {
+        spaxgate_singleton sgate_tbl(get_self(), get_self().value);
+        if (sgate_tbl.exists() && sgate_tbl.get().enforce_two_step_reqbeacon) {
+            const bool allowed_internal_anchor =
+                (caller == cfg.admin_account) ||
+                (caller == cfg.verifier_account) ||
+                (caller == "qntcrank1111"_n) ||
+                (caller == get_self());
+            eosio::check(
+                allowed_internal_anchor,
+                "direct 1-step assignbeacon is retired for external callers; use 2-step reqbeacon -> fulfillreq"
+            );
+        }
+    }
 
     qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
     const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
@@ -5660,6 +5849,7 @@ void qrandom_paradice_contract::drawbeacon(
         });
     }
 
+    const eosio::time_point_sec pb_assigned_at = pb_it->assigned_at;
     pendbeacons.erase(pb_it);
 
     const eosio::checksum256 beacon_digest = compute_qrng_beacon_v2(ticket_seeds_32b, context_32b);
@@ -5684,20 +5874,49 @@ void qrandom_paradice_contract::drawbeacon(
         row.drawn_at           = drawn_now;
     });
 
-    // Latch scheduled jackpot anchors on the very first beacon finalized at or after `due_ts`,
-    // eliminating call-timing grinding even if `beacons` rows are subsequently pruned.
+    {
+        genmeta_table gmeta_bm(get_self(), get_self().value);
+        std::vector<eosio::name> seen_groups;
+        seen_groups.reserve(gen_owners.size());
+        for (const auto& go : gen_owners) {
+            auto gm_it = gmeta_bm.find(go.value);
+            const eosio::name grp = (gm_it != gmeta_bm.end() && gm_it->operator_group_id != eosio::name{})
+                ? gm_it->operator_group_id
+                : go;
+            bool dup = false;
+            for (const auto& sg : seen_groups) {
+                if (sg == grp) { dup = true; break; }
+            }
+            if (!dup) seen_groups.push_back(grp);
+        }
+        beaconmeta_table bmeta(get_self(), get_self().value);
+        bmeta.emplace(get_self(), [&](auto& row) {
+            row.beacon_id            = bid;
+            row.assigned_at          = pb_assigned_at;
+            row.distinct_group_count = static_cast<uint8_t>(std::min<size_t>(255U, seen_groups.size()));
+        });
+    }
+
+    // Latch scheduled jackpot anchors & frozen eligible candidate snapshot ONLY on the very first
+    // beacon whose ticket assignment occurred at or after `due_ts` (`pb_assigned_at >= due_ts`),
+    // closing both pre-due_ts late-reveal steering and post-anchor generator registration grinding.
     {
         jackpots_table jps(get_self(), get_self().value);
         jpanchors_table jpa(get_self(), get_self().value);
+        jpcands_table jpc(get_self(), get_self().value);
         for (auto j_it = jps.begin(); j_it != jps.end(); ++j_it) {
             if (j_it->pool_qrc_units <= 0LL || j_it->cadence_sec == 0U) {
                 continue;
             }
             const uint32_t due_ts = j_it->last_drawn_at.sec_since_epoch() + j_it->cadence_sec;
-            if (drawn_now.sec_since_epoch() < due_ts) {
+            if (pb_assigned_at.sec_since_epoch() < due_ts || drawn_now.sec_since_epoch() < due_ts) {
                 continue;
             }
             auto a_it = jpa.find(static_cast<uint64_t>(j_it->tier_id));
+            const bool need_latch = (a_it == jpa.end()) || (a_it->draw_count != j_it->draw_count);
+            if (!need_latch) {
+                continue;
+            }
             if (a_it == jpa.end()) {
                 jpa.emplace(get_self(), [&](auto& row) {
                     row.tier_id       = j_it->tier_id;
@@ -5706,13 +5925,51 @@ void qrandom_paradice_contract::drawbeacon(
                     row.anchor_digest = beacon_digest;
                     row.latched_at    = drawn_now;
                 });
-            } else if (a_it->draw_count != j_it->draw_count) {
+            } else {
                 jpa.modify(a_it, get_self(), [&](auto& row) {
                     row.draw_count    = j_it->draw_count;
                     row.beacon_id     = bid;
                     row.anchor_digest = beacon_digest;
                     row.latched_at    = drawn_now;
                 });
+            }
+
+            const uint32_t window_start = (due_ts > j_it->cadence_sec) ? (due_ts - j_it->cadence_sec) : 0U;
+            generators_table gens_l(get_self(), get_self().value);
+            genmeta_table gmeta_l(get_self(), get_self().value);
+            genactivity_table gact_l(get_self(), get_self().value);
+            const bool has_act_l = (gact_l.begin() != gact_l.end());
+            std::vector<eosio::name> snap_cands;
+            std::vector<eosio::name> snap_boot;
+            for (const auto& g : gens_l) {
+                if (g.quarantined || g.quality_eff_bps < QUARANTINE_THRESHOLD_BPS) continue;
+                auto gm_it = gmeta_l.find(g.owner.value);
+                if (gm_it != gmeta_l.end() && gm_it->tier != 0U) continue;
+                snap_boot.push_back(g.owner);
+                auto ga_it = gact_l.find(g.owner.value);
+                if (ga_it != gact_l.end() &&
+                    (ga_it->last_available_at.sec_since_epoch() >= window_start ||
+                     ga_it->last_revealed_at.sec_since_epoch() >= window_start)) {
+                    snap_cands.push_back(g.owner);
+                }
+            }
+            if (snap_cands.empty() && !has_act_l) {
+                snap_cands = std::move(snap_boot);
+            }
+            if (!snap_cands.empty()) {
+                auto jc_it = jpc.find(static_cast<uint64_t>(j_it->tier_id));
+                if (jc_it == jpc.end()) {
+                    jpc.emplace(get_self(), [&](auto& row) {
+                        row.tier_id    = j_it->tier_id;
+                        row.draw_count = j_it->draw_count;
+                        row.candidates = snap_cands;
+                    });
+                } else {
+                    jpc.modify(jc_it, get_self(), [&](auto& row) {
+                        row.draw_count = j_it->draw_count;
+                        row.candidates = snap_cands;
+                    });
+                }
             }
         }
     }
@@ -6565,6 +6822,7 @@ void qrandom_paradice_contract::swapqrc(
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_consumer_spax_stake(cfg, trader);
 
     eosio::check(min_out.is_valid() && min_out.amount > 0LL, "min_out must be positive");
     credledger_table cled(get_self(), get_self().value);
@@ -6910,6 +7168,7 @@ void qrandom_paradice_contract::reqbeacon(
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    require_consumer_spax_stake(cfg, caller);
 
     const size_t min_t = std::max<size_t>(MIN_BEACON_DISTINCT_TICKETS, static_cast<size_t>(cfg.threshold_t));
     eosio::check(
@@ -6968,9 +7227,9 @@ void qrandom_paradice_contract::fulfillreq(
     eosio::check(r_it != reqs.end(), "pending reqbeacon not found");
 
     beacons_table beacons(get_self(), get_self().value);
-    auto b_it = beacons.find(r_it->min_after_beacon_id);
+    auto b_start = beacons.lower_bound(r_it->min_after_beacon_id);
     eosio::check(
-        b_it != beacons.end() && b_it->beacon_digest != eosio::checksum256{},
+        b_start != beacons.end() && b_start->beacon_digest != eosio::checksum256{},
         "fulfillreq requires post-request anchor beacon to be finalized first"
     );
 
@@ -6981,8 +7240,54 @@ void qrandom_paradice_contract::fulfillreq(
 
     const eosio::time_point_sec now = now_sec();
     std::vector<uint64_t> expired_zombie_ids;
-    const std::vector<uint64_t> ticket_ids = select_lafortuna_tickets(
-        cfg, b_it->beacon_digest, assign_seq, static_cast<size_t>(r_it->k_count), now, expired_zombie_ids
+    std::vector<uint64_t> ticket_ids;
+    bool found_pre_anchor_shelf = false;
+    for (auto b_it = b_start; b_it != beacons.end(); ++b_it) {
+        if (b_it->beacon_digest == eosio::checksum256{}) {
+            continue;
+        }
+        // Check whether at least `k_count` distinct buckets existed on or before `b_it->drawn_at`
+        entropytickets_table tks_chk(get_self(), get_self().value);
+        generators_table gens_chk(get_self(), get_self().value);
+        genmeta_table gm_chk(get_self(), get_self().value);
+        auto by_cs = tks_chk.get_index<"bychipstatus"_n>();
+        const uint8_t avail_st = static_cast<uint8_t>(ticket_status_enum::AVAILABLE);
+        size_t pre_anchor_chips = 0U;
+        for (auto g_it = gens_chk.begin(); g_it != gens_chk.end(); ++g_it) {
+            auto gm_it = gm_chk.find(g_it->owner.value);
+            if (g_it->quarantined || (gm_it != gm_chk.end() && gm_it->tier != 0U)) continue;
+            const uint128_t cs_key =
+                (static_cast<uint128_t>(avail_st) << 64U) | static_cast<uint128_t>(g_it->chip_id);
+            for (auto it = by_cs.lower_bound(cs_key);
+                 it != by_cs.end() && it->status == avail_st && it->chip_id == g_it->chip_id;
+                 ++it) {
+                if (it->generator_account == g_it->owner &&
+                    !it->beacon_consumed &&
+                    it->context_id == 0ULL &&
+                    now.sec_since_epoch() <= it->reveal_deadline.sec_since_epoch() &&
+                    it->committed_at.sec_since_epoch() <= b_it->drawn_at.sec_since_epoch()) {
+                    ++pre_anchor_chips;
+                    break;
+                }
+            }
+        }
+        if (pre_anchor_chips >= static_cast<size_t>(r_it->k_count)) {
+            ticket_ids = select_lafortuna_tickets(
+                cfg,
+                b_it->beacon_digest,
+                assign_seq,
+                static_cast<size_t>(r_it->k_count),
+                now,
+                expired_zombie_ids,
+                b_it->drawn_at
+            );
+            found_pre_anchor_shelf = true;
+            break;
+        }
+    }
+    eosio::check(
+        found_pre_anchor_shelf,
+        "fulfillreq requires >= k_count AVAILABLE tickets committed at or before a finalized post-request anchor beacon"
     );
 
     entropytickets_table tickets(get_self(), get_self().value);
@@ -7041,7 +7346,7 @@ void qrandom_paradice_contract::fulfillreq(
     reqs.erase(r_it);
 
     pendbeacons_table pendbeacons(get_self(), request_owner.value);
-    pendbeacons.emplace(get_self(), [&](auto& row) {
+    pendbeacons.emplace(caller, [&](auto& row) {
         row.context_id  = context_id;
         row.caller      = request_owner;
         row.ticket_ids  = ticket_ids;
@@ -7049,6 +7354,128 @@ void qrandom_paradice_contract::fulfillreq(
         row.assigned_at = now;
         row.drawn       = false;
     });
+}
+
+void qrandom_paradice_contract::cancelreq(
+    eosio::name caller,
+    uint64_t    context_id
+) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+
+    beaconreqs_table reqs(get_self(), caller.value);
+    auto r_it = reqs.find(context_id);
+    eosio::check(r_it != reqs.end(), "pending reqbeacon not found");
+
+    const eosio::time_point_sec now = now_sec();
+    eosio::check(
+        now.sec_since_epoch() >= r_it->requested_at.sec_since_epoch() + TICKET_AVAILABLE_TTL_SEC,
+        "reqbeacon cancellation timeout (3600s) has not yet elapsed"
+    );
+
+    const uint64_t total_credits = static_cast<uint64_t>(r_it->k_count);
+    const uint64_t paid_refund = static_cast<uint64_t>(
+        (static_cast<__uint128_t>(total_credits) * static_cast<__uint128_t>(r_it->paid_ratio_bps) + 5000ULL) / 10000ULL
+    );
+    const uint64_t promo_refund = (total_credits > paid_refund) ? (total_credits - paid_refund) : 0ULL;
+    reqs.erase(r_it);
+
+    if (paid_refund > 0ULL) {
+        credits_table creds(get_self(), get_self().value);
+        auto c_it = creds.find(caller.value);
+        if (c_it == creds.end()) {
+            creds.emplace(caller, [&](auto& row) {
+                row.owner           = caller;
+                row.balance_credits = paid_refund;
+                row.lifetime_issued = paid_refund;
+                row.expires_at      = eosio::time_point_sec(0U);
+            });
+        } else {
+            creds.modify(c_it, eosio::same_payer, [&](auto& row) {
+                row.balance_credits += paid_refund;
+            });
+        }
+    }
+    if (promo_refund > 0ULL) {
+        promocreds_table pcreds(get_self(), get_self().value);
+        auto p_it = pcreds.find(caller.value);
+        if (p_it == pcreds.end()) {
+            pcreds.emplace(caller, [&](auto& row) {
+                row.owner                 = caller;
+                row.promo_balance_credits = promo_refund;
+                row.lifetime_promo_issued = promo_refund;
+                row.expires_at            = eosio::time_point_sec(0U);
+            });
+        } else {
+            pcreds.modify(p_it, eosio::same_payer, [&](auto& row) {
+                row.promo_balance_credits += promo_refund;
+            });
+        }
+    }
+}
+
+void qrandom_paradice_contract::setspaxgate(
+    bool    enforce_guardian_spax_bond,
+    int64_t min_guardian_spax_units,
+    bool    enforce_consumer_spax_stake,
+    int64_t min_consumer_spax_units,
+    bool    enforce_two_step_reqbeacon
+) {
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        has_auth(cfg.admin_account) || has_auth(get_self()),
+        "setspaxgate requires admin_account or contract authority"
+    );
+    eosio::check(
+        min_guardian_spax_units >= 0LL && min_consumer_spax_units >= 0LL,
+        "spaxgate minimum thresholds cannot be negative"
+    );
+
+    spaxgate_singleton sgate_tbl(get_self(), get_self().value);
+    spax_stake_gate_row row{};
+    row.enforce_guardian_spax_bond  = enforce_guardian_spax_bond;
+    row.min_guardian_spax_units     = min_guardian_spax_units;
+    row.enforce_consumer_spax_stake = enforce_consumer_spax_stake;
+    row.min_consumer_spax_units     = min_consumer_spax_units;
+    row.enforce_two_step_reqbeacon  = enforce_two_step_reqbeacon;
+    sgate_tbl.set(row, get_self());
+}
+
+void qrandom_paradice_contract::prunebpstkr(eosio::name bp_account) {
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        has_auth(cfg.admin_account) || has_auth(get_self()),
+        "prunebpstkr requires admin_account or contract authority"
+    );
+
+    {
+        external::eosio_producers_table prods_tbl("eosio"_n, "eosio"_n.value);
+        if (prods_tbl.begin() != prods_tbl.end()) {
+            eosio::check(
+                prods_tbl.find(bp_account.value) == prods_tbl.end(),
+                "cannot prune an active registered producer from bpstakers"
+            );
+        }
+    }
+
+    bpstakers_table bpst(get_self(), get_self().value);
+    auto bp_it = bpst.find(bp_account.value);
+    eosio::check(bp_it != bpst.end(), "bp_account not found in bpstakers");
+    eosio::check(
+        bp_it->total_staked_spax == 0LL &&
+        bp_it->unclaimed_bp_qrc == 0LL &&
+        bp_it->unclaimed_bp_spax == 0LL,
+        "cannot prune bpstakers row with non-zero stake or unclaimed rewards"
+    );
+
+    stakerdivs_table sdivs(get_self(), bp_account.value);
+    eosio::check(sdivs.begin() == sdivs.end(), "cannot prune bpstakers row with existing stakerdivs rows");
+    bpst.erase(bp_it);
 }
 
 void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id) {
@@ -7104,11 +7531,26 @@ void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id)
         "no eligible non-quarantined generators with active ticket readiness in jackpot window"
     );
 
-    qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
-    const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
-    eosio::checksum256 anchor = (cfg2.latest_beacon_digest != eosio::checksum256{})
-        ? cfg2.latest_beacon_digest
-        : cfg.chain_id;
+    jpcands_table jpc(get_self(), get_self().value);
+    auto jc_it = jpc.find(static_cast<uint64_t>(tier_id));
+    if (jc_it != jpc.end() && jc_it->draw_count == j_it->draw_count && !jc_it->candidates.empty()) {
+        generators_table gens_chk(get_self(), get_self().value);
+        std::vector<eosio::name> live_latched;
+        live_latched.reserve(jc_it->candidates.size());
+        for (const auto& cand : jc_it->candidates) {
+            auto g_it = gens_chk.find(cand.value);
+            if (g_it != gens_chk.end() && !g_it->quarantined && g_it->quality_eff_bps >= QUARANTINE_THRESHOLD_BPS) {
+                live_latched.push_back(cand);
+            }
+        }
+        if (!live_latched.empty()) {
+            cands = std::move(live_latched);
+        }
+        jpc.erase(jc_it);
+    }
+
+    eosio::checksum256 anchor{};
+    bool has_post_due_anchor = false;
 
     jpanchors_table jpa(get_self(), get_self().value);
     auto jpa_it = jpa.find(static_cast<uint64_t>(tier_id));
@@ -7116,25 +7558,29 @@ void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id)
         jpa_it->draw_count == j_it->draw_count &&
         jpa_it->anchor_digest != eosio::checksum256{}) {
         anchor = jpa_it->anchor_digest;
+        has_post_due_anchor = true;
         jpa.erase(jpa_it);
     } else {
         beacons_table beacons(get_self(), get_self().value);
-        if (beacons.begin() != beacons.end()) {
-            bool found_post_due_beacon = false;
-            for (auto b_it = beacons.begin(); b_it != beacons.end(); ++b_it) {
-                if (b_it->drawn_at.sec_since_epoch() >= due_ts &&
-                    b_it->beacon_digest != eosio::checksum256{}) {
-                    anchor = b_it->beacon_digest;
-                    found_post_due_beacon = true;
-                    break;
-                }
+        beaconmeta_table bmeta(get_self(), get_self().value);
+        for (auto b_it = beacons.begin(); b_it != beacons.end(); ++b_it) {
+            if (b_it->beacon_digest == eosio::checksum256{} ||
+                b_it->drawn_at.sec_since_epoch() < due_ts) {
+                continue;
             }
-            eosio::check(
-                found_post_due_beacon,
-                "drawjackpot requires a beacon drawn at or after jackpot due_ts"
-            );
+            auto bm_it = bmeta.find(b_it->beacon_id);
+            if (bm_it != bmeta.end() && bm_it->assigned_at.sec_since_epoch() < due_ts) {
+                continue;
+            }
+            anchor = b_it->beacon_digest;
+            has_post_due_anchor = true;
+            break;
         }
     }
+    eosio::check(
+        has_post_due_anchor,
+        "drawjackpot requires a beacon assigned and finalized at or after jackpot due_ts"
+    );
 
     const auto anc_arr = anchor.extract_as_byte_array();
     uint8_t jp_buf[20U + 32U + 1U + 8U] = {0U};

@@ -125,6 +125,15 @@ inline bool table_has_unrevealed_shoe(eosio::name self, uint64_t table_id) {
     return false;
 }
 
+template <typename Perm>
+inline bool check_explicit_perm_has_auth_bj(const Perm& perm) {
+    if constexpr (sp8de_game_sdk::detail_session_perm::has_perm_level_has_auth<Perm>::value) {
+        return eosio::has_auth(perm);
+    }
+    (void)perm;
+    return false;
+}
+
 } // namespace
 
 void sp8de_blackjack_contract::require_bj_gameplay_auth(
@@ -135,8 +144,53 @@ void sp8de_blackjack_contract::require_bj_gameplay_auth(
 ) {
     eosio::require_auth(player);
     sessions_table sess(get_self(), get_self().value);
+    const auto now = now_sec_bj();
+
+    const bool active_explicit = check_explicit_perm_has_auth_bj(eosio::permission_level{player, "active"_n});
+
+    if (wager_spx > 0LL && perm_bit == sp8de_game_sdk::SESS_PERM_CARD_PLAY && !active_explicit && table_id > 0ULL) {
+        auto by_pt = sess.get_index<"byplayertbl"_n>();
+        const __uint128_t exact_key =
+            (static_cast<__uint128_t>(player.value) << 64U) | static_cast<__uint128_t>(table_id);
+
+        uint64_t matched_id = 0ULL;
+        bool     found      = false;
+        sp8de_game_sdk::arcade_session_row cached{};
+        for (auto it = by_pt.lower_bound(exact_key); it != by_pt.end() && it->by_player_table() == exact_key; ++it) {
+            if (it->status == sp8de_game_sdk::SESSION_STATUS_ACTIVE) {
+                cached     = *it;
+                matched_id = it->session_id;
+                found      = true;
+                break;
+            }
+        }
+        if (found) {
+            const bool invariants_ok =
+                (cached.transfer_rights == 0U) &&
+                (cached.ttl_sec >= 1U && cached.ttl_sec <= sp8de_game_sdk::MAX_SPADE_PLAY_TTL_SEC) &&
+                ((cached.allowed_actions_mask & sp8de_game_sdk::SESS_FORBIDDEN_RIGHTS_MASK) == 0U);
+            const bool not_expired    = (now < cached.expires_at);
+            const bool action_allowed = ((cached.allowed_actions_mask & perm_bit) != 0U);
+            const int64_t eff_cum_cap = (cached.max_cumulative_wager_spx > 0LL)
+                ? cached.max_cumulative_wager_spx
+                : cached.max_bet_spx;
+            const bool budget_ok =
+                (wager_spx <= cached.max_bet_spx) &&
+                (eff_cum_cap >= wager_spx && cached.cumulative_wagered_spx <= eff_cum_cap - wager_spx);
+
+            if (invariants_ok && not_expired && action_allowed && budget_ok) {
+                auto sit = sess.find(matched_id);
+                eosio::check(sit != sess.end(), "session row disappeared");
+                sess.modify(sit, eosio::same_payer, [&](auto& row) {
+                    row.cumulative_wagered_spx += wager_spx;
+                });
+                return;
+            }
+        }
+    }
+
     sp8de_game_sdk::authorize_gameplay_action(
-        sess, player, table_id, perm_bit, wager_spx, now_sec_bj()
+        sess, player, table_id, perm_bit, wager_spx, now
     );
 }
 
@@ -154,7 +208,14 @@ void sp8de_blackjack_contract::on_transfer(
     const auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "sp8de_blackjack is paused");
     eosio::check(get_first_receiver() == cfg.spx_token_contract, "unexpected token contract");
-    eosio::check(quantity.symbol == SPX_SYMBOL, "only 4,SPX deposits accepted");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL),
+        "deposit symbol must match active core symbol (4,SPAX)"
+    );
     eosio::check(quantity.is_valid() && quantity.amount >= sp8de_game_sdk::MIN_ARCADE_STAKE_UNITS, "deposit too small");
     eosio::check(memo.size() <= 128U, "transfer memo exceeds 128 bytes");
 
@@ -417,7 +478,7 @@ void sp8de_blackjack_contract::activateshoe(
     eosio::require_auth(eosio::permission_level{dealer, "active"_n});
     blackjack_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_blackjack not initialized");
-    const auto cfg = cfg_tbl.get();
+    auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "sp8de_blackjack is paused");
     eosio::check(!sp8de_game_sdk::is_zero_bytes_sdk(h_shoe.data(), 32U), "h_shoe Merkle root cannot be zero");
 
@@ -432,6 +493,20 @@ void sp8de_blackjack_contract::activateshoe(
     eosio::check(t_it != tbls.end() && t_it->active, "blackjack table not active");
 
     auto updated_policy = t_it->entropy_policy;
+    if (updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_PUBLIC_REP ||
+        updated_policy.entropy_mode == sp8de_game_sdk::ENTROPY_MODE_HYBRID_PUB_FRIENDS) {
+        symcfg2_singleton sc_tbl(get_self(), get_self().value);
+        const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+        const int64_t rake_before = cfg.accrued_rake_spx;
+        sp8de_game_sdk::consume_or_refill_utility_credits(
+            cfg.qrandom_contract, cfg.spx_token_contract, get_self(), dealer, 1ULL,
+            shoe_id, sc.auto_refill_enabled, sc.min_credit_watermark, sc.refill_spax_units,
+            sc.migrated_to_spax, cfg.accrued_rake_spx
+        );
+        if (cfg.accrued_rake_spx != rake_before) {
+            cfg_tbl.set(cfg, get_self());
+        }
+    }
     const eosio::checksum256 n_pool = sp8de_game_sdk::resolve_table_entropy_draw(
         cfg.qrandom_contract,
         get_self(),
@@ -503,15 +578,11 @@ void sp8de_blackjack_contract::deal_bj_internal(
             "chain_id must be configured via setchainid before dealbjs"
         );
         sessions_table sess(get_self(), get_self().value);
-        const uint64_t session_id = sp8de_game_sdk::lookup_active_session_id(sess, player, s_it->table_id);
         const auto payload_hash = sp8de_game_sdk::compute_bj_deal_payload_hash_v1(shoe_id, wager_spx);
-        const auto action_digest = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-            cfg.chain_id, get_self(), player, s_it->table_id, session_id,
-            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, payload_hash
-        );
-        sp8de_game_sdk::authorize_signed_session_action(
-            sess, player, s_it->table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET,
-            wager_spx, now_sec_bj(), action_digest, session_sig_r1
+        sp8de_game_sdk::authorize_signed_gameplay_action(
+            sess, cfg.chain_id, get_self(), player, s_it->table_id,
+            sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, now_sec_bj(),
+            payload_hash, session_sig_r1
         );
     } else {
         require_bj_gameplay_auth(player, s_it->table_id, sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx);
@@ -1235,7 +1306,15 @@ void sp8de_blackjack_contract::withdraw(eosio::name player, eosio::asset quantit
     blackjack_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_blackjack not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol withdraw asset"
+    );
 
     debit_balance_bj(get_self(), player, quantity.amount);
 
@@ -1252,7 +1331,15 @@ void sp8de_blackjack_contract::withdrawlp(eosio::name owner, uint64_t table_id, 
     blackjack_config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "sp8de_blackjack not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(quantity.symbol == SPX_SYMBOL && quantity.is_valid() && quantity.amount > 0LL, "invalid SPX LP withdraw asset");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    eosio::check(
+        (sc.migrated_to_spax
+            ? (quantity.symbol == SPAX_SYMBOL)
+            : (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL)) &&
+            quantity.is_valid() && quantity.amount > 0LL,
+        "invalid active core symbol LP withdraw asset"
+    );
 
     bj_tables_table tbls(get_self(), get_self().value);
     auto t_it = tbls.find(table_id);
@@ -1296,11 +1383,15 @@ void sp8de_blackjack_contract::claimrake(eosio::name admin) {
     cfg.accrued_rake_spx = 0LL;
     cfg_tbl.set(cfg, get_self());
 
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
         cfg.spx_token_contract,
         "transfer"_n,
-        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, SPX_SYMBOL), std::string("blackjack protocol rake"))
+        std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, core_sym), std::string("blackjack protocol rake"))
     ).send();
 }
 
@@ -1310,6 +1401,40 @@ void sp8de_blackjack_contract::evbjhand(bj_hand_settle_event /*payload*/) {
 
 void sp8de_blackjack_contract::evshoesettle(bj_shoe_verify_event /*payload*/) {
     eosio::require_auth(get_self());
+}
+
+void sp8de_blackjack_contract::migratesym(eosio::name caller) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    blackjack_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_blackjack not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "migratesym requires admin authority");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.migrated_to_spax      = true;
+    sc.active_core_symbol    = SPAX_SYMBOL;
+    sc.active_utility_symbol = QRC_SYMBOL;
+    sc_tbl.set(sc, get_self());
+}
+
+void sp8de_blackjack_contract::setautorefil(
+    eosio::name caller,
+    bool        enabled,
+    uint64_t    min_watermark,
+    int64_t     refill_spax_units
+) {
+    eosio::require_auth(eosio::permission_level{caller, "active"_n});
+    blackjack_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_blackjack not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(caller == cfg.admin_account || caller == get_self(), "setautorefil requires admin authority");
+    eosio::check(refill_spax_units > 0LL, "refill_spax_units must be positive");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.auto_refill_enabled  = enabled;
+    sc.min_credit_watermark = min_watermark;
+    sc.refill_spax_units    = refill_spax_units;
+    sc_tbl.set(sc, get_self());
 }
 
 } // namespace sp8de_blackjack

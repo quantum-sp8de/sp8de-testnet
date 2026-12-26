@@ -298,6 +298,7 @@ HIGH_VALUE_ACTIONS: FrozenSet[str] = frozenset(
         "withdrawlp",
         "wdgenescrow",
         "wdcredescrow",
+        "reggenhw2",
         "rekeygen",
         "claimunbond",
         "requnbond",
@@ -1157,6 +1158,7 @@ class SealedHardwareEnclave:
         serial: int | str = 310001,
         ca_signer: Optional[ProtocolCASigner] = None,
         deterministic_test_seed: Optional[bytes] = None,
+        qrng_seed_material: Optional[bytes] = None,
         allowlist_policy: Optional[Mapping[str, FrozenSet[str]]] = None,
         qcicada_device: Optional[Any] = None,
         host_enclave_entropy: Optional[bytes] = None,
@@ -1292,11 +1294,14 @@ class SealedHardwareEnclave:
             for c_k, acts_v in allowlist_policy.items():
                 active_tier_policy[c_k] = frozenset(active_tier_policy.get(c_k, frozenset())) | frozenset(acts_v)
         owner_tier_policy: Dict[str, FrozenSet[str]] = dict(OWNER_PERMISSION_ALLOWLIST)
-        qrng_seed_material = (
-            hashlib.sha256(b"SP8DE_CI_QRNG_STREAM:" + bytes(deterministic_test_seed)).digest()
-            if deterministic_test_seed is not None
-            else None
-        )
+        if qrng_seed_material is not None:
+            qrng_seed_material = bytes(qrng_seed_material)
+            if len(qrng_seed_material) < 32:
+                raise ValueError("qrng_seed_material must be >= 32 bytes")
+        elif deterministic_test_seed is not None:
+            qrng_seed_material = hashlib.sha256(
+                b"SP8DE_CI_QRNG_STREAM:" + bytes(deterministic_test_seed)
+            ).digest()
 
         self._seq_num = 0
         self._health_counters: Dict[str, Any] = {
@@ -1465,8 +1470,12 @@ class SealedHardwareEnclave:
                     chunks.append(bytes(q_chunk))
                     rem -= len(q_chunk)
                 raw = b"".join(chunks)[:num_bytes]
-            else:
+            elif ci_mock:
                 raw = os.urandom(num_bytes)
+            else:
+                raise HardwareUnavailableError(
+                    "Physical QCicada QRNG device is unavailable; software os.urandom fallback is forbidden"
+                )
 
             msg = pack_qcicada_submission_v1_message(
                 self._owner_account, self._serial_int, seq_no, raw
@@ -1817,49 +1826,48 @@ class SealedHardwareEnclave:
 
             unpacked_actions_meta: Optional[List[Dict[str, Any]]] = None
             if not domain_tag and not any(raw_in.startswith(pfx) for pfx in ALLOWED_OFFCHAIN_DOMAIN_PREFIXES):
-                if len(raw_in) >= 64:
-                    # CUST-01: Unpack binary Antelope signing_buffer & enforce policy on EVERY action!
-                    unpacked_tx = unpack_antelope_signing_buffer(raw_in, expected_chain_id_32b=eff_chain_id)
-                    if "contract" in p and outer_contract != unpacked_tx.actions[0].account:
-                        raise SessionPolicyViolationError(
-                            f"Outer JSON contract {outer_contract!r} contradicts binary action[0] {unpacked_tx.actions[0].account!r}"
-                        )
-                    if "action" in p and outer_action != unpacked_tx.actions[0].name:
-                        raise SessionPolicyViolationError(
-                            f"Outer JSON action {outer_action!r} contradicts binary action[0] {unpacked_tx.actions[0].name!r}"
-                        )
-                    unpacked_actions_meta = []
-                    for u_act in unpacked_tx.actions:
-                        for u_auth in u_act.authorization:
-                            if "permission" in p and len(unpacked_tx.actions) == 1 and len(u_act.authorization) == 1:
-                                if outer_perm != u_auth.permission:
-                                    raise SessionPolicyViolationError(
-                                        f"Outer JSON permission {outer_perm!r} contradicts binary authorization {u_auth.permission!r}"
-                                    )
-                            with self._lock:
-                                # Enforce default-deny policy on EVERY binary action + authorization!
-                                pass
-                            # Direct policy check via self.sign on primary action below + extra actions here:
-                        unpacked_actions_meta.append(
-                            {
-                                "account": u_act.account,
-                                "name": u_act.name,
-                                "authorization": [
-                                    {"actor": a.actor, "permission": a.permission} for a in u_act.authorization
-                                ],
-                            }
-                        )
-                    # Verify policy across ALL actions & authorizations before signing!
-                    for u_act in unpacked_tx.actions:
-                        for u_auth in u_act.authorization:
-                            self._verify_action_policy_only(u_act.account, u_act.name, u_auth.permission)
-                    outer_contract = unpacked_tx.actions[0].account
-                    outer_action = unpacked_tx.actions[0].name
-                    outer_perm = unpacked_tx.actions[0].authorization[0].permission
-                elif len(raw_in) == 32 and any(b < 0x20 or b > 0x7E for b in raw_in):
+                if len(raw_in) < 64:
                     raise SessionPolicyViolationError(
-                        "Raw untagged 32-byte binary digest is forbidden over external RPC without SP8DE_ domain tag"
+                        "Untagged payload < 64 bytes is forbidden over external RPC without an approved SP8DE_ domain tag"
                     )
+                # CUST-01: Unpack binary Antelope signing_buffer & enforce policy + owner actor on EVERY action!
+                unpacked_tx = unpack_antelope_signing_buffer(raw_in, expected_chain_id_32b=eff_chain_id)
+                if "contract" in p and outer_contract != unpacked_tx.actions[0].account:
+                    raise SessionPolicyViolationError(
+                        f"Outer JSON contract {outer_contract!r} contradicts binary action[0] {unpacked_tx.actions[0].account!r}"
+                    )
+                if "action" in p and outer_action != unpacked_tx.actions[0].name:
+                    raise SessionPolicyViolationError(
+                        f"Outer JSON action {outer_action!r} contradicts binary action[0] {unpacked_tx.actions[0].name!r}"
+                    )
+                unpacked_actions_meta = []
+                for u_act in unpacked_tx.actions:
+                    for u_auth in u_act.authorization:
+                        if self._owner_account and u_auth.actor != self._owner_account:
+                            raise SessionPolicyViolationError(
+                                f"Binary action authorization actor {u_auth.actor!r} does not match enclave owner {self._owner_account!r}"
+                            )
+                        if "permission" in p and len(unpacked_tx.actions) == 1 and len(u_act.authorization) == 1:
+                            if outer_perm != u_auth.permission:
+                                raise SessionPolicyViolationError(
+                                    f"Outer JSON permission {outer_perm!r} contradicts binary authorization {u_auth.permission!r}"
+                                )
+                    unpacked_actions_meta.append(
+                        {
+                            "account": u_act.account,
+                            "name": u_act.name,
+                            "authorization": [
+                                {"actor": a.actor, "permission": a.permission} for a in u_act.authorization
+                            ],
+                        }
+                    )
+                # Verify policy across ALL actions & authorizations before signing!
+                for u_act in unpacked_tx.actions:
+                    for u_auth in u_act.authorization:
+                        self._verify_action_policy_only(u_act.account, u_act.name, u_auth.permission)
+                outer_contract = unpacked_tx.actions[0].account
+                outer_action = unpacked_tx.actions[0].name
+                outer_perm = unpacked_tx.actions[0].authorization[0].permission
 
             res = self.sign(
                 raw_in,
@@ -1952,6 +1960,47 @@ class _ThreadingLoopbackTCPServer(socketserver.ThreadingMixIn, socketserver.TCPS
     daemon_threads = True
 
 
+def _prepare_private_unix_socket_path(pipe_address: Optional[str] = None) -> str:
+    """Resolve and harden a Unix domain socket path inside a mode-0700 runtime directory."""
+    if pipe_address is None:
+        uid = os.getuid() if hasattr(os, "getuid") else os.getpid()
+        xdg_rt = os.environ.get("XDG_RUNTIME_DIR", "").strip()
+        rt_base = Path(xdg_rt) if (xdg_rt and os.path.isdir(xdg_rt)) else Path("/tmp")
+        rt_dir = rt_base / f"sp8de_hw_daemon_{uid}"
+        rt_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if rt_dir.is_symlink():
+            raise HardwareSecurityPolicyError(
+                f"Refusing symlinked Unix socket runtime directory: {rt_dir}"
+            )
+        os.chmod(rt_dir, 0o700)
+        if os.name != "nt":
+            st = rt_dir.stat()
+            if hasattr(os, "getuid") and st.st_uid != os.getuid():
+                raise HardwareSecurityPolicyError(
+                    f"Unix socket runtime directory {rt_dir} is not owned by current UID"
+                )
+            if stat.S_IMODE(st.st_mode) & 0o077:
+                raise HardwareSecurityPolicyError(
+                    f"Unix socket runtime directory {rt_dir} has insecure mode {oct(stat.S_IMODE(st.st_mode))}; require 0700"
+                )
+        return str(rt_dir / f"sp8de_hw_daemon_{os.getpid()}_{secrets.token_hex(4)}.sock")
+
+    sock_path = Path(pipe_address)
+    parent = sock_path.parent
+    if os.name != "nt":
+        if parent in (Path("/tmp"), Path("/var/tmp"), Path("/dev/shm")):
+            raise HardwareSecurityPolicyError(
+                f"Refusing Unix socket directly in shared directory {str(parent)!r}; place it inside a mode-0700 runtime directory"
+            )
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if parent.is_symlink():
+            raise HardwareSecurityPolicyError(
+                f"Refusing symlinked Unix socket parent directory: {parent}"
+            )
+        os.chmod(parent, 0o700)
+    return str(sock_path)
+
+
 class HardwareDaemonIPCServer:
     """Hosts a `SealedHardwareEnclave` over loopback (`127.0.0.1`), OS Named Pipe / Unix Socket, or in-process."""
 
@@ -1979,12 +2028,17 @@ class HardwareDaemonIPCServer:
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
 
-        if pipe_address is not None:
-            self._pipe_address = pipe_address
-        elif os.name == "nt":
-            self._pipe_address = rf"\\.\pipe\sp8de_hw_daemon_{os.getpid()}_{secrets.token_hex(4)}"
+        if os.name == "nt":
+            self._pipe_address = (
+                pipe_address
+                if pipe_address is not None
+                else rf"\\.\pipe\sp8de_hw_daemon_{os.getpid()}_{secrets.token_hex(4)}"
+            )
+        elif transport == "pipe" or pipe_address is not None:
+            self._pipe_address = _prepare_private_unix_socket_path(pipe_address)
         else:
-            self._pipe_address = f"/tmp/sp8de_hw_daemon_{os.getpid()}_{secrets.token_hex(4)}.sock"
+            uid = os.getuid() if hasattr(os, "getuid") else os.getpid()
+            self._pipe_address = f"/tmp/sp8de_hw_daemon_{uid}/sp8de_hw_daemon_{os.getpid()}_{secrets.token_hex(4)}.sock"
 
     @property
     def auth_key(self) -> bytes:
@@ -2037,6 +2091,8 @@ class HardwareDaemonIPCServer:
 
         if self.transport == "pipe":
             family = "AF_PIPE" if os.name == "nt" else "AF_UNIX"
+            if os.name != "nt":
+                self._pipe_address = _prepare_private_unix_socket_path(self._pipe_address)
             self._pipe_listener = PipeListener(self._pipe_address, family=family, authkey=self._auth_key)
             if os.name != "nt" and os.path.exists(self._pipe_address):
                 os.chmod(self._pipe_address, 0o600)

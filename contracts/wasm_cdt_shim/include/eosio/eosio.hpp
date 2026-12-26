@@ -571,6 +571,9 @@ public:
 
     multi_index(name code, uint64_t scope) noexcept : _code(code), _scope(scope) {}
 
+    name get_code() const noexcept { return _code; }
+    uint64_t get_scope() const noexcept { return _scope; }
+
     iterator end() const {
         return iterator(this, intrinsics::env_db_end_i64(_code.value, _scope, primary_table_id()));
     }

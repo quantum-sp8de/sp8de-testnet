@@ -1,0 +1,271 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "agent_policy_row",
+      "base": "",
+      "fields": [
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "max_tx_units", "type": "uint64"},
+        {"name": "max_epoch_units", "type": "uint64"},
+        {"name": "epoch_duration_sec", "type": "uint32"},
+        {"name": "epoch_start_sec", "type": "uint32"},
+        {"name": "epoch_spent_units", "type": "uint64"},
+        {"name": "velocity_max_per_min", "type": "uint16"},
+        {"name": "window_min_sec", "type": "uint32"},
+        {"name": "window_tx_count", "type": "uint16"},
+        {"name": "allowed_chains_mask", "type": "uint8"},
+        {"name": "allowed_targets_root", "type": "checksum256"}
+      ]
+    },
+    {
+      "name": "agent_wallet_row",
+      "base": "",
+      "fields": [
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "owner_account", "type": "name"},
+        {"name": "enclave_p256_pubkey", "type": "public_key"},
+        {"name": "eth_smart_account_20b", "type": "bytes"},
+        {"name": "btc_taproot_xonly_32b", "type": "checksum256"},
+        {"name": "last_intent_nonce", "type": "uint64"},
+        {"name": "status", "type": "uint8"},
+        {"name": "pending_recovery_pubkey", "type": "public_key"},
+        {"name": "recovery_unlock_at", "type": "time_point_sec"}
+      ]
+    },
+    {
+      "name": "authintent",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "intent_nonce", "type": "uint64"},
+        {"name": "chain_tag", "type": "uint8"},
+        {"name": "amount_units", "type": "uint64"},
+        {"name": "target_bytes", "type": "bytes"},
+        {"name": "selector_4b", "type": "uint32"},
+        {"name": "calldata_hash", "type": "checksum256"},
+        {"name": "merkle_proof", "type": "checksum256[]"},
+        {"name": "enclave_sig", "type": "signature"}
+      ]
+    },
+    {
+      "name": "authutxoint",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "intent_nonce", "type": "uint64"},
+        {"name": "chain_tag", "type": "uint8"},
+        {"name": "tx_version", "type": "uint32"},
+        {"name": "tx_locktime", "type": "uint32"},
+        {"name": "spend_input_index", "type": "uint32"},
+        {"name": "prevouts", "type": "utxo_prevout[]"},
+        {"name": "outputs", "type": "utxo_txout[]"},
+        {"name": "merkle_proof", "type": "checksum256[]"},
+        {"name": "enclave_sig", "type": "signature"}
+      ]
+    },
+    {
+      "name": "cancelcfg",
+      "base": "",
+      "fields": [
+        {"name": "admin", "type": "name"}
+      ]
+    },
+    {
+      "name": "evintentok",
+      "base": "",
+      "fields": [
+        {"name": "payload", "type": "intent_approved_event"}
+      ]
+    },
+    {
+      "name": "execcfg",
+      "base": "",
+      "fields": [
+        {"name": "admin", "type": "name"}
+      ]
+    },
+    {
+      "name": "execrecover",
+      "base": "",
+      "fields": [
+        {"name": "owner", "type": "name"},
+        {"name": "agent_id", "type": "uint64"}
+      ]
+    },
+    {
+      "name": "guard_config",
+      "base": "",
+      "fields": [
+        {"name": "admin_account", "type": "name"},
+        {"name": "chain_id", "type": "checksum256"},
+        {"name": "recovery_delay_sec", "type": "uint32"},
+        {"name": "next_agent_id", "type": "uint64"},
+        {"name": "next_intent_id", "type": "uint64"},
+        {"name": "paused", "type": "bool"}
+      ]
+    },
+    {
+      "name": "guard_pending_cfg",
+      "base": "",
+      "fields": [
+        {"name": "active", "type": "bool"},
+        {"name": "admin_account", "type": "name"},
+        {"name": "recovery_delay_sec", "type": "uint32"},
+        {"name": "unlock_at", "type": "time_point_sec"}
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {"name": "admin_account", "type": "name"},
+        {"name": "chain_id", "type": "checksum256"},
+        {"name": "recovery_delay_sec", "type": "uint32"}
+      ]
+    },
+    {
+      "name": "initrecover",
+      "base": "",
+      "fields": [
+        {"name": "owner", "type": "name"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "new_enclave_pubkey", "type": "public_key"}
+      ]
+    },
+    {
+      "name": "intent_approved_event",
+      "base": "",
+      "fields": [
+        {"name": "intent_id", "type": "uint64"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "intent_nonce", "type": "uint64"},
+        {"name": "chain_tag", "type": "uint8"},
+        {"name": "amount_units", "type": "uint64"},
+        {"name": "calldata_hash", "type": "checksum256"},
+        {"name": "intent_hash", "type": "checksum256"}
+      ]
+    },
+    {
+      "name": "intent_log_row",
+      "base": "",
+      "fields": [
+        {"name": "intent_id", "type": "uint64"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "intent_nonce", "type": "uint64"},
+        {"name": "chain_tag", "type": "uint8"},
+        {"name": "amount_units", "type": "uint64"},
+        {"name": "target_digest", "type": "checksum256"},
+        {"name": "calldata_hash", "type": "checksum256"},
+        {"name": "intent_hash", "type": "checksum256"},
+        {"name": "approved_at", "type": "time_point_sec"}
+      ]
+    },
+    {
+      "name": "pauseagent",
+      "base": "",
+      "fields": [
+        {"name": "actor", "type": "name"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "paused", "type": "bool"}
+      ]
+    },
+    {
+      "name": "pruneintents",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"},
+        {"name": "max_rows", "type": "uint32"}
+      ]
+    },
+    {
+      "name": "queuecfg",
+      "base": "",
+      "fields": [
+        {"name": "admin", "type": "name"},
+        {"name": "new_admin_account", "type": "name"},
+        {"name": "recovery_delay_sec", "type": "uint32"},
+        {"name": "timelock_sec", "type": "uint32"}
+      ]
+    },
+    {
+      "name": "regagent",
+      "base": "",
+      "fields": [
+        {"name": "owner", "type": "name"},
+        {"name": "enclave_p256_pubkey", "type": "public_key"},
+        {"name": "eth_smart_account_20b", "type": "bytes"},
+        {"name": "btc_taproot_xonly_32b", "type": "checksum256"}
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {"name": "admin", "type": "name"},
+        {"name": "paused", "type": "bool"}
+      ]
+    },
+    {
+      "name": "setpolicy",
+      "base": "",
+      "fields": [
+        {"name": "owner", "type": "name"},
+        {"name": "agent_id", "type": "uint64"},
+        {"name": "max_tx_units", "type": "uint64"},
+        {"name": "max_epoch_units", "type": "uint64"},
+        {"name": "epoch_duration_sec", "type": "uint32"},
+        {"name": "velocity_max_per_min", "type": "uint16"},
+        {"name": "allowed_chains_mask", "type": "uint8"},
+        {"name": "allowed_targets_root", "type": "checksum256"}
+      ]
+    },
+    {
+      "name": "utxo_prevout",
+      "base": "",
+      "fields": [
+        {"name": "txid_le_32b", "type": "checksum256"},
+        {"name": "vout", "type": "uint32"},
+        {"name": "amount_sats", "type": "uint64"},
+        {"name": "script_pubkey", "type": "bytes"},
+        {"name": "sequence", "type": "uint32"}
+      ]
+    },
+    {
+      "name": "utxo_txout",
+      "base": "",
+      "fields": [
+        {"name": "amount_sats", "type": "uint64"},
+        {"name": "script_pubkey", "type": "bytes"}
+      ]
+    }
+  ],
+  "actions": [
+    {"name": "authintent", "type": "authintent", "ricardian_contract": ""},
+    {"name": "authutxoint", "type": "authutxoint", "ricardian_contract": ""},
+    {"name": "cancelcfg", "type": "cancelcfg", "ricardian_contract": ""},
+    {"name": "evintentok", "type": "evintentok", "ricardian_contract": ""},
+    {"name": "execcfg", "type": "execcfg", "ricardian_contract": ""},
+    {"name": "execrecover", "type": "execrecover", "ricardian_contract": ""},
+    {"name": "init", "type": "init", "ricardian_contract": ""},
+    {"name": "initrecover", "type": "initrecover", "ricardian_contract": ""},
+    {"name": "pauseagent", "type": "pauseagent", "ricardian_contract": ""},
+    {"name": "pruneintents", "type": "pruneintents", "ricardian_contract": ""},
+    {"name": "queuecfg", "type": "queuecfg", "ricardian_contract": ""},
+    {"name": "regagent", "type": "regagent", "ricardian_contract": ""},
+    {"name": "setpause", "type": "setpause", "ricardian_contract": ""},
+    {"name": "setpolicy", "type": "setpolicy", "ricardian_contract": ""}
+  ],
+  "tables": [
+    {"name": "agentwallets", "index_type": "i64", "key_names": [], "key_types": [], "type": "agent_wallet_row"},
+    {"name": "config", "index_type": "i64", "key_names": [], "key_types": [], "type": "guard_config"},
+    {"name": "intentlog", "index_type": "i64", "key_names": [], "key_types": [], "type": "intent_log_row"},
+    {"name": "pendingcfg", "index_type": "i64", "key_names": [], "key_types": [], "type": "guard_pending_cfg"},
+    {"name": "policies", "index_type": "i64", "key_names": [], "key_types": [], "type": "agent_policy_row"}
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

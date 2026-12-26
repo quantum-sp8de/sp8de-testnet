@@ -1,0 +1,820 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "ballot_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "ballot_id",
+          "type": "uint64"
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "voter",
+          "type": "name"
+        },
+        {
+          "name": "choice",
+          "type": "uint8"
+        },
+        {
+          "name": "weight_units",
+          "type": "int64"
+        },
+        {
+          "name": "cast_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "cancelcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "cancelprop",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "castvote",
+      "base": "",
+      "fields": [
+        {
+          "name": "voter",
+          "type": "name"
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "choice",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "claimunstake",
+      "base": "",
+      "fields": [
+        {
+          "name": "voter",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "evgovfinal",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "gov_finalize_event"
+        }
+      ]
+    },
+    {
+      "name": "evgovprop",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "gov_proposal_event"
+        }
+      ]
+    },
+    {
+      "name": "evgovvote",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "gov_vote_event"
+        }
+      ]
+    },
+    {
+      "name": "execcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "finalizeprop",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "gov_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "min_proposer_stake_units",
+          "type": "int64"
+        },
+        {
+          "name": "default_voting_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "unstake_cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "exec_timelock_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "total_gov_staked_units",
+          "type": "int64"
+        },
+        {
+          "name": "generator_bond_pool_hint",
+          "type": "int64"
+        },
+        {
+          "name": "next_proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "next_ballot_id",
+          "type": "uint64"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "gov_finalize_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        },
+        {
+          "name": "yes_weight_units",
+          "type": "int64"
+        },
+        {
+          "name": "no_weight_units",
+          "type": "int64"
+        },
+        {
+          "name": "abstain_weight_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "gov_pending_cfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "active",
+          "type": "bool"
+        },
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "min_proposer_stake_units",
+          "type": "int64"
+        },
+        {
+          "name": "default_voting_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "unstake_cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "exec_timelock_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "generator_bond_pool_hint",
+          "type": "int64"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "gov_proposal_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "proposer",
+          "type": "name"
+        },
+        {
+          "name": "category",
+          "type": "uint8"
+        },
+        {
+          "name": "quorum_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "pass_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "target_action_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "gov_proxy_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "proxy",
+          "type": "name"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        },
+        {
+          "name": "delegated_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "locked_until_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "gov_stake_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "voter",
+          "type": "name"
+        },
+        {
+          "name": "staked_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "unbonding_spx_units",
+          "type": "int64"
+        },
+        {
+          "name": "unbond_available_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "locked_until_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "delegate_proxy",
+          "type": "name"
+        },
+        {
+          "name": "last_staked_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "gov_vote_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "voter",
+          "type": "name"
+        },
+        {
+          "name": "choice",
+          "type": "uint8"
+        },
+        {
+          "name": "weight_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "qrandom_contract",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "markexecuted",
+      "base": "",
+      "fields": [
+        {
+          "name": "executor",
+          "type": "name"
+        },
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "msig_tx_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "proposal_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "proposal_id",
+          "type": "uint64"
+        },
+        {
+          "name": "proposer",
+          "type": "name"
+        },
+        {
+          "name": "category",
+          "type": "uint8"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "content_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "target_action_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "yes_weight_units",
+          "type": "int64"
+        },
+        {
+          "name": "no_weight_units",
+          "type": "int64"
+        },
+        {
+          "name": "abstain_weight_units",
+          "type": "int64"
+        },
+        {
+          "name": "snapshot_eligible_units",
+          "type": "int64"
+        },
+        {
+          "name": "quorum_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "pass_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "created_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "voting_ends_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "timelock_unlock_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "executed_msig_tx",
+          "type": "checksum256"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "propose",
+      "base": "",
+      "fields": [
+        {
+          "name": "proposer",
+          "type": "name"
+        },
+        {
+          "name": "category",
+          "type": "uint8"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "content_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "target_action_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "voting_period_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "pruneprops",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuecfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "new_admin_account",
+          "type": "name"
+        },
+        {
+          "name": "min_proposer_stake_units",
+          "type": "int64"
+        },
+        {
+          "name": "default_voting_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "unstake_cooldown_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "exec_timelock_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "generator_bond_pool_hint",
+          "type": "int64"
+        },
+        {
+          "name": "timelock_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "regproxy",
+      "base": "",
+      "fields": [
+        {
+          "name": "proxy",
+          "type": "name"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "requnstake",
+      "base": "",
+      "fields": [
+        {
+          "name": "voter",
+          "type": "name"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "setproxy",
+      "base": "",
+      "fields": [
+        {
+          "name": "voter",
+          "type": "name"
+        },
+        {
+          "name": "proxy",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "sym_cfg2_row",
+      "base": "",
+      "fields": [
+        {"name": "migrated_to_spax", "type": "bool"},
+        {"name": "two_house_enabled", "type": "bool"},
+        {"name": "active_core_symbol", "type": "symbol"}
+      ]
+    },
+    {
+      "name": "op_house_vote_row",
+      "base": "",
+      "fields": [
+        {"name": "operator_group_id", "type": "name"},
+        {"name": "signer_account", "type": "name"},
+        {"name": "choice", "type": "uint8"}
+      ]
+    },
+    {
+      "name": "op_house_tally_row",
+      "base": "",
+      "fields": [
+        {"name": "proposal_id", "type": "uint64"},
+        {"name": "yes_groups", "type": "uint32"},
+        {"name": "no_groups", "type": "uint32"},
+        {"name": "abstain_groups", "type": "uint32"}
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"}
+      ]
+    },
+    {
+      "name": "settwohouse",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"},
+        {"name": "enabled", "type": "bool"}
+      ]
+    },
+    {
+      "name": "castopvote",
+      "base": "",
+      "fields": [
+        {"name": "operator_account", "type": "name"},
+        {"name": "proposal_id", "type": "uint64"},
+        {"name": "choice", "type": "uint8"}
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "cancelcfg",
+      "type": "cancelcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "cancelprop",
+      "type": "cancelprop",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "castvote",
+      "type": "castvote",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimunstake",
+      "type": "claimunstake",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evgovfinal",
+      "type": "evgovfinal",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evgovprop",
+      "type": "evgovprop",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evgovvote",
+      "type": "evgovvote",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "execcfg",
+      "type": "execcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "finalizeprop",
+      "type": "finalizeprop",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "markexecuted",
+      "type": "markexecuted",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "propose",
+      "type": "propose",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pruneprops",
+      "type": "pruneprops",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuecfg",
+      "type": "queuecfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "regproxy",
+      "type": "regproxy",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "requnstake",
+      "type": "requnstake",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setproxy",
+      "type": "setproxy",
+      "ricardian_contract": ""
+    },
+    {"name": "migratesym", "type": "migratesym", "ricardian_contract": ""},
+    {"name": "settwohouse", "type": "settwohouse", "ricardian_contract": ""},
+    {"name": "castopvote", "type": "castopvote", "ricardian_contract": ""}
+  ],
+  "tables": [
+    {
+      "name": "ballots",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "ballot_row"
+    },
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gov_config"
+    },
+    {
+      "name": "govproxies",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gov_proxy_row"
+    },
+    {
+      "name": "govstakes",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gov_stake_row"
+    },
+    {
+      "name": "pendingcfg",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gov_pending_cfg"
+    },
+    {
+      "name": "proposals",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "proposal_row"
+    },
+    {"name": "symcfg2", "index_type": "i64", "key_names": [], "key_types": [], "type": "sym_cfg2_row"},
+    {"name": "ophousev", "index_type": "i64", "key_names": [], "key_types": [], "type": "op_house_vote_row"},
+    {"name": "ophtally", "index_type": "i64", "key_names": [], "key_types": [], "type": "op_house_tally_row"}
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

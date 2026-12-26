@@ -409,6 +409,79 @@ void test_all_four_entropy_pool_modes_and_anti_grinding() {
         15ULL, eosio::time_point_sec(1800000015U), chain_a, h_com
     );
     eosio::check(!is_zero_bytes_sdk(n_hybrid.data(), 32U), "Mode 3 hybrid draw failed");
+
+    // Mode 0 encrypted-shelf commit-before-bet beacon settlement (`PUBLIC_BEACON_ID_FLAG | beacon_id`)
+    // when `randpool` has 0 post-bet rows (`CRIT-02` invariant preserved)!
+    {
+        external::qrandom_beacons_table btbl(qrandom_acct, qrandom_acct.value);
+        external::qrandom_beaconmeta_table bmtbl(qrandom_acct, qrandom_acct.value);
+        external::qrandom_tickets_table ttbl(qrandom_acct, qrandom_acct.value);
+        auto seed_beacon = [&](uint64_t bid, uint32_t ticket_commit_sec, uint32_t assigned_sec, uint32_t drawn_sec, size_t n_ops) {
+            external::qrandom_beacon_view bv{};
+            bv.beacon_id = bid;
+            bv.context_id = 5000ULL + bid;
+            bv.caller = "qntcrank1111"_n;
+            for (size_t i = 0; i < n_ops; ++i) {
+                const uint64_t tid = bid * 10ULL + i;
+                bv.ticket_ids.push_back(tid);
+                bv.generator_accounts.push_back(eosio::name("genqcicada11"_n.value + i));
+                ttbl.emplace(qrandom_acct, [&](auto& tr) {
+                    tr.ticket_id = tid;
+                    tr.generator_account = eosio::name("genqcicada11"_n.value + i);
+                    tr.chip_id = 100ULL + i;
+                    tr.committed_at = eosio::time_point_sec(ticket_commit_sec);
+                    tr.status = 2U;
+                });
+            }
+            const std::string tag = "lafortuna_bcn_" + std::to_string(bid);
+            bv.beacon_digest = eosio::sha256(tag.data(), static_cast<uint32_t>(tag.size()));
+            bv.drawn_at = eosio::time_point_sec(drawn_sec);
+            btbl.emplace(qrandom_acct, [&](auto& r) { r = bv; });
+            bmtbl.emplace(qrandom_acct, [&](auto& mr) {
+                mr.beacon_id = bid;
+                mr.assigned_at = eosio::time_point_sec(assigned_sec);
+                mr.distinct_group_count = static_cast<uint8_t>(n_ops);
+            });
+        };
+        seed_beacon(500ULL, 1800000040U, 1800000045U, 1800000050U, 3U); // pre-bet
+        seed_beacon(501ULL, 1800000040U, 1800000058U, 1800000070U, 3U); // [C1] pre-bet assigned (58 <= 60), post-bet drawn (70 > 60) -> MUST REVERT!
+        seed_beacon(502ULL, 1800000055U, 1800000065U, 1800000075U, 3U); // FIRST post-bet assigned (65 > 60) >=3-op commit-before-bet beacon
+        seed_beacon(503ULL, 1800000055U, 1800000068U, 1800000080U, 3U); // second post-bet beacon (cherry-pick attempt)
+
+        table_entropy_policy pol_bcn{};
+        pol_bcn.entropy_mode = ENTROPY_MODE_PUBLIC_REP;
+        validate_initial_entropy_policy(pol_bcn);
+
+        entropy_draw_bundle b_pre{};
+        b_pre.public_pool_id = PUBLIC_BEACON_ID_FLAG | 500ULL;
+        eosio::check(expect_throws([&]() {
+            resolve_table_entropy_draw(qrandom_acct, game_self, 909ULL, 1ULL, pol_bcn, b_pre, 999ULL, eosio::time_point_sec(1800000060U));
+        }), "pre-bet beacon must revert");
+
+        entropy_draw_bundle b_preassign{};
+        b_preassign.public_pool_id = PUBLIC_BEACON_ID_FLAG | 501ULL;
+        eosio::check(expect_throws([&]() {
+            resolve_table_entropy_draw(qrandom_acct, game_self, 909ULL, 1ULL, pol_bcn, b_preassign, 999ULL, eosio::time_point_sec(1800000060U));
+        }), "[C1] pre-bet assigned beacon drawn after bet placement must revert");
+
+        entropy_draw_bundle b_cherry{};
+        b_cherry.public_pool_id = PUBLIC_BEACON_ID_FLAG | 503ULL;
+        eosio::check(expect_throws([&]() {
+            resolve_table_entropy_draw(qrandom_acct, game_self, 909ULL, 1ULL, pol_bcn, b_cherry, 999ULL, eosio::time_point_sec(1800000060U));
+        }), "cherry-picking beacon 503 over first post-bet beacon 502 must revert");
+
+        entropy_draw_bundle b_first{};
+        b_first.public_pool_id = PUBLIC_BEACON_ID_FLAG | 502ULL;
+        const auto n_bcn = resolve_table_entropy_draw(
+            qrandom_acct, game_self, 909ULL, 1ULL, pol_bcn, b_first, 999ULL, eosio::time_point_sec(1800000060U)
+        );
+        eosio::check(!is_zero_bytes_sdk(n_bcn.data(), 32U), "Mode 0 PUBLIC_BEACON_ID_FLAG commit-before-bet settlement must succeed");
+
+        // Replaying beacon 502 on round 2 MUST revert via tablebcn watermark!
+        eosio::check(expect_throws([&]() {
+            resolve_table_entropy_draw(qrandom_acct, game_self, 909ULL, 2ULL, pol_bcn, b_first, 999ULL, eosio::time_point_sec(1800000060U));
+        }), "replaying already-settled beacon_id on same table must revert");
+    }
 }
 
 void test_canonical_session_payload_hashes_v1() {
@@ -484,7 +557,7 @@ static eosio::checksum256 hex64_to_cs256_gv(const char* hex) {
 
 void test_cross_language_golden_vectors_v243() {
     using namespace sp8de_game_sdk;
-    const auto cid = hex64_to_cs256_gv("225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296");
+    const auto cid = hex64_to_cs256_gv("5060404656ad4509e3c331590467fd3376c9ca56b42163f10eb99e27cf66f9f9");
     const auto sc  = hex64_to_cs256_gv("abababababababababababababababababababababababababababababababab");
 
     std::vector<roulette_bet_hash_leg_v1> rlegs = {
@@ -523,6 +596,103 @@ void test_cross_language_golden_vectors_v243() {
     );
 }
 
+void test_sp8de_play_act_v2_and_sessreplay_antireplay() {
+    using namespace sp8de_game_sdk;
+    const eosio::name game_self = "spade.roul2"_n;
+    const eosio::name alice     = "alicev2play1"_n;
+    const auto chain_id         = eosio::sha256("sp8de_play_v2_chain", 19U);
+    const auto ph               = eosio::sha256("roulette_payload_v2", 19U);
+    const char* key_lbl         = "alice_enclave_v2_key";
+    const auto r1_pk            = eosio::test_crypto::derive_pubkey_from_label(1U, key_lbl, std::strlen(key_lbl));
+    const eosio::time_point_sec t0(1800100000U);
+
+    // 1. Exact 133-byte preimage check for `compute_signed_session_action_digest_v2`
+    uint8_t raw133[133U] = {0U};
+    std::memcpy(raw133 + 0U, "SP8DE_PLAY_ACT_V2", 17U);
+    const auto cid_b = chain_id.extract_as_byte_array();
+    std::memcpy(raw133 + 17U, cid_b.data(), 32U);
+    write_le64_sdk(raw133 + 49U, game_self.value);
+    write_le64_sdk(raw133 + 57U, alice.value);
+    write_le64_sdk(raw133 + 65U, 7ULL);
+    write_le64_sdk(raw133 + 73U, 42ULL);
+    write_le32_sdk(raw133 + 81U, SESS_PERM_SPIN_OR_BET);
+    write_le64_sdk(raw133 + 85U, 25000ULL);
+    write_le64_sdk(raw133 + 93U, 50000ULL);
+    const auto ph_b = ph.extract_as_byte_array();
+    std::memcpy(raw133 + 101U, ph_b.data(), 32U);
+    eosio::check(
+        compute_signed_session_action_digest_v2(
+            chain_id, game_self, alice, 7ULL, 42ULL, SESS_PERM_SPIN_OR_BET, 25000LL, 50000LL, ph
+        ) == eosio::sha256(reinterpret_cast<const char*>(raw133), sizeof(raw133)),
+        "[SC-MED-03] SP8DE_PLAY_ACT_V2 exact 133B preimage mismatch"
+    );
+
+    // 2. Mint session #42 (max_bet = 50,000, cumulative cap = 3,200,000)
+    using sdk_sess_tbl = eosio::multi_index<"sessions"_n, arcade_session_row,
+        eosio::indexed_by<"byplayertbl"_n, eosio::const_mem_fun<arcade_session_row, __uint128_t, &arcade_session_row::by_player_table>>,
+        eosio::indexed_by<"bypubkey"_n,    eosio::const_mem_fun<arcade_session_row, eosio::checksum256, &arcade_session_row::by_pubkey>>
+    >;
+    sdk_sess_tbl sess(game_self, game_self.value);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(alice);
+    mint_spade_play_session(sess, 42ULL, alice, 7ULL, r1_pk, 3600U, 50000LL, SESS_PERM_SPIN_OR_BET, t0);
+
+    // Switch caller auth to `alice@spade.play`
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth_perm(alice, "spade.play"_n, true);
+
+    // Action #1 signed with V2 (`cumulative_wagered_before_spx == 0`) succeeds
+    const auto dig_v2_0 = compute_signed_session_action_digest_v2(
+        chain_id, game_self, alice, 7ULL, 42ULL, SESS_PERM_SPIN_OR_BET, 25000LL, 0LL, ph
+    );
+    const auto sig_v2_0 = eosio::test_crypto::sign_digest_from_label(1U, key_lbl, std::strlen(key_lbl), dig_v2_0, true);
+    authorize_signed_gameplay_action(
+        sess, chain_id, game_self, alice, 7ULL, SESS_PERM_SPIN_OR_BET, 25000LL, t0, ph, sig_v2_0
+    );
+    eosio::check(sess.get(42ULL).cumulative_wagered_spx == 25000LL, "[SC-MED-03] V2 wager #1 must increment cumulative_wagered_spx");
+
+    // Replaying V2 signature MUST revert!
+    eosio::check(expect_throws([&]() {
+        authorize_signed_gameplay_action(
+            sess, chain_id, game_self, alice, 7ULL, SESS_PERM_SPIN_OR_BET, 25000LL, t0, ph, sig_v2_0
+        );
+    }), "[SC-MED-03] replaying V2 @spade.play signature must revert");
+
+    // Action #2 signed with transitional V1 signature succeeds ONCE, and 2nd replay MUST revert via `sessreplay`!
+    const auto dig_v1 = compute_signed_session_action_digest_v1(
+        chain_id, game_self, alice, 7ULL, 42ULL, SESS_PERM_SPIN_OR_BET, 25000LL, ph
+    );
+    const auto sig_v1 = eosio::test_crypto::sign_digest_from_label(1U, key_lbl, std::strlen(key_lbl), dig_v1, true);
+    authorize_signed_gameplay_action(
+        sess, chain_id, game_self, alice, 7ULL, SESS_PERM_SPIN_OR_BET, 25000LL, t0, ph, sig_v1
+    );
+    eosio::check(sess.get(42ULL).cumulative_wagered_spx == 50000LL, "[SC-MED-03] transitional V1 wager #2 must succeed once");
+    eosio::check(expect_throws([&]() {
+        authorize_signed_gameplay_action(
+            sess, chain_id, game_self, alice, 7ULL, SESS_PERM_SPIN_OR_BET, 25000LL, t0, ph, sig_v1
+        );
+    }), "[SC-MED-03] replaying legacy V1 @spade.play signature must revert via sessreplay");
+
+    // Action #3 signed with V2 (`cumulative_wagered_before_spx == 50000`) succeeds!
+    const auto dig_v2_50k = compute_signed_session_action_digest_v2(
+        chain_id, game_self, alice, 7ULL, 42ULL, SESS_PERM_SPIN_OR_BET, 25000LL, 50000LL, ph
+    );
+    const auto sig_v2_50k = eosio::test_crypto::sign_digest_from_label(1U, key_lbl, std::strlen(key_lbl), dig_v2_50k, true);
+    authorize_signed_gameplay_action(
+        sess, chain_id, game_self, alice, 7ULL, SESS_PERM_SPIN_OR_BET, 25000LL, t0, ph, sig_v2_50k
+    );
+    eosio::check(sess.get(42ULL).cumulative_wagered_spx == 75000LL, "[SC-MED-03] V2 wager #3 must advance cumulative_wagered_spx to 75000");
+
+    // Revoking session erases companion `sessreplay` row cleanly (`0` RAM leak)!
+    session_sig_replays_table replays(game_self, game_self.value);
+    eosio::check(replays.find(42ULL) != replays.end() && replays.get(42ULL).used_sig_digests.size() == 3U,
+                 "[SC-MED-03] sessreplay must track 3 used signatures");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(alice);
+    revoke_spade_play_session(sess, alice, 7ULL, t0);
+    eosio::check(replays.find(42ULL) == replays.end(), "[SC-MED-03] revoke_spade_play_session must erase sessreplay row");
+}
+
 } // namespace
 
 int main() {
@@ -531,6 +701,7 @@ int main() {
     test_p256_curve_validation_and_spade_play_sessions();
     test_canonical_session_payload_hashes_v1();
     test_cross_language_golden_vectors_v243();
+    test_sp8de_play_act_v2_and_sessreplay_antireplay();
     test_all_four_entropy_pool_modes_and_anti_grinding();
     std::cout << "[PASS] sp8de_game_sdk_host_tests (P-256 curve validation, @spade.play caps/@active fallback, sequential post-bet entropy, solvency_math dedup)\n";
     return 0;

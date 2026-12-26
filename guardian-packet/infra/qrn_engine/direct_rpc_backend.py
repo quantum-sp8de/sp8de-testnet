@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Direct-RPC chain backend for the generator ticket service — pure-python, no cleos,
-no keosd. Exists because hardware generator hosts (qbot: Ubuntu 20.04, python 3.8)
+no keosd. Exists because older hardware generator hosts (e.g. Ubuntu 20.04, python 3.8)
 cannot host the modern python environment natively and run the daemon in a slim
 container where dragging cleos+keosd+wallet custody along is pure attack surface
 with zero benefit: the daemon process already holds the account key in memory for
@@ -201,7 +201,7 @@ class DirectRpcChainBackend:
                  keosd_url: Optional[str] = None, k1_pubkey: Optional[str] = None,
                  allowed_chain_id: Optional[str] = None) -> None:
         # Two K1 custody modes, exactly one required:
-        #  - key32 in memory (hardware hosts without keosd — qbot/quantra streamers)
+        #  - key32 in memory (hardware hosts without keosd — standalone streamers)
         #  - keosd_url + k1_pubkey: key never leaves keosd; the K1 signature is requested
         #    over loopback HTTP exactly like the cleos path did (fleet services).
         if key32 is None and not (keosd_url and k1_pubkey):
@@ -261,6 +261,7 @@ class DirectRpcChainBackend:
             pack_pruneqc51, pack_committicket3, pack_committkt3, pack_committkt4, pack_submitbatch3,
             pack_setvalkey, pack_recovticket, pack_claimreward,
             pack_drawjackpot, pack_syncbpstats, pack_distribute, pack_openvault,
+            pack_reqbeacon, pack_fulfillreq, pack_cancelreq, pack_setspaxgate, pack_prunebpstkr,
         )
         packer = {
             "committicket": pack_committicket,
@@ -281,6 +282,11 @@ class DirectRpcChainBackend:
             "recovticket": pack_recovticket,
             "assignbeacon": pack_assignbeacon,
             "drawbeacon": pack_assignbeacon,  # identical ABI layout
+            "reqbeacon": pack_reqbeacon,
+            "fulfillreq": pack_fulfillreq,
+            "cancelreq": pack_cancelreq,
+            "setspaxgate": pack_setspaxgate,
+            "prunebpstkr": pack_prunebpstkr,
             "prunetickets": pack_prune,
             "prunebeacons": pack_prune,
             "prunepool": pack_prune,
@@ -703,11 +709,32 @@ class DirectRpcChainBackend:
         return self._push_action("drawjackpot", {"caller": caller, "tier_id": int(tier_id)}, caller)
 
     def list_pendbeacons(self, caller: str) -> List[Dict[str, Any]]:
-        # pendbeacons is scoped per-caller by contract design (QRNG-06 anti-squatting)
-        try:
-            return self._table("pendbeacons", limit=100, scope=caller)
-        except Exception:
-            return []
+        # pendbeacons is scoped per-caller by contract design (QRNG-06 anti-squatting).
+        # Paginate completely and NEVER swallow RPC errors into `[]` (returning `[]` on
+        # transient RPC timeouts causes `BeaconCrankService` to mistake a landed assignment
+        # for dropped).
+        out: List[Dict[str, Any]] = []
+        lower = 0
+        while True:
+            payload: Dict[str, Any] = {
+                "json": True,
+                "code": self.contract,
+                "scope": caller,
+                "table": "pendbeacons",
+                "limit": 100,
+            }
+            if lower > 0:
+                payload["lower_bound"] = str(lower)
+            resp = self._post("/v1/chain/get_table_rows", payload, timeout=20.0)
+            rows = resp.get("rows") or []
+            out.extend(rows)
+            if not resp.get("more") or not rows:
+                break
+            next_lower = int(rows[-1].get("context_id", 0) or 0) + 1
+            if next_lower <= lower:
+                break
+            lower = next_lower
+        return out
 
     # ------------------------------------------------------------------ prune interface
 

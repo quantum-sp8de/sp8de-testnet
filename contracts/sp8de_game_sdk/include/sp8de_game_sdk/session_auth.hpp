@@ -316,6 +316,68 @@ struct arcade_session_row {
         (created_at)(expires_at)(status))
 };
 
+static constexpr size_t MAX_SESSION_SIG_REPLAY_ENTRIES = 512U;
+
+struct session_sig_replay_row {
+    uint64_t                        session_id       = 0ULL;
+    std::vector<eosio::checksum256> used_sig_digests = {};
+
+    uint64_t primary_key() const { return session_id; }
+
+    EOSLIB_SERIALIZE(session_sig_replay_row, (session_id)(used_sig_digests))
+};
+
+using session_sig_replays_table = eosio::multi_index<"sessreplay"_n, session_sig_replay_row>;
+
+inline void erase_session_replay_row(eosio::name contract_self, uint64_t session_id) {
+    if (contract_self == eosio::name{} || session_id == 0ULL) {
+        return;
+    }
+    session_sig_replays_table replays(contract_self, contract_self.value);
+    auto rit = replays.find(session_id);
+    if (rit != replays.end()) {
+        replays.erase(rit);
+    }
+}
+
+inline void record_and_check_session_sig_antireplay(
+    eosio::name             contract_self,
+    eosio::name             player,
+    uint64_t                session_id,
+    const eosio::signature& session_sig_r1
+) {
+    eosio::check(contract_self != eosio::name{} && session_id > 0ULL, "invalid session replay tracking target");
+    const auto packed_sig = eosio::pack(session_sig_r1);
+    const eosio::checksum256 sig_digest = eosio::sha256(
+        packed_sig.data(), static_cast<uint32_t>(packed_sig.size())
+    );
+#ifdef SP8DE_ACTIVE_WASM32_RAM_SELF_PAYER
+    const eosio::name eff_payer = contract_self;
+    (void)player;
+#else
+    const eosio::name eff_payer = (player != eosio::name{}) ? player : contract_self;
+#endif
+    session_sig_replays_table replays(contract_self, contract_self.value);
+    auto rit = replays.find(session_id);
+    if (rit == replays.end()) {
+        replays.emplace(eff_payer, [&](auto& row) {
+            row.session_id = session_id;
+            row.used_sig_digests.push_back(sig_digest);
+        });
+    } else {
+        for (const auto& seen : rit->used_sig_digests) {
+            eosio::check(seen != sig_digest, "replayed @spade.play session signature rejected");
+        }
+        eosio::check(
+            rit->used_sig_digests.size() < MAX_SESSION_SIG_REPLAY_ENTRIES,
+            "@spade.play session reached max signed actions; rotate session"
+        );
+        replays.modify(rit, eff_payer, [&](auto& row) {
+            row.used_sig_digests.push_back(sig_digest);
+        });
+    }
+}
+
 // High-privilege custody/admin check: strictly requires `actor@active` (rejects `actor@spade.play`!).
 inline void require_active_only_auth(eosio::name actor) {
     eosio::require_auth(eosio::permission_level{actor, "active"_n});
@@ -396,7 +458,9 @@ inline uint64_t mint_spade_play_session(
         if (sit != sessions_tbl.end()) {
             sessions_tbl.erase(sit);
         }
+        erase_session_replay_row(sessions_tbl.get_code(), old_id);
     }
+    erase_session_replay_row(sessions_tbl.get_code(), next_session_id);
 
     const eosio::time_point_sec exp_at(now.sec_since_epoch() + ttl_sec);
     sessions_tbl.emplace(player, [&](auto& row) {
@@ -439,6 +503,7 @@ inline void revoke_spade_play_session(
         if (sit != sessions_tbl.end()) {
             sessions_tbl.erase(sit);
         }
+        erase_session_replay_row(sessions_tbl.get_code(), sid);
     }
 }
 
@@ -501,6 +566,7 @@ inline void authorize_gameplay_action(
                 if (sit != sessions_tbl.end()) {
                     sessions_tbl.erase(sit);
                 }
+                erase_session_replay_row(sessions_tbl.get_code(), eid);
             }
         }
         return;
@@ -542,6 +608,7 @@ inline void authorize_gameplay_action(
                 if (sit != sessions_tbl.end()) {
                     sessions_tbl.erase(sit);
                 }
+                erase_session_replay_row(sessions_tbl.get_code(), matched_id);
             }
             return;
         }
@@ -576,6 +643,37 @@ inline eosio::checksum256 compute_signed_session_action_digest_v1(
     write_le64_sdk(buf + 85U, static_cast<uint64_t>(wager_spx));
     const auto ph = payload_hash_32b.extract_as_byte_array();
     std::memcpy(buf + 93U, ph.data(), 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+// Domain-separated V2 digest (`133B` preimage) binding `cumulative_wagered_spx` (pre-debit) for
+// strict monotonic per-session action ordering (`SC-MED-03`):
+inline eosio::checksum256 compute_signed_session_action_digest_v2(
+    const eosio::checksum256& chain_id,
+    eosio::name               contract_self,
+    eosio::name               player,
+    uint64_t                  table_id,
+    uint64_t                  session_id,
+    uint32_t                  required_action_bit,
+    int64_t                   wager_spx,
+    int64_t                   cumulative_wagered_before_spx,
+    const eosio::checksum256& payload_hash_32b
+) {
+    static constexpr char TAG[] = "SP8DE_PLAY_ACT_V2"; // 17 bytes
+    uint8_t buf[17U + 32U + 8U + 8U + 8U + 8U + 4U + 8U + 8U + 32U] = {0U};
+    static_assert(sizeof(buf) == 133U, "SP8DE_PLAY_ACT_V2 preimage must be exact 133 bytes");
+    std::memcpy(buf + 0U, TAG, 17U);
+    const auto cid = chain_id.extract_as_byte_array();
+    std::memcpy(buf + 17U, cid.data(), 32U);
+    write_le64_sdk(buf + 49U, contract_self.value);
+    write_le64_sdk(buf + 57U, player.value);
+    write_le64_sdk(buf + 65U, table_id);
+    write_le64_sdk(buf + 73U, session_id);
+    write_le32_sdk(buf + 81U, required_action_bit);
+    write_le64_sdk(buf + 85U, static_cast<uint64_t>(wager_spx));
+    write_le64_sdk(buf + 93U, static_cast<uint64_t>(cumulative_wagered_before_spx));
+    const auto ph = payload_hash_32b.extract_as_byte_array();
+    std::memcpy(buf + 101U, ph.data(), 32U);
     return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
 }
 
@@ -632,6 +730,7 @@ inline void authorize_signed_session_action(
     }
 
     verify_low_s_r1_signature(action_digest, session_sig_r1, cached.session_pubkey);
+    record_and_check_session_sig_antireplay(sessions_tbl.get_code(), player, matched_id, session_sig_r1);
 
     if (wager_spx > 0LL) {
         auto sit = sessions_tbl.find(matched_id);
@@ -882,6 +981,180 @@ inline void authorize_signed_session_action_either_digest(
     }
 
     verify_low_s_r1_signature_either_digest(primary_action_digest, fallback_action_digest, session_sig_r1, cached.session_pubkey);
+    record_and_check_session_sig_antireplay(sessions_tbl.get_code(), player, matched_id, session_sig_r1);
+
+    if (wager_spx > 0LL) {
+        auto sit = sessions_tbl.find(matched_id);
+        if (sit != sessions_tbl.end()) {
+            sessions_tbl.modify(sit, eosio::same_payer, [&](auto& row) {
+                row.cumulative_wagered_spx += wager_spx;
+            });
+        }
+    }
+}
+
+template <typename SessionsTable>
+inline void authorize_signed_gameplay_action(
+    SessionsTable&            sessions_tbl,
+    const eosio::checksum256& chain_id,
+    eosio::name               contract_self,
+    eosio::name               player,
+    uint64_t                  table_id,
+    uint32_t                  required_action_bit,
+    int64_t                   wager_spx,
+    eosio::time_point_sec     now,
+    const eosio::checksum256& payload_hash_32b,
+    const eosio::signature&   session_sig_r1
+) {
+    eosio::require_auth(player);
+    eosio::check(table_id > 0ULL, "signed @spade.play session requires table_id > 0");
+    eosio::check(wager_spx >= 0LL, "wager_spx cannot be negative");
+
+    auto by_pt = sessions_tbl.template get_index<"byplayertbl"_n>();
+    const __uint128_t exact_key =
+        (static_cast<__uint128_t>(player.value) << 64U) | static_cast<__uint128_t>(table_id);
+
+    uint64_t matched_id = 0ULL;
+    bool     found      = false;
+    arcade_session_row cached{};
+    for (auto it = by_pt.lower_bound(exact_key); it != by_pt.end() && it->by_player_table() == exact_key; ++it) {
+        if (it->status == SESSION_STATUS_ACTIVE) {
+            cached     = *it;
+            matched_id = it->session_id;
+            found      = true;
+            break;
+        }
+    }
+    eosio::check(found, "no active @spade.play session registered for (player, table_id)");
+    eosio::check(cached.transfer_rights == 0U, "@spade.play session invariant violated: transfer_rights must be 0");
+    eosio::check(cached.ttl_sec >= 1U && cached.ttl_sec <= MAX_SPADE_PLAY_TTL_SEC, "session ttl_sec exceeds 7200s");
+    eosio::check(now < cached.expires_at, "@spade.play gameplay session expired");
+    eosio::check(
+        (cached.allowed_actions_mask & SESS_FORBIDDEN_RIGHTS_MASK) == 0U &&
+        (cached.allowed_actions_mask & required_action_bit) != 0U,
+        "@spade.play session not permitted for this gameplay action"
+    );
+
+    const int64_t eff_cum_cap = (cached.max_cumulative_wager_spx > 0LL)
+        ? cached.max_cumulative_wager_spx
+        : cached.max_bet_spx;
+    if (wager_spx > 0LL) {
+        eosio::check(wager_spx <= cached.max_bet_spx, "round wager exceeds @spade.play session max_bet_spx cap");
+        eosio::check(
+            eff_cum_cap >= wager_spx && cached.cumulative_wagered_spx <= eff_cum_cap - wager_spx,
+            "round wager exceeds @spade.play session max_cumulative_wager_spx cap"
+        );
+    }
+
+    const auto digest_v2 = compute_signed_session_action_digest_v2(
+        chain_id, contract_self, player, table_id, matched_id,
+        required_action_bit, wager_spx, cached.cumulative_wagered_spx, payload_hash_32b
+    );
+    const auto digest_v1 = compute_signed_session_action_digest_v1(
+        chain_id, contract_self, player, table_id, matched_id,
+        required_action_bit, wager_spx, payload_hash_32b
+    );
+    verify_low_s_r1_signature_either_digest(digest_v2, digest_v1, session_sig_r1, cached.session_pubkey);
+    record_and_check_session_sig_antireplay(contract_self, player, matched_id, session_sig_r1);
+
+    if (wager_spx > 0LL) {
+        auto sit = sessions_tbl.find(matched_id);
+        if (sit != sessions_tbl.end()) {
+            sessions_tbl.modify(sit, eosio::same_payer, [&](auto& row) {
+                row.cumulative_wagered_spx += wager_spx;
+            });
+        }
+    }
+}
+
+template <typename SessionsTable>
+inline void authorize_signed_gameplay_action_either_payload(
+    SessionsTable&            sessions_tbl,
+    const eosio::checksum256& chain_id,
+    eosio::name               contract_self,
+    eosio::name               player,
+    uint64_t                  table_id,
+    uint32_t                  required_action_bit,
+    int64_t                   wager_spx,
+    eosio::time_point_sec     now,
+    const eosio::checksum256& primary_payload_hash_32b,
+    const eosio::checksum256& fallback_payload_hash_32b,
+    const eosio::signature&   session_sig_r1
+) {
+    eosio::require_auth(player);
+    eosio::check(table_id > 0ULL, "signed @spade.play session requires table_id > 0");
+    eosio::check(wager_spx >= 0LL, "wager_spx cannot be negative");
+
+    auto by_pt = sessions_tbl.template get_index<"byplayertbl"_n>();
+    const __uint128_t exact_key =
+        (static_cast<__uint128_t>(player.value) << 64U) | static_cast<__uint128_t>(table_id);
+
+    uint64_t matched_id = 0ULL;
+    bool     found      = false;
+    arcade_session_row cached{};
+    for (auto it = by_pt.lower_bound(exact_key); it != by_pt.end() && it->by_player_table() == exact_key; ++it) {
+        if (it->status == SESSION_STATUS_ACTIVE) {
+            cached     = *it;
+            matched_id = it->session_id;
+            found      = true;
+            break;
+        }
+    }
+    eosio::check(found, "no active @spade.play session registered for (player, table_id)");
+    eosio::check(cached.transfer_rights == 0U, "@spade.play session invariant violated: transfer_rights must be 0");
+    eosio::check(cached.ttl_sec >= 1U && cached.ttl_sec <= MAX_SPADE_PLAY_TTL_SEC, "session ttl_sec exceeds 7200s");
+    eosio::check(now < cached.expires_at, "@spade.play gameplay session expired");
+    eosio::check(
+        (cached.allowed_actions_mask & SESS_FORBIDDEN_RIGHTS_MASK) == 0U &&
+        (cached.allowed_actions_mask & required_action_bit) != 0U,
+        "@spade.play session not permitted for this gameplay action"
+    );
+
+    const int64_t eff_cum_cap = (cached.max_cumulative_wager_spx > 0LL)
+        ? cached.max_cumulative_wager_spx
+        : cached.max_bet_spx;
+    if (wager_spx > 0LL) {
+        eosio::check(wager_spx <= cached.max_bet_spx, "round wager exceeds @spade.play session max_bet_spx cap");
+        eosio::check(
+            eff_cum_cap >= wager_spx && cached.cumulative_wagered_spx <= eff_cum_cap - wager_spx,
+            "round wager exceeds @spade.play session max_cumulative_wager_spx cap"
+        );
+    }
+
+    validate_compressed_pub_r1(cached.session_pubkey);
+    eosio::check(session_sig_r1.curve == 1U, "signature must use NIST P-256 (SIG_R1)");
+    const uint8_t hdr = session_sig_r1.data[0];
+    eosio::check(hdr >= 31U && hdr <= 34U, "invalid compact R1 signature recovery header");
+    const uint8_t* r_be = session_sig_r1.data.data() + 1U;
+    const uint8_t* s_be = session_sig_r1.data.data() + 33U;
+    eosio::check(!is_zero_bytes_sdk(r_be, 32U) && cmp_be32_sdk(r_be, SDK_P256_ORDER_BE.data()) < 0, "P-256 r out of range");
+    eosio::check(!is_zero_bytes_sdk(s_be, 32U) && cmp_be32_sdk(s_be, SDK_P256_HALF_ORDER_BE.data()) <= 0, "non-canonical high-S P-256 signature rejected");
+
+    const auto d_v2_p = compute_signed_session_action_digest_v2(
+        chain_id, contract_self, player, table_id, matched_id,
+        required_action_bit, wager_spx, cached.cumulative_wagered_spx, primary_payload_hash_32b
+    );
+    const auto d_v2_f = compute_signed_session_action_digest_v2(
+        chain_id, contract_self, player, table_id, matched_id,
+        required_action_bit, wager_spx, cached.cumulative_wagered_spx, fallback_payload_hash_32b
+    );
+    const auto d_v1_p = compute_signed_session_action_digest_v1(
+        chain_id, contract_self, player, table_id, matched_id,
+        required_action_bit, wager_spx, primary_payload_hash_32b
+    );
+    const auto d_v1_f = compute_signed_session_action_digest_v1(
+        chain_id, contract_self, player, table_id, matched_id,
+        required_action_bit, wager_spx, fallback_payload_hash_32b
+    );
+    const bool sig_ok =
+        (eosio::recover_key(d_v2_p, session_sig_r1) == cached.session_pubkey) ||
+        (eosio::recover_key(d_v2_f, session_sig_r1) == cached.session_pubkey) ||
+        (eosio::recover_key(d_v1_p, session_sig_r1) == cached.session_pubkey);
+    if (!sig_ok) {
+        eosio::assert_recover_key(d_v1_f, session_sig_r1, cached.session_pubkey);
+    }
+
+    record_and_check_session_sig_antireplay(contract_self, player, matched_id, session_sig_r1);
 
     if (wager_spx > 0LL) {
         auto sit = sessions_tbl.find(matched_id);

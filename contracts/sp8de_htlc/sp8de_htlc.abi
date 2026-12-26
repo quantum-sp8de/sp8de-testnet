@@ -1,0 +1,597 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "cancelcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "claimadaptor",
+      "base": "",
+      "fields": [
+        {
+          "name": "claimer",
+          "type": "name"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "adaptor_scalar_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "claimhtlc",
+      "base": "",
+      "fields": [
+        {
+          "name": "claimer",
+          "type": "name"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "preimage_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "deposit_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "balance_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "evhtlcclaim",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "htlc_claim_event"
+        }
+      ]
+    },
+    {
+      "name": "evhtlcopen",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "htlc_open_event"
+        }
+      ]
+    },
+    {
+      "name": "evhtlcrefund",
+      "base": "",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "htlc_refund_event"
+        }
+      ]
+    },
+    {
+      "name": "execcfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "htlc_claim_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "swap_id",
+          "type": "uint64"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "claimer",
+          "type": "name"
+        },
+        {
+          "name": "recipient",
+          "type": "name"
+        },
+        {
+          "name": "amount_spx",
+          "type": "int64"
+        },
+        {
+          "name": "revealed_secret_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "is_adaptor",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "htlc_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        },
+        {
+          "name": "total_swaps_opened",
+          "type": "uint64"
+        },
+        {
+          "name": "total_swaps_claimed",
+          "type": "uint64"
+        },
+        {
+          "name": "total_swaps_refunded",
+          "type": "uint64"
+        },
+        {
+          "name": "protocol_fee_bps",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "htlc_open_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "swap_id",
+          "type": "uint64"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "maker",
+          "type": "name"
+        },
+        {
+          "name": "recipient",
+          "type": "name"
+        },
+        {
+          "name": "amount_spx",
+          "type": "int64"
+        },
+        {
+          "name": "hashlock_sha256",
+          "type": "checksum256"
+        },
+        {
+          "name": "adaptor_point_33b",
+          "type": "bytes"
+        },
+        {
+          "name": "external_chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "external_expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "is_initiator",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "htlc_pending_cfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "active",
+          "type": "bool"
+        },
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "unlock_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "htlc_refund_event",
+      "base": "",
+      "fields": [
+        {
+          "name": "swap_id",
+          "type": "uint64"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "maker",
+          "type": "name"
+        },
+        {
+          "name": "amount_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "openswap",
+      "base": "",
+      "fields": [
+        {
+          "name": "maker",
+          "type": "name"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "recipient",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        },
+        {
+          "name": "hashlock_sha256",
+          "type": "checksum256"
+        },
+        {
+          "name": "adaptor_point_33b",
+          "type": "bytes"
+        },
+        {
+          "name": "external_chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "external_address_or_tx",
+          "type": "string"
+        },
+        {
+          "name": "timelock_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "external_expires_at",
+          "type": "uint32"
+        },
+        {
+          "name": "is_initiator",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "pruneswaps",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "max_rows",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "queuecfg",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "new_admin_account",
+          "type": "name"
+        },
+        {
+          "name": "spx_token_contract",
+          "type": "name"
+        },
+        {
+          "name": "timelock_sec",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "refundhtlc",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin",
+          "type": "name"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "swap_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "swap_id",
+          "type": "uint64"
+        },
+        {
+          "name": "swap_id_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "maker",
+          "type": "name"
+        },
+        {
+          "name": "recipient",
+          "type": "name"
+        },
+        {
+          "name": "amount_spx",
+          "type": "int64"
+        },
+        {
+          "name": "hashlock_sha256",
+          "type": "checksum256"
+        },
+        {
+          "name": "adaptor_point_33b",
+          "type": "bytes"
+        },
+        {
+          "name": "external_chain_tag",
+          "type": "uint8"
+        },
+        {
+          "name": "external_address_or_tx",
+          "type": "string"
+        },
+        {
+          "name": "expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "external_expires_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "is_initiator",
+          "type": "bool"
+        },
+        {
+          "name": "revealed_secret_32b",
+          "type": "checksum256"
+        },
+        {
+          "name": "status",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "withdrawdep",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "sym_cfg2_row",
+      "base": "",
+      "fields": [
+        {"name": "migrated_to_spax", "type": "bool"},
+        {"name": "active_core_symbol", "type": "symbol"}
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        {"name": "caller", "type": "name"}
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "cancelcfg",
+      "type": "cancelcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimadaptor",
+      "type": "claimadaptor",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimhtlc",
+      "type": "claimhtlc",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evhtlcclaim",
+      "type": "evhtlcclaim",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evhtlcopen",
+      "type": "evhtlcopen",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evhtlcrefund",
+      "type": "evhtlcrefund",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "execcfg",
+      "type": "execcfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "openswap",
+      "type": "openswap",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pruneswaps",
+      "type": "pruneswaps",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "queuecfg",
+      "type": "queuecfg",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "refundhtlc",
+      "type": "refundhtlc",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdrawdep",
+      "type": "withdrawdep",
+      "ricardian_contract": ""
+    },
+    {"name": "migratesym", "type": "migratesym", "ricardian_contract": ""}
+  ],
+  "tables": [
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "htlc_config"
+    },
+    {
+      "name": "deposits",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "deposit_row"
+    },
+    {
+      "name": "pendingcfg",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "htlc_pending_cfg"
+    },
+    {
+      "name": "swaps",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "swap_row"
+    },
+    {"name": "symcfg2", "index_type": "i64", "key_names": [], "key_types": [], "type": "sym_cfg2_row"}
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Hybrid K1(keosd) + ML-DSA-65(seed file) transaction push for operator accounts.
 
-The K1 private keys of the system/contract accounts live only inside the quantra
+The K1 private keys of the system/contract accounts live only inside the local operator
 `bots` keosd wallet — never exported. This module gets the K1 signature from
 keosd's `sign_transaction` API and adds the ML-DSA-65 co-signature from a local
 32-byte seed file, then pushes both signatures in one transaction.

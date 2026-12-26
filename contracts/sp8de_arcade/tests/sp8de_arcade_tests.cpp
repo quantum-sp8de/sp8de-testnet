@@ -426,6 +426,28 @@ void test_arcade_2step_plinko_and_ristretto255_vss_crash() {
         (trow.vault_balance_spx + bals.get(alice_acct.value).balance_spx + bals.get(bob_acct.value).balance_spx + cfg.accrued_rake_spx),
         "Global SPX conservation across Alice + Bob + Vault + Rake failed"
     );
+
+    // 6. MED-01: Cap `MAX_BETS_PER_CRASH_ROUND = 128U` to prevent 30ms CPU-brick in revealcrash / expireround!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(host_acct);
+    arc.openround(host_acct, 1ULL, commit5, vss_comm5, 2U, 30U, 10U, 20U); // Round #7
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bob_acct);
+    for (uint32_t i = 0U; i < MAX_BETS_PER_CRASH_ROUND; ++i) {
+        arc.placecrash(bob_acct, 7ULL, 100LL, 10100U);
+    }
+    eosio::check(expect_throws([&]() {
+        arc.placecrash(bob_acct, 7ULL, 100LL, 10100U);
+    }), "[MED-01] 129th Crash bet must revert at MAX_BETS_PER_CRASH_ROUND (128)");
+
+    eosio::test_env::mock_now_sec() += 41U;
+    push_arcade_pool_entry(qrand_acct, "gen.arc1"_n, next_pid, eosio::test_env::mock_now_sec());
+    sp8de_game_sdk::entropy_draw_bundle d_r7{}; d_r7.public_pool_id = next_pid++;
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(host_acct);
+    arc.revealcrash(host_acct, 7ULL, coeffs5[0U], d_r7);
+    eosio::check(cbets.begin() == cbets.end(), "[MED-01] all 128 Crash bets must settle and erase cleanly");
 }
 
 } // namespace

@@ -38,6 +38,8 @@
 namespace sp8de_arcade {
 
 static constexpr eosio::symbol SPX_SYMBOL                         = eosio::symbol("SPX", 4);
+static constexpr eosio::symbol SPAX_SYMBOL                        = eosio::symbol("SPAX", 4);
+static constexpr eosio::symbol QRC_SYMBOL                         = eosio::symbol("QRC", 4);
 static constexpr uint8_t       RISK_LOW                           = 0U;
 static constexpr uint8_t       RISK_MEDIUM                        = 1U;
 static constexpr uint8_t       RISK_HIGH                          = 2U;
@@ -50,6 +52,7 @@ static constexpr uint32_t      CRASH_DEFAULT_MAX_BPS              = 10000000U;  
 static constexpr uint32_t      CRASH_EMERGENCY_REFUND_GRACE_SEC   = 300U;       // 300s post-deadline VSS grace before slash/refund
 static constexpr uint32_t      PLINKO_SETTLE_TTL_SEC              = 120U;       // 120s 2-step Plinko settle window
 static constexpr uint32_t      MAX_ARCADE_LOG_ROWS                = 256U;
+static constexpr uint32_t      MAX_BETS_PER_CRASH_ROUND           = 128U;
 
 static constexpr uint8_t       CRASH_STATUS_OPEN                  = 0U;
 static constexpr uint8_t       CRASH_STATUS_RESOLVED              = 1U;
@@ -441,6 +444,22 @@ struct [[eosio::table("plinkolog")]] plinko_drop_row {
 };
 using plinko_log_table = eosio::multi_index<"plinkolog"_n, plinko_drop_row>;
 
+struct [[eosio::table("symcfg2")]] sym_cfg2_row {
+    bool          migrated_to_spax      = false;
+    eosio::symbol active_core_symbol    = SPX_SYMBOL;
+    eosio::symbol active_utility_symbol = QRC_SYMBOL;
+    bool          auto_refill_enabled   = false;
+    uint64_t      min_credit_watermark  = 5ULL;
+    int64_t       refill_spax_units     = 100000LL;
+
+    EOSLIB_SERIALIZE(
+        sym_cfg2_row,
+        (migrated_to_spax)(active_core_symbol)(active_utility_symbol)
+        (auto_refill_enabled)(min_credit_watermark)(refill_spax_units)
+    )
+};
+using symcfg2_singleton = eosio::singleton<"symcfg2"_n, sym_cfg2_row>;
+
 struct [[eosio::table("crashrounds")]] crash_round_row {
     uint64_t                        round_id             = 0ULL;
     uint64_t                        table_id             = 0ULL;
@@ -723,6 +742,17 @@ public:
 
     [[eosio::action]]
     void evcrash(crash_resolve_event payload);
+
+    [[eosio::action]]
+    void migratesym(eosio::name caller);
+
+    [[eosio::action]]
+    void setautorefil(
+        eosio::name caller,
+        bool        enabled,
+        uint64_t    min_watermark,
+        int64_t     refill_spax_units
+    );
 
 private:
     void require_arcade_gameplay_auth(

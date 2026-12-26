@@ -32,15 +32,22 @@ eosio::signature sign_bj_deal_sess(
     uint64_t                     table_id,
     uint64_t                     shoe_id,
     int64_t                      wager_spx,
-    const char*                  key_label
+    const char*                  key_label,
+    bool                         use_legacy_v1 = false
 ) {
     sessions_table sess_tbl(contract_self, contract_self.value);
     const uint64_t sid = sp8de_game_sdk::lookup_active_session_id(sess_tbl, player, table_id);
+    const int64_t cum_before = sess_tbl.get(sid).cumulative_wagered_spx;
     const auto payload_hash = sp8de_game_sdk::compute_bj_deal_payload_hash_v1(shoe_id, wager_spx);
-    const auto dig = sp8de_game_sdk::compute_signed_session_action_digest_v1(
-        chain_id, contract_self, player, table_id, sid,
-        sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, payload_hash
-    );
+    const auto dig = use_legacy_v1
+        ? sp8de_game_sdk::compute_signed_session_action_digest_v1(
+              chain_id, contract_self, player, table_id, sid,
+              sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, payload_hash
+          )
+        : sp8de_game_sdk::compute_signed_session_action_digest_v2(
+              chain_id, contract_self, player, table_id, sid,
+              sp8de_game_sdk::SESS_PERM_SPIN_OR_BET, wager_spx, cum_before, payload_hash
+          );
     return eosio::test_crypto::sign_digest_from_label(
         1U, key_label, static_cast<uint32_t>(std::strlen(key_label)), dig, true
     );
@@ -280,11 +287,7 @@ void test_merkle_shoe_2step_commit_activate_and_rugpull_defense() {
             eosio::test_env::clear_auth();
             eosio::test_env::set_auth_perm(player_acct, "spade.play"_n, true);
             if (box.size() == 2U && (sc.total == 10U || sc.total == 11U)) {
-                eosio::check(expect_throws([&]() {
-                    bj.doublebj(player_acct, hid);
-                }), "unsigned doublebj under @spade.play must revert");
-                eosio::test_env::clear_auth();
-                eosio::test_env::set_auth(player_acct);
+                // F-04: Mid-hand `doublebj` SUCCEEDS directly under `@spade.play` with active unexpired session!
                 bj.doublebj(player_acct, hid);
                 auto sl1 = make_merkle_slice(shoe1_id, shoe1_312b, salt1, layers1, cur++, 1U);
                 eosio::test_env::clear_auth();
@@ -432,7 +435,8 @@ void test_bj_insurance_bust_bugfix_split_aces_and_dealer_timeout_penalty() {
     const int64_t bal_pre_h1 = bals.get(player_acct.value).balance_spx;
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth_perm(player_acct, "spade.play"_n, true);
-    bj.dealbjs(player_acct, 1ULL, 20000LL, sign_bj_deal_sess(bj_acct, bj22_chain_id, player_acct, 1ULL, 1ULL, 20000LL, "bj_player2_sess"));
+    const auto h1_v1_sig = sign_bj_deal_sess(bj_acct, bj22_chain_id, player_acct, 1ULL, 1ULL, 20000LL, "bj_player2_sess", true);
+    bj.dealbjs(player_acct, 1ULL, 20000LL, h1_v1_sig);
 
     {
         auto sl = make_merkle_slice(1ULL, custom_shoe, master_salt, layers, cur, 3U); cur += 3U;
@@ -443,14 +447,13 @@ void test_bj_insurance_bust_bugfix_split_aces_and_dealer_timeout_penalty() {
 
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth_perm(player_acct, "spade.play"_n, true);
-    eosio::check(expect_throws([&]() {
-        bj.insurebj(player_acct, 1ULL);
-    }), "unsigned insurebj under @spade.play must revert");
-    eosio::test_env::clear_auth();
-    eosio::test_env::set_auth(player_acct);
-    bj.insurebj(player_acct, 1ULL); // +10,000 -> total 30,000 wagered
-    eosio::test_env::clear_auth();
-    eosio::test_env::set_auth_perm(player_acct, "spade.play"_n, true);
+    {
+        sessions_table sess_tbl(bj_acct, bj_acct.value);
+        const int64_t cum_pre_ins = sess_tbl.get(1ULL).cumulative_wagered_spx;
+        bj.insurebj(player_acct, 1ULL); // +10,000 under @spade.play -> total 30,000 wagered!
+        eosio::check(sess_tbl.get(1ULL).cumulative_wagered_spx == cum_pre_ins + 10000LL,
+                     "[F-04] @spade.play insurebj must increment cumulative_wagered_spx");
+    }
     bj.hitbj(player_acct, 1ULL);
 
     {
@@ -476,6 +479,10 @@ void test_bj_insurance_bust_bugfix_split_aces_and_dealer_timeout_penalty() {
     const int64_t bal_pre_h2 = bals.get(player_acct.value).balance_spx;
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth_perm(player_acct, "spade.play"_n, true);
+    // SC-MED-03: Replaying Hand 1's identical V1 signature on the same shoe/wager MUST be blocked by `sessreplay`!
+    eosio::check(expect_throws([&]() {
+        bj.dealbjs(player_acct, 1ULL, 20000LL, h1_v1_sig);
+    }), "[SC-MED-03] replaying Hand 1 V1 dealbjs signature on Hand 2 must revert");
     bj.dealbjs(player_acct, 1ULL, 20000LL, sign_bj_deal_sess(bj_acct, bj22_chain_id, player_acct, 1ULL, 1ULL, 20000LL, "bj_player2_sess"));
     {
         auto sl = make_merkle_slice(1ULL, custom_shoe, master_salt, layers, cur, 3U); cur += 3U;
@@ -517,12 +524,24 @@ void test_bj_insurance_bust_bugfix_split_aces_and_dealer_timeout_penalty() {
     }
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth_perm(player_acct, "spade.play"_n, true);
-    eosio::check(expect_throws([&]() {
-        bj.splitbj(player_acct, 3ULL);
-    }), "unsigned splitbj under @spade.play must revert");
-    eosio::test_env::clear_auth();
-    eosio::test_env::set_auth(player_acct);
-    bj.splitbj(player_acct, 3ULL);
+    {
+        sessions_table sess_tbl(bj_acct, bj_acct.value);
+        const int64_t cum_pre_spl = sess_tbl.get(1ULL).cumulative_wagered_spx;
+        bj.splitbj(player_acct, 3ULL); // +20,000 under @spade.play!
+        eosio::check(sess_tbl.get(1ULL).cumulative_wagered_spx == cum_pre_spl + 20000LL,
+                     "[F-04] @spade.play splitbj must increment cumulative_wagered_spx");
+
+        // Verify cumulative cap enforcement on mid-hand @spade.play wagers (while @active remains unaffected)
+        sess_tbl.modify(sess_tbl.find(1ULL), eosio::same_payer, [&](auto& row) {
+            row.max_cumulative_wager_spx = row.cumulative_wagered_spx + 1000LL;
+        });
+        eosio::check(expect_throws([&]() {
+            bj.doublebj(player_acct, 3ULL);
+        }), "[F-04] mid-hand @spade.play wager exceeding max_cumulative_wager_spx must revert");
+        sess_tbl.modify(sess_tbl.find(1ULL), eosio::same_payer, [&](auto& row) {
+            row.max_cumulative_wager_spx = 0LL; // restore default 100x cap for subsequent hands
+        });
+    }
     {
         auto sl = make_merkle_slice(1ULL, custom_shoe, master_salt, layers, cur, 2U); cur += 2U;
         eosio::test_env::clear_auth();

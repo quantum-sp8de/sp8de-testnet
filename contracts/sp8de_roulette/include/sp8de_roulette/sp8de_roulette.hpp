@@ -26,6 +26,8 @@
 namespace sp8de_roulette {
 
 static constexpr eosio::symbol SPX_SYMBOL                 = eosio::symbol("SPX", 4);
+static constexpr eosio::symbol SPAX_SYMBOL                = eosio::symbol("SPAX", 4);
+static constexpr eosio::symbol QRC_SYMBOL                 = eosio::symbol("QRC", 4);
 static constexpr uint32_t      ROULETTE_WHEEL_POCKETS     = 37U; // Single-zero European/French 0..36
 static constexpr uint64_t      ROULETTE_REJECT_LIMIT_37   = 4294967289ULL; // (1ULL << 32) / 37ULL * 37ULL
 static constexpr uint64_t      ROULETTE_VALID_POCKET_MASK = (1ULL << 37U) - 1ULL;
@@ -288,6 +290,22 @@ struct [[eosio::table("balances")]] player_balance_row {
 };
 using balances_table = eosio::multi_index<"balances"_n, player_balance_row>;
 
+struct [[eosio::table("symcfg2")]] sym_cfg2_row {
+    bool          migrated_to_spax      = false;
+    eosio::symbol active_core_symbol    = SPX_SYMBOL;
+    eosio::symbol active_utility_symbol = QRC_SYMBOL;
+    bool          auto_refill_enabled   = false;
+    uint64_t      min_credit_watermark  = 5ULL;
+    int64_t       refill_spax_units     = 100000LL;
+
+    EOSLIB_SERIALIZE(
+        sym_cfg2_row,
+        (migrated_to_spax)(active_core_symbol)(active_utility_symbol)
+        (auto_refill_enabled)(min_credit_watermark)(refill_spax_units)
+    )
+};
+using symcfg2_singleton = eosio::singleton<"symcfg2"_n, sym_cfg2_row>;
+
 using sessions_table = eosio::multi_index<"sessions"_n, sp8de_game_sdk::arcade_session_row,
     eosio::indexed_by<"byplayertbl"_n, eosio::const_mem_fun<sp8de_game_sdk::arcade_session_row, __uint128_t, &sp8de_game_sdk::arcade_session_row::by_player_table>>,
     eosio::indexed_by<"bypubkey"_n,    eosio::const_mem_fun<sp8de_game_sdk::arcade_session_row, eosio::checksum256, &sp8de_game_sdk::arcade_session_row::by_pubkey>>
@@ -507,6 +525,17 @@ public:
 
     [[eosio::action]]
     void evroulspin(roulette_spin_event payload);
+
+    [[eosio::action]]
+    void migratesym(eosio::name caller);
+
+    [[eosio::action]]
+    void setautorefil(
+        eosio::name caller,
+        bool        enabled,
+        uint64_t    min_watermark,
+        int64_t     refill_spax_units
+    );
 
 private:
     void require_roulette_gameplay_auth(

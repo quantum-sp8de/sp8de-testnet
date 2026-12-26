@@ -888,11 +888,14 @@ void paradice_contract::send_spx_transfer(
     if (amount_spx <= 0LL || to == get_self()) {
         return;
     }
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
         cfg.spx_token_contract,
         "transfer"_n,
-        std::make_tuple(get_self(), to, eosio::asset(amount_spx, SPX_SYMBOL), memo)
+        std::make_tuple(get_self(), to, eosio::asset(amount_spx, core_sym), memo)
     ).send();
 }
 
@@ -904,12 +907,15 @@ void paradice_contract::send_spx_retire(
     if (amount_spx <= 0LL) {
         return;
     }
-    // PARA-01: Burn slashed SPX via inline transfer to `eosio.null` (`eosio.token::retire` requires issuer auth)
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+    // PARA-01: Burn slashed SPAX/SPX via inline transfer to `eosio.null`
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
         cfg.spx_token_contract,
         "transfer"_n,
-        std::make_tuple(get_self(), "eosio.null"_n, eosio::asset(amount_spx, SPX_SYMBOL), memo)
+        std::make_tuple(get_self(), "eosio.null"_n, eosio::asset(amount_spx, core_sym), memo)
     ).send();
 }
 
@@ -2532,8 +2538,8 @@ void paradice_contract::on_spx_transfer(
     eosio::check(get_first_receiver() == cfg.spx_token_contract, "untrusted SPX token contract");
     eosio::check(memo.size() <= 512U, "memo exceeds 512 bytes");
     eosio::check(
-        quantity.is_valid() && quantity.symbol == SPX_SYMBOL && quantity.amount > 0LL,
-        "transfer quantity must be positive 4,SPX"
+        quantity.is_valid() && (quantity.symbol == SPX_SYMBOL || quantity.symbol == SPAX_SYMBOL) && quantity.amount > 0LL,
+        "transfer quantity must be positive 4,SPAX or 4,SPX"
     );
 
     const int64_t qty = quantity.amount;
@@ -3636,6 +3642,17 @@ void paradice_contract::on_spx_transfer(
         return;
     }
 
+    // 14. `"refill_reserve"` — Protocol rake/treasury reserve earmarked strictly for `refillqrc` (never LP/player escrows)
+    if (tag == "refill_reserve") {
+        eosio::check(parts.size() == 1U, "memo format: refill_reserve");
+        refillresv_singleton resv_tbl(get_self(), get_self().value);
+        auto resv = resv_tbl.get_or_default(refill_reserve_row{});
+        eosio::check(resv.accrued_rake_spx <= INT64_MAX - qty, "refill_reserve overflow");
+        resv.accrued_rake_spx += qty;
+        resv_tbl.set(resv, get_self());
+        return;
+    }
+
     eosio::check(false, "unrecognized paradice on_spx_transfer memo");
 }
 
@@ -4184,7 +4201,7 @@ void paradice_contract::requnbondtvg(
     require_auth(eosio::permission_level{owner, "active"_n});
     config_singleton cfg_tbl(get_self(), get_self().value);
     auto cfg = cfg_tbl.get();
-    eosio::check(amount.is_valid() && amount.symbol == SPX_SYMBOL && amount.amount > 0LL, "invalid unbond 4,SPX amount");
+    eosio::check(amount.is_valid() && (amount.symbol == SPX_SYMBOL || amount.symbol == SPAX_SYMBOL) && amount.amount > 0LL, "invalid unbond 4,SPAX/4,SPX amount");
 
     tv_guardians_table guards(get_self(), get_self().value);
     auto g_it = guards.find(guardian_id);
@@ -4236,7 +4253,7 @@ void paradice_contract::requnbonddev(
     require_auth(eosio::permission_level{owner, "active"_n});
     config_singleton cfg_tbl(get_self(), get_self().value);
     auto cfg = cfg_tbl.get();
-    eosio::check(amount.is_valid() && amount.symbol == SPX_SYMBOL && amount.amount > 0LL, "invalid unbond 4,SPX amount");
+    eosio::check(amount.is_valid() && (amount.symbol == SPX_SYMBOL || amount.symbol == SPAX_SYMBOL) && amount.amount > 0LL, "invalid unbond 4,SPAX/4,SPX amount");
 
     devices_table devs(get_self(), get_self().value);
     auto d_it = devs.find(device_id);
@@ -9534,7 +9551,7 @@ void paradice_contract::wdfirstloss(
     require_auth(eosio::permission_level{creator, "active"_n});
     config_singleton cfg_tbl(get_self(), get_self().value);
     auto cfg = cfg_tbl.get();
-    eosio::check(amount.is_valid() && amount.symbol == SPX_SYMBOL && amount.amount > 0LL, "invalid 4,SPX amount");
+    eosio::check(amount.is_valid() && (amount.symbol == SPX_SYMBOL || amount.symbol == SPAX_SYMBOL) && amount.amount > 0LL, "invalid 4,SPAX/4,SPX amount");
 
     bot_vaults_table vaults(get_self(), get_self().value);
     auto v_it = vaults.find(vault_id);
@@ -10449,7 +10466,7 @@ void paradice_contract::requnbondchg(
     require_auth(eosio::permission_level{owner, "active"_n});
     config_singleton cfg_tbl(get_self(), get_self().value);
     auto cfg = cfg_tbl.get();
-    eosio::check(amount.is_valid() && amount.symbol == SPX_SYMBOL && amount.amount > 0LL, "invalid 4,SPX unbond amount");
+    eosio::check(amount.is_valid() && (amount.symbol == SPX_SYMBOL || amount.symbol == SPAX_SYMBOL) && amount.amount > 0LL, "invalid 4,SPAX/4,SPX unbond amount");
 
     chip_generators_table chips(get_self(), get_self().value);
     auto c_it = chips.find(chip_id);
@@ -10840,7 +10857,7 @@ void paradice_contract::unbondval(
     require_auth(eosio::permission_level{validator, "active"_n});
     config_singleton cfg_tbl(get_self(), get_self().value);
     auto cfg = cfg_tbl.get();
-    eosio::check(amount.is_valid() && amount.symbol == SPX_SYMBOL && amount.amount > 0LL, "invalid 4,SPX amount");
+    eosio::check(amount.is_valid() && (amount.symbol == SPX_SYMBOL || amount.symbol == SPAX_SYMBOL) && amount.amount > 0LL, "invalid 4,SPAX/4,SPX amount");
 
     ml_validators_table vals(get_self(), get_self().value);
     auto v_it = vals.find(validator.value);
@@ -11682,31 +11699,83 @@ void paradice_contract::consume_qrandom_utility_credits(
         return;
     }
     external::qrandom_credit_table qcreds(cfg.qrandom_contract, cfg.qrandom_contract.value);
-    if (qcreds.begin() == qcreds.end()) {
+    external::qrandom_promocreds_table qpcreds(cfg.qrandom_contract, cfg.qrandom_contract.value);
+    if (qcreds.begin() == qcreds.end() && qpcreds.begin() == qpcreds.end()) {
         return;
     }
     const eosio::time_point_sec now = now_sec();
+    auto acct_available_credits = [&](eosio::name acct, bool& out_frozen) -> uint64_t {
+        out_frozen = false;
+        uint64_t total = 0ULL;
+        auto cit = qcreds.find(acct.value);
+        if (cit != qcreds.end()) {
+            if (cit->frozen) {
+                out_frozen = true;
+                return 0ULL;
+            }
+            if (cit->expires_at.sec_since_epoch() == 0U ||
+                now.sec_since_epoch() < cit->expires_at.sec_since_epoch()) {
+                total = cit->balance_credits;
+            }
+        }
+        auto pit = qpcreds.find(acct.value);
+        if (pit != qpcreds.end()) {
+            if (pit->expires_at.sec_since_epoch() == 0U ||
+                now.sec_since_epoch() < pit->expires_at.sec_since_epoch()) {
+                total = (total > UINT64_MAX - pit->promo_balance_credits)
+                    ? UINT64_MAX
+                    : (total + pit->promo_balance_credits);
+            }
+        }
+        return total;
+    };
     auto credit_eligible = [&](eosio::name acct) -> bool {
-        auto it = qcreds.find(acct.value);
-        if (it == qcreds.end() || it->frozen) {
-            return false;
-        }
-        if (it->expires_at != eosio::time_point_sec{} && now > it->expires_at) {
-            return false;
-        }
-        return it->balance_credits >= credits_amount;
+        bool frz = false;
+        return acct_available_credits(acct, frz) >= credits_amount;
     };
 
     eosio::name target_consumer{};
     if (preferred_consumer != eosio::name{} && credit_eligible(preferred_consumer)) {
         target_consumer = preferred_consumer;
-    } else if (credit_eligible(get_self())) {
-        target_consumer = get_self();
     } else {
-        eosio::check(
-            false,
-            "insufficient or frozen prepaid non-transferable utility credits on qrandom_contract"
-        );
+        symcfg2_singleton sc_tbl(get_self(), get_self().value);
+        const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+        refillresv_singleton resv_tbl(get_self(), get_self().value);
+        auto resv = resv_tbl.get_or_default(refill_reserve_row{});
+
+        bool self_frozen = false;
+        const uint64_t self_avail = acct_available_credits(get_self(), self_frozen);
+        bool did_refill = false;
+        if (!self_frozen &&
+            sc.auto_refill_enabled &&
+            sc.refill_spax_units > 0LL &&
+            cfg.spx_token_contract != eosio::name{} &&
+            self_avail < std::max(credits_amount, sc.min_credit_watermark) &&
+            resv.accrued_rake_spx >= sc.refill_spax_units) {
+            resv.accrued_rake_spx -= sc.refill_spax_units;
+            resv_tbl.set(resv, get_self());
+            const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+            eosio::action(
+                eosio::permission_level{get_self(), "active"_n},
+                cfg.spx_token_contract,
+                "transfer"_n,
+                std::make_tuple(
+                    get_self(),
+                    cfg.qrandom_contract,
+                    eosio::asset(sc.refill_spax_units, core_sym),
+                    std::string("refillqrc:" + get_self().to_string())
+                )
+            ).send();
+            did_refill = true;
+        }
+        if ((!self_frozen && self_avail >= credits_amount) || did_refill) {
+            target_consumer = get_self();
+        } else {
+            eosio::check(
+                false,
+                "insufficient or frozen prepaid non-transferable utility credits on qrandom_contract"
+            );
+        }
     }
 
     eosio::action(
@@ -11715,6 +11784,46 @@ void paradice_contract::consume_qrandom_utility_credits(
         "consumecred"_n,
         std::make_tuple(get_self(), target_consumer, credits_amount, context_id)
     ).send();
+}
+
+void paradice_contract::migratesym(eosio::name caller) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "paradice config not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        caller == cfg.admin_account || caller == get_self(),
+        "migratesym requires admin_account or contract authority"
+    );
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.migrated_to_spax      = true;
+    sc.active_core_symbol    = SPAX_SYMBOL;
+    sc.active_utility_symbol = QRC_SYMBOL;
+    sc_tbl.set(sc, get_self());
+}
+
+void paradice_contract::setautorefil(
+    eosio::name caller,
+    bool        enabled,
+    uint64_t    min_watermark,
+    int64_t     refill_spax_units
+) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "paradice config not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        caller == cfg.admin_account || caller == get_self(),
+        "setautorefil requires admin_account or contract authority"
+    );
+    eosio::check(refill_spax_units > 0LL, "refill_spax_units must be positive");
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    sc.auto_refill_enabled  = enabled;
+    sc.min_credit_watermark = min_watermark;
+    sc.refill_spax_units    = refill_spax_units;
+    sc_tbl.set(sc, get_self());
 }
 
 } // namespace paradice

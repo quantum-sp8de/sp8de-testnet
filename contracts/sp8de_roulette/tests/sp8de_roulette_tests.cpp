@@ -333,12 +333,263 @@ void test_roulette_2step_post_bet_entropy_anti_cherrypick_and_expiry() {
     );
 }
 
+void test_m1_roulette_spax_commit_before_bet_beacon_and_refillqrc() {
+    // CRIT-01: Static + runtime byte-for-byte Chainbase layout parity between `qrandom_paradice::entropytickets` and `external::qrandom_ticket_view`
+    static_assert(
+        sizeof(external::qrandom_ticket_view) == sizeof(qrandom_paradice::qrandom_paradice_contract::entropytickets),
+        "CRIT-01: qrandom_ticket_view size mismatch against qrandom_paradice::entropytickets"
+    );
+    {
+        qrandom_paradice::qrandom_paradice_contract::entropytickets real_tkt{};
+        real_tkt.ticket_id                = 777ULL;
+        real_tkt.generator_account        = "epacegen1111"_n;
+        real_tkt.chip_id                  = 567ULL;
+        real_tkt.seq_num                  = 42ULL;
+        real_tkt.commit_hash              = eosio::sha256("crit01_commit", 13U);
+        real_tkt.vss_commitments          = {eosio::sha256("crit01_vss0", 11U), eosio::sha256("crit01_vss1", 11U)};
+        real_tkt.encrypted_shamir_shares  = {{0x11U, 0x22U, 0x33U}, {0x44U, 0x55U}};
+        real_tkt.encrypted_ticket_payload = {0xAAU, 0xBBU, 0xCCU, 0xDDU};
+        real_tkt.revealed_qvalues         = {1234U, 5678U, 9012U};
+        real_tkt.revealed_ticket_32b      = eosio::sha256("crit01_rev32", 12U);
+        real_tkt.frame_digest             = eosio::sha256("crit01_frame", 12U);
+        const auto d_sig                  = eosio::sha256("crit01_sig", 10U);
+        real_tkt.hw_sig_r1                = eosio::test_crypto::sign_digest_from_label(1U, "crit01_hw", 9U, d_sig, true);
+        real_tkt.acked_guardians          = {"qntvalguard1"_n, "qntvalguard2"_n};
+        real_tkt.ack_count                = 2U;
+        real_tkt.context_id               = 987654321ULL;
+        real_tkt.committed_at             = eosio::time_point_sec(1989999990U);
+        real_tkt.reveal_deadline          = eosio::time_point_sec(1990000120U);
+        real_tkt.status                   = 2U;
+        real_tkt.beacon_consumed          = true;
+
+        const auto packed_real = eosio::pack(real_tkt);
+        const auto unpacked_vw = eosio::unpack<external::qrandom_ticket_view>(packed_real);
+        eosio::check(eosio::pack(unpacked_vw) == packed_real, "[CRIT-01] qrandom_ticket_view binary pack mismatch");
+        eosio::check(
+            unpacked_vw.ticket_id == real_tkt.ticket_id &&
+            unpacked_vw.revealed_qvalues == real_tkt.revealed_qvalues &&
+            unpacked_vw.revealed_ticket_32b == real_tkt.revealed_ticket_32b &&
+            unpacked_vw.frame_digest == real_tkt.frame_digest &&
+            unpacked_vw.acked_guardians == real_tkt.acked_guardians &&
+            unpacked_vw.ack_count == real_tkt.ack_count &&
+            unpacked_vw.context_id == real_tkt.context_id &&
+            unpacked_vw.committed_at == real_tkt.committed_at &&
+            unpacked_vw.reveal_deadline == real_tkt.reveal_deadline &&
+            unpacked_vw.status == real_tkt.status &&
+            unpacked_vw.beacon_consumed == real_tkt.beacon_consumed,
+            "[CRIT-01] qrandom_ticket_view field deserialization drift"
+        );
+    }
+
+    const eosio::name roul_acct   = "spade.roulm1"_n;
+    const eosio::name admin_acct  = "spade.admin"_n;
+    const eosio::name tok_acct    = "eosio.token"_n;
+    const eosio::name qrand_acct  = "qrandom.rm1"_n;
+    const eosio::name treas_acct  = "spade.treas"_n;
+    const eosio::name host_acct   = "roulhostm111"_n;
+    const eosio::name player_acct = "roulplaym111"_n;
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::mock_now_sec() = 1990000000U;
+
+    sp8de_roulette_contract roul(roul_acct, roul_acct);
+    sp8de_roulette_contract notify_tok(roul_acct, tok_acct);
+
+    eosio::test_env::set_auth(admin_acct, true);
+    roul.init(admin_acct, tok_acct, qrand_acct, treas_acct);
+    roul.setchainid(admin_acct, eosio::sha256("m1-roul-chain", 13U));
+    roul.migratesym(admin_acct);
+    roul.setautorefil(admin_acct, true, 5ULL, 200000LL);
+
+    // Seed qrandom external tables (0 credit balance on contract) + commit-before-bet tickets
+    {
+        external::qrandom_credits_table creds(qrand_acct, qrand_acct.value);
+        creds.emplace(qrand_acct, [&](auto& r) { r.owner = roul_acct; r.balance_credits = 0ULL; });
+        external::qrandom_tickets_table tks(qrand_acct, qrand_acct.value);
+        for (uint64_t tid = 1ULL; tid <= 6ULL; ++tid) {
+            tks.emplace(qrand_acct, [&](auto& r) {
+                r.ticket_id    = tid;
+                r.committed_at = eosio::time_point_sec(1989999990U); // committed BEFORE bet!
+            });
+        }
+    }
+
+    notify_tok.on_transfer(host_acct,   roul_acct, eosio::asset(100000000LL, SPAX_SYMBOL), "deposit");
+    notify_tok.on_transfer(player_acct, roul_acct, eosio::asset(50000000LL,  SPAX_SYMBOL), "deposit");
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(host_acct, true);
+    sp8de_game_sdk::table_entropy_policy pol{};
+    pol.entropy_mode = sp8de_game_sdk::ENTROPY_MODE_PUBLIC_REP;
+    roul.createtable(host_acct, true, 10000LL, 30000000LL, 2000U, 100U, 50000000LL, pol);
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(player_acct, true);
+    // Wager 25,000,000 units at 100 bps rake -> spin_rake = 250,000 >= refill_spax_units (200,000) once settled!
+    roul.placespin(player_acct, 1ULL, {roulette_bet_leg{BET_EVEN_MONEY, MASK_RED, 2500000LL}}, eosio::checksum256{});
+
+    // Advance time strictly past bet placement & draw TWO post-bet beacons (#1 and #2) plus colliding randpool #1
+    eosio::test_env::mock_now_sec() += 10U;
+    push_pool_entry(qrand_acct, "gen.roulm1"_n, 1ULL, eosio::test_env::mock_now_sec());
+    {
+        external::qrandom_beacons_table btbl(qrand_acct, qrand_acct.value);
+        external::qrandom_beaconmeta_table bmtbl(qrand_acct, qrand_acct.value);
+        btbl.emplace(qrand_acct, [&](auto& r) {
+            r.beacon_id          = 1ULL;
+            r.ticket_ids         = {1ULL, 2ULL, 3ULL};
+            r.generator_accounts = {"epacegen1111"_n, "epacegen2222"_n, "fleetstick11"_n};
+            r.beacon_digest      = eosio::sha256("m1_roul_beacon1", 15U);
+            r.drawn_at           = eosio::time_point_sec(eosio::test_env::mock_now_sec());
+        });
+        bmtbl.emplace(qrand_acct, [&](auto& mr) {
+            mr.beacon_id            = 1ULL;
+            mr.assigned_at          = eosio::time_point_sec(eosio::test_env::mock_now_sec() - 2U);
+            mr.distinct_group_count = 3U;
+        });
+        btbl.emplace(qrand_acct, [&](auto& r) {
+            r.beacon_id          = 2ULL;
+            r.ticket_ids         = {4ULL, 5ULL, 6ULL};
+            r.generator_accounts = {"epacegen1111"_n, "epacegen2222"_n, "fleetstick11"_n};
+            r.beacon_digest      = eosio::sha256("m1_roul_beacon2", 15U);
+            r.drawn_at           = eosio::time_point_sec(eosio::test_env::mock_now_sec() + 1U);
+        });
+        bmtbl.emplace(qrand_acct, [&](auto& mr) {
+            mr.beacon_id            = 2ULL;
+            mr.assigned_at          = eosio::time_point_sec(eosio::test_env::mock_now_sec() - 1U);
+            mr.distinct_group_count = 3U;
+        });
+    }
+
+    // HIGH-03: With accrued_rake_spx == 0 and 0 credits on player & contract, settlespin MUST revert (never spend LP/player escrow!)
+    sp8de_game_sdk::entropy_draw_bundle ed_bcn1{};
+    ed_bcn1.public_pool_id = sp8de_game_sdk::PUBLIC_BEACON_ID_FLAG | 1ULL;
+    eosio::check(expect_throws([&]() {
+        roul.settlespin(player_acct, 1ULL, ed_bcn1);
+    }), "[HIGH-03] settlespin must never spend pooled player/LP escrow on refillqrc when accrued_rake_spx < refill_spax_units");
+
+    // HIGH-03: Grant valid `promocreds` to `player_acct` (`expires_at > now`) -> preferred_consumer succeeds with ZERO refillqrc!
+    {
+        external::qrandom_promocreds_table pcreds(qrand_acct, qrand_acct.value);
+        pcreds.emplace(qrand_acct, [&](auto& r) {
+            r.owner                 = player_acct;
+            r.promo_balance_credits = 1ULL;
+            r.expires_at            = eosio::time_point_sec(eosio::test_env::mock_now_sec() + 300U);
+        });
+    }
+
+    // CRIT-02: Cherry-picking beacon #2 while beacon #1 is an earlier post-bet beacon MUST revert!
+    sp8de_game_sdk::entropy_draw_bundle ed_bcn2{};
+    ed_bcn2.public_pool_id = sp8de_game_sdk::PUBLIC_BEACON_ID_FLAG | 2ULL;
+    eosio::check(expect_throws([&]() {
+        roul.settlespin(player_acct, 1ULL, ed_bcn2);
+    }), "[CRIT-02] skipping first post-bet beacon #1 to cherry-pick beacon #2 must revert");
+
+    // CRIT-02: Pruned ticket inside beacon #1 MUST revert (`t_it != tks_tbl.end()`)!
+    {
+        external::qrandom_tickets_table tks(qrand_acct, qrand_acct.value);
+        tks.erase(tks.find(2ULL));
+    }
+    eosio::check(expect_throws([&]() {
+        roul.settlespin(player_acct, 1ULL, ed_bcn1);
+    }), "[CRIT-02] pruned beacon ticket must revert instead of skipping committed_at verification");
+    {
+        external::qrandom_tickets_table tks(qrand_acct, qrand_acct.value);
+        tks.emplace(qrand_acct, [&](auto& r) {
+            r.ticket_id    = 2ULL;
+            r.committed_at = eosio::time_point_sec(1989999990U);
+        });
+    }
+
+    // Settle spin #1 via `PUBLIC_BEACON_ID_FLAG | 1ULL` (bypasses colliding `randpool` #1 and uses player's promocreds!)
+    eosio::test_env::clear_dispatched_actions();
+    roul.settlespin(player_acct, 1ULL, ed_bcn1);
+    {
+        const auto& acts1 = eosio::test_env::dispatched_actions();
+        eosio::check(acts1.size() >= 1U && acts1[0U].act_name == "consumecred"_n,
+                     "[HIGH-03] valid preferred_consumer promocreds must consume directly without refillqrc");
+        sp8de_game_sdk::table_beacon_watermarks_table bwm(roul_acct, roul_acct.value);
+        eosio::check(bwm.get(1ULL).last_beacon_id == 1ULL, "[CRIT-02] tablebcn watermark must record beacon_id = 1");
+        roulette_tables_table tbls(roul_acct, roul_acct.value);
+        eosio::check(tbls.get(1ULL).entropy_policy.last_public_pool_id == 0ULL,
+                     "[CRIT-02] beacon settlement must not overwrite randpool policy.last_public_pool_id");
+    }
+
+    // Spin #2: expire player's promocreds (`now == expires_at` -> ineligible); contract now has `accrued_rake_spx == 25,000` ->
+    // boost accrued_rake_spx via a second promo spin or check 25,000 * 8 spins -> easier: 1 spin of 20,000,000 wager at 100 bps = 200,000 rake!
+    {
+        // Top up vault so 20,000,000 wager fits Quarter-Kelly (20% of 150,000,000 = 30,000,000 max liability)
+        notify_tok.on_transfer(host_acct, roul_acct, eosio::asset(100000000LL, SPAX_SYMBOL), "lp_deposit:1");
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(player_acct, true);
+        roul.placespin(player_acct, 1ULL, {roulette_bet_leg{BET_EVEN_MONEY, MASK_RED, 20000000LL}}, eosio::checksum256{});
+        eosio::test_env::mock_now_sec() += 5U;
+        external::qrandom_beacons_table btbl(qrand_acct, qrand_acct.value);
+        external::qrandom_beaconmeta_table bmtbl(qrand_acct, qrand_acct.value);
+        btbl.modify(btbl.find(2ULL), eosio::same_payer, [&](auto& r) {
+            r.drawn_at = eosio::time_point_sec(eosio::test_env::mock_now_sec());
+        });
+        bmtbl.modify(bmtbl.find(2ULL), eosio::same_payer, [&](auto& mr) {
+            mr.assigned_at = eosio::time_point_sec(eosio::test_env::mock_now_sec() - 2U);
+        });
+        roul.settlespin(player_acct, 2ULL, ed_bcn2);
+    }
+
+    // Now `cfg.accrued_rake_spx == 225,000 >= 200,000`! Expire `player_acct` promocreds (`expires_at = now`) and run Spin #3:
+    {
+        external::qrandom_promocreds_table pcreds(qrand_acct, qrand_acct.value);
+        pcreds.modify(pcreds.find(player_acct.value), eosio::same_payer, [&](auto& r) {
+            r.promo_balance_credits = 0ULL;
+            r.expires_at            = eosio::time_point_sec(eosio::test_env::mock_now_sec());
+        });
+    }
+    roulette_config_singleton cfg_tbl(roul_acct, roul_acct.value);
+    const int64_t rake_before_s3 = cfg_tbl.get().accrued_rake_spx;
+    eosio::check(rake_before_s3 >= 200000LL, "[HIGH-03] accrued_rake_spx must cover refill_spax_units");
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(player_acct, true);
+    roul.placespin(player_acct, 1ULL, {roulette_bet_leg{BET_EVEN_MONEY, MASK_RED, 50000LL}}, eosio::checksum256{});
+    eosio::test_env::mock_now_sec() += 10U;
+    {
+        external::qrandom_beacons_table btbl(qrand_acct, qrand_acct.value);
+        external::qrandom_beaconmeta_table bmtbl(qrand_acct, qrand_acct.value);
+        btbl.emplace(qrand_acct, [&](auto& r) {
+            r.beacon_id          = 3ULL;
+            r.ticket_ids         = {1ULL, 2ULL, 3ULL};
+            r.generator_accounts = {"epacegen1111"_n, "epacegen2222"_n, "fleetstick11"_n};
+            r.beacon_digest      = eosio::sha256("m1_roul_beacon3", 15U);
+            r.drawn_at           = eosio::time_point_sec(eosio::test_env::mock_now_sec());
+        });
+        bmtbl.emplace(qrand_acct, [&](auto& mr) {
+            mr.beacon_id            = 3ULL;
+            mr.assigned_at          = eosio::time_point_sec(eosio::test_env::mock_now_sec() - 2U);
+            mr.distinct_group_count = 3U;
+        });
+    }
+
+    sp8de_game_sdk::entropy_draw_bundle ed3{};
+    ed3.public_pool_id = 3ULL; // unflagged fallback when randpool has no pool_id == 3
+    eosio::test_env::clear_dispatched_actions();
+    roul.settlespin(player_acct, 3ULL, ed3);
+    const auto& acts = eosio::test_env::dispatched_actions();
+    eosio::check(acts.size() >= 2U && acts[0U].act_name == "transfer"_n && acts[1U].act_name == "consumecred"_n,
+                 "[M1/HIGH-03] low credits with sufficient accrued_rake_spx must trigger SPAX refillqrc + consumecred");
+    const auto rargs = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0U].packed_args);
+    eosio::check(std::get<2>(rargs).symbol == SPAX_SYMBOL && std::get<3>(rargs).rfind("refillqrc:", 0U) == 0U,
+                 "[M1] refillqrc dispatch must send 4,SPAX");
+    // Spin #3 rake is 1% of 50,000 = 500 units; accrued_rake_spx must have atomically deducted 200,000 and added 500!
+    eosio::check(cfg_tbl.get().accrued_rake_spx == rake_before_s3 - 200000LL + 500LL,
+                 "[HIGH-03] refillqrc must atomically deduct refill_spax_units from cfg.accrued_rake_spx");
+}
+
 } // namespace
 
 int main() {
     eosio::test_env::set_allow_synthetic_sig_recovery(false);
     test_bet_mask_geometry_and_la_partage_payouts();
     test_roulette_2step_post_bet_entropy_anti_cherrypick_and_expiry();
+    test_m1_roulette_spax_commit_before_bet_beacon_and_refillqrc();
     std::cout << "[PASS] sp8de_roulette_host_tests (2-step post-bet entropy, anti-cherrypick, 120s expiry refund, La Partage, conservation)\n";
     return 0;
 }

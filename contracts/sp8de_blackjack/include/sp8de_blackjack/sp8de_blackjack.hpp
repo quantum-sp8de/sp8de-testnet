@@ -32,6 +32,8 @@
 namespace sp8de_blackjack {
 
 static constexpr eosio::symbol SPX_SYMBOL                 = eosio::symbol("SPX", 4);
+static constexpr eosio::symbol SPAX_SYMBOL                = eosio::symbol("SPAX", 4);
+static constexpr eosio::symbol QRC_SYMBOL                 = eosio::symbol("QRC", 4);
 static constexpr size_t        BJ_DECK_CARDS              = 52U;
 static constexpr size_t        BJ_SHOE_DECKS              = 6U;
 static constexpr size_t        BJ_SHOE_CARDS              = 312U; // 6 * 52
@@ -424,6 +426,22 @@ using bj_hands_table = eosio::multi_index<"hands"_n, bj_hand_row,
     eosio::indexed_by<"byshoe"_n, eosio::const_mem_fun<bj_hand_row, uint64_t, &bj_hand_row::by_shoe>>
 >;
 
+struct [[eosio::table("symcfg2")]] sym_cfg2_row {
+    bool          migrated_to_spax      = false;
+    eosio::symbol active_core_symbol    = SPX_SYMBOL;
+    eosio::symbol active_utility_symbol = QRC_SYMBOL;
+    bool          auto_refill_enabled   = false;
+    uint64_t      min_credit_watermark  = 5ULL;
+    int64_t       refill_spax_units     = 100000LL;
+
+    EOSLIB_SERIALIZE(
+        sym_cfg2_row,
+        (migrated_to_spax)(active_core_symbol)(active_utility_symbol)
+        (auto_refill_enabled)(min_credit_watermark)(refill_spax_units)
+    )
+};
+using symcfg2_singleton = eosio::singleton<"symcfg2"_n, sym_cfg2_row>;
+
 struct bj_hand_settle_event {
     uint64_t             hand_id          = 0ULL;
     uint64_t             table_id         = 0ULL;
@@ -613,6 +631,17 @@ public:
 
     [[eosio::action]]
     void evshoesettle(bj_shoe_verify_event payload);
+
+    [[eosio::action]]
+    void migratesym(eosio::name caller);
+
+    [[eosio::action]]
+    void setautorefil(
+        eosio::name caller,
+        bool        enabled,
+        uint64_t    min_watermark,
+        int64_t     refill_spax_units
+    );
 
 private:
     void require_bj_gameplay_auth(

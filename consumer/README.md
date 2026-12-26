@@ -1,109 +1,91 @@
-# Consume Verifiable Quantum Randomness — SP8DE Testnet
+# Consume Verifiable Photonic Quantum Randomness — SP8DE Testnet
 
-The complete purchase loop: get an account, escrow SPX, buy credits, draw
-quantum random values, and **cryptographically verify their chain-of-custody
-back to the physical hardware frames** — without trusting anyone, including us.
+The complete consumer loop on **`Quantelope Catalysis (Catalysis 1.0s)`** (`chain_id = 225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`):
+get an account, verify your `SPAX` network-resource stake (`>= 1.0000 SPAX`), deposit `QRC` into escrow, convert `QRC` into **prepaid non-transferable utility credits** at **stable utility pricing**, request a **2-step encrypted `reqbeacon` quantum beacon** (anchoring sealed hardware tickets via the **`La Fortuna` selection formula**), and verify the hardware chain-of-custody locally.
 
-No cleos, no keosd, no node required — just Python 3.9+, HTTPS to the public
-RPC, and a key that never leaves your machine.
+No `cleos`, no `keosd`, and no local node required — just Python 3.9+, HTTPS to `https://rpc-testnet.sp8de.com`, and a key that never leaves your machine.
 
 ## Setup (2 minutes)
 
 ```bash
-cd examples/consumer
-pip install -r requirements.txt    # base58 + ecdsa — pure python, no native builds
+cd consumer
+pip install -r requirements.txt    # base58 + ecdsa — pure Python, no native builds
 python consume.py --help
 ```
 
-## Step 1 — account
+## Step 1 — Account & `SPAX` Stake Gate
 
-Create your account at the faucet: **https://faucet-testnet.sp8de.com**
+Create your account at the faucet: **`https://faucet-testnet.sp8de.com`**
 
-- Choose **classical** for your first pass (sign with this tool's K1 path alone)
-- Choose **hybrid** when you specifically want post-quantum transaction flows
-  (requires the quantelope PQ libraries — see the hybrid notes at the bottom)
+- **Faucet-sponsored accounts** automatically receive `5,000.0000 SPAX` (including `50.0000 SPAX` already staked for NET/CPU via `eosio::delegatebw`), `5.0000 QRC`, and starter prepaid non-transferable utility credits.
+- Choose **classical** for quick K1-only CLI testing, or **hybrid** (`K1 + ML-DSA-65` threshold-2) when testing post-quantum co-signing.
 
-Fund your key locally — this never leaves your machine:
+Generate a local K1 key (never leaves your machine, mode `0600` on POSIX):
 
 ```bash
 python consume.py keygen --key-file mykey.wif
 ```
 
-Then either create the account through the tool's faucet integration:
+Create an account through the faucet CLI helper (12 chars, `[a-z1-5]{12}`):
 
 ```bash
 python consume.py faucet --key-file mykey.wif --account-name mytester1111 --classical
 ```
 
-(account names: exactly 12 chars, lowercase a-z and digits 1-5)
-
-or create it in the web UI and paste your public key (printed by keygen).
-
-New accounts receive starter promo credits — you can draw immediately.
-
-## Step 2 — the purchase loop
+Check your live `SPAX` / `QRC` balances, `spaxgate` staked `SPAX`, escrow, and utility credit balance:
 
 ```bash
-# where am I? balances, escrow, credits, live prices
 python consume.py status --key-file mykey.wif --account mytester1111
-
-# deposit SPX into the credit escrow (any amount — the race-free path)
-python consume.py deposit --key-file mykey.wif --account mytester1111 --amount 25.0000
-
-# convert escrow to credits at the execution-time price
-python consume.py buycredits --key-file mykey.wif --account mytester1111 --credits 4
-
-# draw 8 quantum random u16 values
-python consume.py draw --key-file mykey.wif --account mytester1111 --count 8
 ```
 
-Every mutating step proves its effect on chain state before proceeding — a
-returned txid is speculative output, not evidence. The tool polls chain truth.
+If an account was created externally without `>= 1.0000 SPAX` staked in `eosio::voters`, stake `SPAX` first so `qrandom.para` `spaxgate` admits consumer actions:
 
-## Step 3 — what you just verified
+```bash
+python consume.py stake --key-file mykey.wif --account mytester1111 --net-spax 1.0000 --cpu-spax 4.0000
+```
 
-The draw output pins a **proof JSON** locally. It contains the delivered values
-matched byte-exact, in order, against consumed randpool rows at the chain's
-consume-cursor frontier — each row carrying:
+## Step 2 — Escrow `QRC` & Mint Utility Credits
 
-- `generator` — which physical hardware stream produced the value
-  (a photonic QCicada stick)
-- `generator_seq` + `digest` — the exact physical frame the bits were cut from.
-  Values sharing one digest came from one quantum frame — you can literally
-  see the batching.
+```bash
+# 1. Deposit QRC into your qrandom.para escrow balance (race-free 2-step credit path)
+python consume.py deposit --key-file mykey.wif --account mytester1111 --amount 5.0000
 
-Re-display any proof later:
+# 2. Convert escrowed QRC into prepaid non-transferable utility credits at stable utility pricing
+python consume.py buycredits --key-file mykey.wif --account mytester1111 --credits 5
+```
+
+Every mutating command polls on-chain table state (`credescrow`, `credits`, `voters`) after broadcast to prove finality rather than trusting speculative txids.
+
+## Step 3 — 2-Step Encrypted `reqbeacon` Flow (Primary R-30 v2.1 Lane)
+
+Unlike legacy plaintext pools, SP8DE R-30 v2.1 keeps physical `QCicada` photonic frames **ML-KEM-768 / ChaCha20-Poly1305 encrypted on the shelf (`qrandom.para::tickets`)** until after a consumer's block-hash anchor selects `k >= 3` independent sticks via the **`La Fortuna` selection formula**:
+
+```bash
+python consume.py reqbeacon --key-file mykey.wif --account mytester1111
+```
+
+Under the hood, `reqbeacon` executes and verifies the complete lifecycle:
+1. **`qrandom.para::reqbeacon`** — debits `1` prepaid non-transferable utility credit (`1.0000 QRC` equivalent, distributed `45 / 10 / 15 / 15 / 15` across validators/stakers, threshold guardians, selected sticks, Winner-Take-All jackpots, and permanent `QRC` burn + reserve) and records a pending request in `beaconreqs`.
+2. **`qrandom.para::fulfillreq`** — once the anchor block arrives, locks `k >= 3` distinct encrypted hardware tickets (`status = 1`) selected via the `La Fortuna` selection formula.
+3. **Generator / Guardian Reveal Window** — waits for the selected `QCicada` sticks to reveal preimages matching their on-chain commitments (or `ML-KEM-768` 3-of-5 guardian threshold recovery if a stick goes offline).
+4. **`qrandom.para::drawbeacon` (if not already cranked)** — finalizes the output digest into `beacons` + `beaconmeta` and writes a local **pinned proof JSON** (`proof-reqbeacon-<account>-req<id>.json`).
+
+You can also run legacy `draw` (`--count 1..256`) and inspect any saved proof offline:
 
 ```bash
 python consume.py verify --proof-file <proof.json>
 ```
 
-**Pin your proofs.** `randresults` rows prune within hours — the proof file is
-the permanent artifact. Verification after pruning is impossible by design:
-the chain keeps state bounded, you keep the evidence.
+## Economy & Contract Reference
 
-## The race you must not walk into
+| Concept | Live On-Chain Truth (`qrandom.para`) |
+| :--- | :--- |
+| Network stake & gate token | `4,SPAX` (`eosio.token`), `>= 1.0000 SPAX` staked required by `spaxgate` |
+| Randomness & reward currency | `4,QRC` (`eosio.token`), converted into **prepaid non-transferable utility credits** at **stable utility pricing** |
+| Primary encrypted draw lane | `reqbeacon` → `fulfillreq` → reveal → `drawbeacon` (`1` credit per beacon, `k >= 3` sealed `tickets`) |
+| `QRC` fee waterfall | `45%` Validators/Stakers · `10%` Guardians · `15%` Chosen Generators · `15%` Jackpots · `12%` Burn + `3%` Reserve |
+| Public RPC | `https://rpc-testnet.sp8de.com` |
 
-A direct transfer with memo `buycred` must be an exact multiple of the
-execution-time price — which is recomputed from pool depth on **every action**
-and will move between your calculation and your transaction landing. This is
-documented production knowledge, not theory. The escrow path (`deposit` →
-`buycredits`) has no such window — that's why it's the only path this tool uses.
+## Hybrid Accounts (`K1 + ML-DSA-65`)
 
-## Economy reference
-
-| Concept | Truth on chain |
-|---|---|
-| Consumer currency | SPX (`eosio.token`), static 5.0000 SPX per credit |
-| Draw cost | 1 credit per value, 1–256 values per draw |
-| Contract | `qrandom.para` |
-| Delivery | `randresults` rows, correlated by your draw memo |
-| Beacon verification | independent — see `../verify_beacons.py` |
-
-## Hybrid accounts (post-quantum path)
-
-If you created a hybrid-at-birth account (or want to upgrade with
-`pq-upgrade`), signing requires the ML-DSA-65 native library from the
-quantelope distribution — see `run-sync-node.md` for the docker image that
-contains it. The consumer auto-detects hybrid authorities and co-signs when
-the library is available. Classical accounts need nothing beyond base58+ecdsa.
+If you created a hybrid-at-birth account, transactions require both the K1 signature and the `ML-DSA-65` post-quantum co-signature from the `quantelope-node:v1.2.2-pqc` native library. Classical K1 accounts require only `base58` + `ecdsa`.

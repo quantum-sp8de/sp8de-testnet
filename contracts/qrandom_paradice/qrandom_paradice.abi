@@ -2448,6 +2448,61 @@
    ]
   },
   {
+   "name": "beacon_meta_row",
+   "base": "",
+   "fields": [
+    {"name": "beacon_id", "type": "uint64"},
+    {"name": "assigned_at", "type": "time_point_sec"},
+    {"name": "distinct_group_count", "type": "uint8"}
+   ]
+  },
+  {
+   "name": "jackpot_candidates_row",
+   "base": "",
+   "fields": [
+    {"name": "tier_id", "type": "uint8"},
+    {"name": "draw_count", "type": "uint64"},
+    {"name": "candidates", "type": "name[]"}
+   ]
+  },
+  {
+   "name": "spax_stake_gate_row",
+   "base": "",
+   "fields": [
+    {"name": "enforce_guardian_spax_bond", "type": "bool"},
+    {"name": "min_guardian_spax_units", "type": "int64"},
+    {"name": "enforce_consumer_spax_stake", "type": "bool"},
+    {"name": "min_consumer_spax_units", "type": "int64"},
+    {"name": "enforce_two_step_reqbeacon", "type": "bool"}
+   ]
+  },
+  {
+   "name": "cancelreq",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "context_id", "type": "uint64"}
+   ]
+  },
+  {
+   "name": "setspaxgate",
+   "base": "",
+   "fields": [
+    {"name": "enforce_guardian_spax_bond", "type": "bool"},
+    {"name": "min_guardian_spax_units", "type": "int64"},
+    {"name": "enforce_consumer_spax_stake", "type": "bool"},
+    {"name": "min_consumer_spax_units", "type": "int64"},
+    {"name": "enforce_two_step_reqbeacon", "type": "bool"}
+   ]
+  },
+  {
+   "name": "prunebpstkr",
+   "base": "",
+   "fields": [
+    {"name": "bp_account", "type": "name"}
+   ]
+  },
+  {
    "name": "reconcileamm",
    "base": "",
    "fields": [
@@ -2928,7 +2983,10 @@
   {"name": "claimbprew", "type": "claimbprew", "ricardian_contract": ""},
   {"name": "drawjackpot", "type": "drawjackpot", "ricardian_contract": ""},
   {"name": "reqbeacon", "type": "reqbeacon", "ricardian_contract": ""},
-  {"name": "fulfillreq", "type": "fulfillreq", "ricardian_contract": ""}
+  {"name": "fulfillreq", "type": "fulfillreq", "ricardian_contract": ""},
+  {"name": "cancelreq", "type": "cancelreq", "ricardian_contract": ""},
+  {"name": "setspaxgate", "type": "setspaxgate", "ricardian_contract": ""},
+  {"name": "prunebpstkr", "type": "prunebpstkr", "ricardian_contract": ""}
  ],
  "tables": [
   {
@@ -3104,7 +3162,10 @@
   {"name": "lafortunasel", "index_type": "i64", "key_names": [], "key_types": [], "type": "lafortuna_sel_state_row"},
   {"name": "beaconreqs", "index_type": "i64", "key_names": [], "key_types": [], "type": "beacon_request_row"},
   {"name": "genactivity", "index_type": "i64", "key_names": [], "key_types": [], "type": "gen_activity_row"},
-  {"name": "jpanchors", "index_type": "i64", "key_names": [], "key_types": [], "type": "jackpot_anchor_row"}
+  {"name": "jpanchors", "index_type": "i64", "key_names": [], "key_types": [], "type": "jackpot_anchor_row"},
+  {"name": "beaconmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "beacon_meta_row"},
+  {"name": "jpcands", "index_type": "i64", "key_names": [], "key_types": [], "type": "jackpot_candidates_row"},
+  {"name": "spaxgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "spax_stake_gate_row"}
  ],
  "ricardian_clauses": [],
  "error_messages": [],

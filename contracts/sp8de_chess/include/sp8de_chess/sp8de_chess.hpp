@@ -27,8 +27,11 @@
 namespace sp8de_chess {
 
 static constexpr eosio::symbol SPX_SYMBOL                   = eosio::symbol("SPX", 4);
+static constexpr eosio::symbol SPAX_SYMBOL                  = eosio::symbol("SPAX", 4);
+static constexpr eosio::symbol QRC_SYMBOL                   = eosio::symbol("QRC", 4);
 static constexpr uint32_t      CHESS_BOARD_SQUARES          = 64U;
 static constexpr uint32_t      CHESS_SPIN_SETTLE_TTL_SEC    = 120U;
+static constexpr uint32_t      CHESS_SPIN_TTL_SEC           = CHESS_SPIN_SETTLE_TTL_SEC;
 static constexpr uint32_t      CHESS_MAX_PLIES              = 160U;
 static constexpr uint32_t      CHESS_SPEED_MATE_MAX_PLIES   = 30U;
 static constexpr uint32_t      MAX_CHESS_MOVE_LOG_ROWS      = 256U;
@@ -399,6 +402,22 @@ using chess_move_log_table = eosio::multi_index<"movelog"_n, chess_move_log_row,
     eosio::indexed_by<"bymatch"_n, eosio::const_mem_fun<chess_move_log_row, uint64_t, &chess_move_log_row::by_match>>
 >;
 
+struct [[eosio::table("symcfg2")]] sym_cfg2_row {
+    bool          migrated_to_spax      = false;
+    eosio::symbol active_core_symbol    = SPX_SYMBOL;
+    eosio::symbol active_utility_symbol = QRC_SYMBOL;
+    bool          auto_refill_enabled   = false;
+    uint64_t      min_credit_watermark  = 5ULL;
+    int64_t       refill_spax_units     = 100000LL;
+
+    EOSLIB_SERIALIZE(
+        sym_cfg2_row,
+        (migrated_to_spax)(active_core_symbol)(active_utility_symbol)
+        (auto_refill_enabled)(min_credit_watermark)(refill_spax_units)
+    )
+};
+using symcfg2_singleton = eosio::singleton<"symcfg2"_n, sym_cfg2_row>;
+
 struct chess_move_event {
     uint64_t           match_id         = 0ULL;
     uint64_t           table_id         = 0ULL;
@@ -541,6 +560,17 @@ public:
 
     [[eosio::action]]
     void evchessmove(chess_move_event payload);
+
+    [[eosio::action]]
+    void migratesym(eosio::name caller);
+
+    [[eosio::action]]
+    void setautorefil(
+        eosio::name caller,
+        bool        enabled,
+        uint64_t    min_watermark,
+        int64_t     refill_spax_units
+    );
 
 private:
     void require_chess_gameplay_auth(

@@ -84,9 +84,120 @@ struct qrandom_pool_view {
 using qrandom_generators_table = eosio::multi_index<"generators"_n, qrandom_generator_view>;
 using qrandom_randpool_table   = eosio::multi_index<"randpool"_n, qrandom_pool_view>;
 
+struct qrandom_beacon_view {
+    uint64_t                 beacon_id          = 0ULL;
+    uint64_t                 context_id         = 0ULL;
+    eosio::name              caller             = {};
+    std::vector<uint64_t>    ticket_ids         = {};
+    std::vector<eosio::name> generator_accounts = {};
+    eosio::checksum256       context_32b        = {};
+    eosio::checksum256       beacon_digest      = {};
+    eosio::time_point_sec    drawn_at           = {};
+
+    uint64_t primary_key() const { return beacon_id; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_beacon_view,
+        (beacon_id)(context_id)(caller)(ticket_ids)(generator_accounts)(context_32b)(beacon_digest)(drawn_at)
+    )
+};
+using qrandom_beacons_table = eosio::multi_index<"beacons"_n, qrandom_beacon_view>;
+
+struct qrandom_beaconmeta_view {
+    uint64_t              beacon_id            = 0ULL;
+    eosio::time_point_sec assigned_at          = {};
+    uint8_t               distinct_group_count = 0U;
+
+    uint64_t primary_key() const { return beacon_id; }
+
+    EOSLIB_SERIALIZE(qrandom_beaconmeta_view, (beacon_id)(assigned_at)(distinct_group_count))
+};
+using qrandom_beaconmeta_table = eosio::multi_index<"beaconmeta"_n, qrandom_beaconmeta_view>;
+
+struct qrandom_ticket_view {
+    uint64_t                         ticket_id                = 0ULL;
+    eosio::name                      generator_account        = {};
+    uint64_t                         chip_id                  = 0ULL;
+    uint64_t                         seq_num                  = 0ULL;
+    eosio::checksum256               commit_hash              = {};
+    std::vector<eosio::checksum256>  vss_commitments          = {};
+    std::vector<std::vector<uint8_t>> encrypted_shamir_shares = {};
+    std::vector<uint8_t>             encrypted_ticket_payload = {};
+    std::vector<uint16_t>            revealed_qvalues         = {};
+    eosio::checksum256               revealed_ticket_32b      = {};
+    eosio::checksum256               frame_digest             = {};
+    eosio::signature                 hw_sig_r1                = {};
+    std::vector<eosio::name>         acked_guardians          = {};
+    uint8_t                          ack_count                = 0U;
+    uint64_t                         context_id               = 0ULL;
+    eosio::time_point_sec            committed_at             = {};
+    eosio::time_point_sec            reveal_deadline          = {};
+    uint8_t                          status                   = 0U;
+    bool                             beacon_consumed          = false;
+
+    uint64_t primary_key() const { return ticket_id; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_ticket_view,
+        (ticket_id)(generator_account)(chip_id)(seq_num)(commit_hash)
+        (vss_commitments)(encrypted_shamir_shares)(encrypted_ticket_payload)
+        (revealed_qvalues)(revealed_ticket_32b)
+        (frame_digest)(hw_sig_r1)(acked_guardians)(ack_count)(context_id)
+        (committed_at)(reveal_deadline)(status)(beacon_consumed)
+    )
+};
+using qrandom_tickets_table = eosio::multi_index<"tickets"_n, qrandom_ticket_view>;
+
+struct qrandom_credit_view {
+    eosio::name           owner             = {};
+    uint64_t              balance_credits   = 0ULL;
+    uint64_t              lifetime_issued   = 0ULL;
+    uint64_t              lifetime_redeemed = 0ULL;
+    uint64_t              lifetime_expired  = 0ULL;
+    eosio::time_point_sec expires_at        = {};
+    bool                  frozen            = false;
+
+    uint64_t primary_key() const { return owner.value; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_credit_view,
+        (owner)(balance_credits)(lifetime_issued)(lifetime_redeemed)(lifetime_expired)(expires_at)(frozen)
+    )
+};
+using qrandom_credits_table = eosio::multi_index<"credits"_n, qrandom_credit_view>;
+
+struct qrandom_promo_credit_view {
+    eosio::name           owner                 = {};
+    uint64_t              promo_balance_credits = 0ULL;
+    uint64_t              lifetime_promo_issued = 0ULL;
+    uint64_t              lifetime_promo_redeemed = 0ULL;
+    uint64_t              lifetime_promo_expired  = 0ULL;
+    eosio::time_point_sec expires_at            = {};
+
+    uint64_t primary_key() const { return owner.value; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_promo_credit_view,
+        (owner)(promo_balance_credits)(lifetime_promo_issued)(lifetime_promo_redeemed)(lifetime_promo_expired)(expires_at)
+    )
+};
+using qrandom_promocreds_table = eosio::multi_index<"promocreds"_n, qrandom_promo_credit_view>;
+
 } // namespace external
 
 namespace sp8de_game_sdk {
+
+static constexpr uint64_t PUBLIC_BEACON_ID_FLAG = (1ULL << 63U);
+
+struct table_beacon_watermark_row {
+    uint64_t table_id       = 0ULL;
+    uint64_t last_beacon_id = 0ULL;
+
+    uint64_t primary_key() const { return table_id; }
+
+    EOSLIB_SERIALIZE(table_beacon_watermark_row, (table_id)(last_beacon_id))
+};
+using table_beacon_watermarks_table = eosio::multi_index<"tablebcn"_n, table_beacon_watermark_row>;
 
 enum class EntropyPoolMode : uint8_t {
     PUBLIC_REPUTATION_POOL    = 0U,
@@ -482,6 +593,102 @@ inline void revoke_pool_device(
 
 namespace detail_pool {
 
+inline eosio::checksum256 verify_and_draw_commit_before_bet_beacon(
+    eosio::name           qrandom_contract,
+    eosio::name           contract_self,
+    uint64_t              table_id,
+    uint64_t              round_id,
+    table_entropy_policy& policy,
+    uint64_t              beacon_id,
+    eosio::time_point_sec min_committed_at = eosio::time_point_sec(0U)
+) {
+    (void)policy;
+    const uint64_t raw_beacon_id = (beacon_id & ~PUBLIC_BEACON_ID_FLAG);
+    eosio::check(raw_beacon_id > 0ULL, "beacon_id must be positive");
+
+    table_beacon_watermarks_table bcn_wm_tbl(contract_self, contract_self.value);
+    auto wm_it = bcn_wm_tbl.find(table_id);
+    const uint64_t prev_beacon_watermark = (wm_it != bcn_wm_tbl.end()) ? wm_it->last_beacon_id : 0ULL;
+    eosio::check(raw_beacon_id > prev_beacon_watermark, "beacon_id must strictly advance to prevent replay");
+
+    external::qrandom_beacons_table beacons_tbl(qrandom_contract, qrandom_contract.value);
+    auto b_it = beacons_tbl.find(raw_beacon_id);
+    eosio::check(b_it != beacons_tbl.end(), "beacon_id not found in qrandom.para beacons");
+    eosio::check(
+        b_it->generator_accounts.size() >= 3U && b_it->ticket_ids.size() >= 3U,
+        "commit-before-bet beacon requires >= 3 distinct operators"
+    );
+    if (min_committed_at.sec_since_epoch() > 0U) {
+        eosio::check(
+            b_it->drawn_at > min_committed_at,
+            "beacon must be drawn strictly after bet commitment"
+        );
+        external::qrandom_beaconmeta_table bm_tbl(qrandom_contract, qrandom_contract.value);
+        auto bm_it = bm_tbl.find(raw_beacon_id);
+        eosio::check(
+            bm_it != bm_tbl.end() && bm_it->assigned_at > min_committed_at,
+            "pre-bet assigned beacon rejected: beacon tickets must be assigned strictly after bet commitment"
+        );
+        external::qrandom_tickets_table tks_tbl(qrandom_contract, qrandom_contract.value);
+        for (uint64_t tid : b_it->ticket_ids) {
+            auto t_it = tks_tbl.find(tid);
+            eosio::check(t_it != tks_tbl.end(), "beacon ticket pruned before settlement");
+            eosio::check(
+                t_it->committed_at <= min_committed_at,
+                "commit-before-bet violation: beacon ticket was committed after bet placement"
+            );
+        }
+        auto scan_it = b_it;
+        while (scan_it != beacons_tbl.begin()) {
+            --scan_it;
+            if (scan_it->beacon_id <= prev_beacon_watermark ||
+                scan_it->drawn_at.sec_since_epoch() <= min_committed_at.sec_since_epoch()) {
+                break;
+            }
+            if (scan_it->generator_accounts.size() < 3U || scan_it->ticket_ids.size() < 3U) {
+                continue;
+            }
+            auto prev_bm = bm_tbl.find(scan_it->beacon_id);
+            if (prev_bm == bm_tbl.end() ||
+                prev_bm->assigned_at.sec_since_epoch() <= min_committed_at.sec_since_epoch()) {
+                continue;
+            }
+            bool prev_tickets_eligible = true;
+            for (uint64_t ptid : scan_it->ticket_ids) {
+                auto pt_it = tks_tbl.find(ptid);
+                if (pt_it == tks_tbl.end() ||
+                    pt_it->committed_at.sec_since_epoch() > min_committed_at.sec_since_epoch()) {
+                    prev_tickets_eligible = false;
+                    break;
+                }
+            }
+            eosio::check(!prev_tickets_eligible, "must settle against first post-bet beacon");
+        }
+    }
+
+    if (wm_it == bcn_wm_tbl.end()) {
+        bcn_wm_tbl.emplace(contract_self, [&](auto& row) {
+            row.table_id       = table_id;
+            row.last_beacon_id = raw_beacon_id;
+        });
+    } else {
+        bcn_wm_tbl.modify(wm_it, eosio::same_payer, [&](auto& row) {
+            row.last_beacon_id = raw_beacon_id;
+        });
+    }
+
+    static constexpr char TAG[] = "SP8DE_BEACON_DRAW_V1"; // 20 bytes
+    uint8_t buf[20U + 8U + 8U + 8U + 8U + 32U] = {0U};
+    std::memcpy(buf + 0U, TAG, 20U);
+    write_le64_sdk(buf + 20U, contract_self.value);
+    write_le64_sdk(buf + 28U, table_id);
+    write_le64_sdk(buf + 36U, round_id);
+    write_le64_sdk(buf + 44U, raw_beacon_id);
+    const auto d_arr = b_it->beacon_digest.extract_as_byte_array();
+    std::memcpy(buf + 52U, d_arr.data(), 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
 inline eosio::checksum256 verify_and_draw_public_reputation(
     eosio::name           qrandom_contract,
     eosio::name           contract_self,
@@ -492,10 +699,29 @@ inline eosio::checksum256 verify_and_draw_public_reputation(
     uint64_t              required_min_pool_id = 0ULL,
     eosio::time_point_sec min_submitted_after  = eosio::time_point_sec(0U)
 ) {
+    // Explicit high-bit beacon tag (`PUBLIC_BEACON_ID_FLAG | beacon_id`) bypasses `randpool` cleanly
+    if ((public_pool_id & PUBLIC_BEACON_ID_FLAG) != 0ULL) {
+        return verify_and_draw_commit_before_bet_beacon(
+            qrandom_contract, contract_self, table_id, round_id, policy,
+            (public_pool_id & ~PUBLIC_BEACON_ID_FLAG), min_submitted_after
+        );
+    }
+
+    // Commit-before-bet multi-operator unflagged beacon fallback when `randpool` has no matching ID
+    external::qrandom_randpool_table pool_tbl(qrandom_contract, qrandom_contract.value);
+    if (pool_tbl.find(public_pool_id) == pool_tbl.end()) {
+        external::qrandom_beacons_table beacons_tbl(qrandom_contract, qrandom_contract.value);
+        if (beacons_tbl.find(public_pool_id) != beacons_tbl.end()) {
+            return verify_and_draw_commit_before_bet_beacon(
+                qrandom_contract, contract_self, table_id, round_id, policy,
+                public_pool_id, min_submitted_after
+            );
+        }
+    }
+
     eosio::check(public_pool_id > policy.last_public_pool_id, "public_pool_id must strictly advance to prevent replay");
     eosio::check(public_pool_id >= required_min_pool_id, "public_pool_id below committed required_min_pool_id");
 
-    external::qrandom_randpool_table pool_tbl(qrandom_contract, qrandom_contract.value);
     auto p_it = pool_tbl.find(public_pool_id);
     eosio::check(p_it != pool_tbl.end(), "public_pool_id not found in qrandom.para randpool");
     eosio::check(!p_it->consumed, "qrandom.para randpool entry already marked consumed");
@@ -563,6 +789,121 @@ inline eosio::checksum256 verify_and_draw_public_reputation(
     const auto d_arr = p_it->digest.extract_as_byte_array();
     std::memcpy(buf + 51U, d_arr.data(), 32U);
     return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+inline eosio::checksum256 verify_and_draw_public_pool(
+    eosio::name           qrandom_contract,
+    eosio::name           contract_self,
+    uint64_t              table_id,
+    uint64_t              round_id,
+    table_entropy_policy& policy,
+    uint64_t              public_pool_id,
+    uint64_t              required_min_pool_id = 0ULL,
+    eosio::time_point_sec min_submitted_after  = eosio::time_point_sec(0U)
+) {
+    return verify_and_draw_public_reputation(
+        qrandom_contract, contract_self, table_id, round_id, policy,
+        public_pool_id, required_min_pool_id, min_submitted_after
+    );
+}
+
+inline void consume_or_refill_utility_credits(
+    eosio::name           qrandom_contract,
+    eosio::name           token_contract,
+    eosio::name           contract_self,
+    eosio::name           preferred_consumer,
+    uint64_t              credits_amount,
+    uint64_t              context_id,
+    bool                  auto_refill_enabled,
+    uint64_t              min_credit_watermark,
+    int64_t               refill_spax_units,
+    bool                  migrated_to_spax,
+    int64_t&              inout_accrued_rake_spx
+) {
+    if (credits_amount == 0ULL || qrandom_contract == eosio::name{}) {
+        return;
+    }
+    external::qrandom_credits_table qcreds(qrandom_contract, qrandom_contract.value);
+    external::qrandom_promocreds_table qpcreds(qrandom_contract, qrandom_contract.value);
+    if (qcreds.begin() == qcreds.end() && qpcreds.begin() == qpcreds.end()) {
+        return;
+    }
+    const eosio::time_point_sec now(eosio::current_time_point());
+    auto acct_available_credits = [&](eosio::name acct, bool& out_frozen) -> uint64_t {
+        out_frozen = false;
+        uint64_t total = 0ULL;
+        auto cit = qcreds.find(acct.value);
+        if (cit != qcreds.end()) {
+            if (cit->frozen) {
+                out_frozen = true;
+                return 0ULL;
+            }
+            if (cit->expires_at.sec_since_epoch() == 0U ||
+                now.sec_since_epoch() < cit->expires_at.sec_since_epoch()) {
+                total = cit->balance_credits;
+            }
+        }
+        auto pit = qpcreds.find(acct.value);
+        if (pit != qpcreds.end()) {
+            if (pit->expires_at.sec_since_epoch() == 0U ||
+                now.sec_since_epoch() < pit->expires_at.sec_since_epoch()) {
+                total = (total > UINT64_MAX - pit->promo_balance_credits)
+                    ? UINT64_MAX
+                    : (total + pit->promo_balance_credits);
+            }
+        }
+        return total;
+    };
+    auto credit_eligible = [&](eosio::name acct) -> bool {
+        bool frz = false;
+        return acct_available_credits(acct, frz) >= credits_amount;
+    };
+
+    eosio::name target_consumer{};
+    if (preferred_consumer != eosio::name{} && credit_eligible(preferred_consumer)) {
+        target_consumer = preferred_consumer;
+    } else {
+        bool self_frozen = false;
+        const uint64_t self_avail = acct_available_credits(contract_self, self_frozen);
+        const uint64_t threshold  = (credits_amount > min_credit_watermark) ? credits_amount : min_credit_watermark;
+        bool did_refill = false;
+        if (!self_frozen &&
+            auto_refill_enabled &&
+            refill_spax_units > 0LL &&
+            token_contract != eosio::name{} &&
+            self_avail < threshold &&
+            inout_accrued_rake_spx >= refill_spax_units) {
+            inout_accrued_rake_spx -= refill_spax_units;
+            const eosio::symbol core_sym = migrated_to_spax ? eosio::symbol("SPAX", 4) : eosio::symbol("SPX", 4);
+            eosio::action(
+                eosio::permission_level{contract_self, "active"_n},
+                token_contract,
+                "transfer"_n,
+                std::make_tuple(
+                    contract_self,
+                    qrandom_contract,
+                    eosio::asset(refill_spax_units, core_sym),
+                    std::string("refillqrc:" + contract_self.to_string())
+                )
+            ).send();
+            did_refill = true;
+        }
+        if ((!self_frozen && self_avail >= credits_amount) || did_refill) {
+            target_consumer = contract_self;
+        } else {
+            eosio::check(
+                false,
+                "insufficient or frozen prepaid non-transferable utility credits on qrandom_contract"
+            );
+        }
+    }
+
+    eosio::action(
+        eosio::permission_level{contract_self, "active"_n},
+        qrandom_contract,
+        "consumecred"_n,
+        std::make_tuple(contract_self, target_consumer, credits_amount, context_id)
+    ).send();
 }
 
 inline eosio::checksum256 verify_and_mix_device_circle(
@@ -700,6 +1041,11 @@ inline eosio::checksum256 verify_and_mix_device_circle(
 }
 
 } // namespace detail_pool
+
+using detail_pool::verify_and_draw_commit_before_bet_beacon;
+using detail_pool::verify_and_draw_public_reputation;
+using detail_pool::verify_and_draw_public_pool;
+using detail_pool::consume_or_refill_utility_credits;
 
 inline eosio::checksum256 resolve_table_entropy_draw(
     eosio::name                qrandom_contract,

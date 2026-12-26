@@ -41,7 +41,9 @@
 namespace paradice {
 
 static constexpr eosio::symbol SPX_SYMBOL               = eosio::symbol("SPX", 4);
+static constexpr eosio::symbol SPAX_SYMBOL              = eosio::symbol("SPAX", 4);
 static constexpr eosio::symbol QRNG_SYMBOL              = eosio::symbol("QRNG", 4);
+static constexpr eosio::symbol QRC_SYMBOL               = eosio::symbol("QRC", 4);
 static constexpr uint8_t       SEAT_NONE                = 255U;
 static constexpr uint8_t       CARD_NONE                = 255U;
 static constexpr uint16_t      BPS_DENOM                = 10000U;
@@ -186,6 +188,23 @@ struct qrandom_credit_view {
     )
 };
 
+struct qrandom_promo_credit_view {
+    eosio::name           owner;
+    uint64_t              promo_balance_credits;
+    uint64_t              lifetime_promo_issued;
+    uint64_t              lifetime_promo_redeemed;
+    uint64_t              lifetime_promo_expired;
+    eosio::time_point_sec expires_at;
+
+    uint64_t primary_key() const { return owner.value; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_promo_credit_view,
+        (owner)(promo_balance_credits)(lifetime_promo_issued)(lifetime_promo_redeemed)
+        (lifetime_promo_expired)(expires_at)
+    )
+};
+
 struct token_account_view {
     eosio::asset balance;
 
@@ -194,9 +213,10 @@ struct token_account_view {
     EOSLIB_SERIALIZE(token_account_view, (balance))
 };
 
-using qrandom_pool_table   = eosio::multi_index<"randpool"_n, qrandom_pool_view>;
-using qrandom_credit_table = eosio::multi_index<"credits"_n, qrandom_credit_view>;
-using token_accounts_table = eosio::multi_index<"accounts"_n, token_account_view>;
+using qrandom_pool_table       = eosio::multi_index<"randpool"_n, qrandom_pool_view>;
+using qrandom_credit_table     = eosio::multi_index<"credits"_n, qrandom_credit_view>;
+using qrandom_promocreds_table = eosio::multi_index<"promocreds"_n, qrandom_promo_credit_view>;
+using token_accounts_table     = eosio::multi_index<"accounts"_n, token_account_view>;
 
 } // namespace external
 
@@ -1159,6 +1179,29 @@ using sessions_table = eosio::multi_index<"sessions"_n, gameplay_session_row,
     eosio::indexed_by<"bypubkey"_n,    eosio::const_mem_fun<gameplay_session_row, eosio::checksum256, &gameplay_session_row::by_pubkey>>
 >;
 
+struct [[eosio::table("symcfg2")]] sym_cfg2_row {
+    bool          migrated_to_spax      = false;
+    eosio::symbol active_core_symbol    = SPX_SYMBOL;
+    eosio::symbol active_utility_symbol = QRNG_SYMBOL;
+    bool          auto_refill_enabled   = false;
+    uint64_t      min_credit_watermark  = 5ULL;
+    int64_t       refill_spax_units     = 100000LL;
+
+    EOSLIB_SERIALIZE(
+        sym_cfg2_row,
+        (migrated_to_spax)(active_core_symbol)(active_utility_symbol)
+        (auto_refill_enabled)(min_credit_watermark)(refill_spax_units)
+    )
+};
+using symcfg2_singleton = eosio::singleton<"symcfg2"_n, sym_cfg2_row>;
+
+struct refill_reserve_row {
+    int64_t accrued_rake_spx = 0LL;
+
+    EOSLIB_SERIALIZE(refill_reserve_row, (accrued_rake_spx))
+};
+using refillresv_singleton = eosio::singleton<"refillresv"_n, refill_reserve_row>;
+
 // ============================================================================
 // CONTRACT CLASS: `paradice` (deployed on physical account `paradice.app`)
 // ============================================================================
@@ -1907,6 +1950,17 @@ public:
     [[eosio::action]] void evbetsettled(bet_settled_event payload);
     [[eosio::action]] void evslash(stake_slashed_event payload);
     [[eosio::action]] void evtvreveal(tv_hand_revealed_event payload);
+
+    [[eosio::action]]
+    void migratesym(eosio::name caller);
+
+    [[eosio::action]]
+    void setautorefil(
+        eosio::name caller,
+        bool        enabled,
+        uint64_t    min_watermark,
+        int64_t     refill_spax_units
+    );
 
 private:
     // --- Internal Event, Transfer, Debt, Kelly, CPMM & Slashing Helpers ---
