@@ -67,7 +67,7 @@ from infra.testnet.antelope_tx_signer import (
 
 CONTRACT = "qrandom.para"
 SPX_TOKEN_CONTRACT = "eosio.token"
-DEFAULT_RPC = "https://rpc.testnet.sp8de.com"
+DEFAULT_RPC = "https://rpc-testnet.sp8de.com"
 SPX_PRECISION = 4
 SPX_SYMBOL = "SPX"
 
@@ -381,7 +381,7 @@ def cmd_draw(args) -> int:
 # must have difficulty_bits leading zero bits. ~18 bits ≈ 260k hashes ≈ trivial compute,
 # effective sybil friction. The faucet enforces owner != active (cold-recovery rule).
 
-FAUCET_BASE = "https://faucet.testnet.sp8de.com"
+FAUCET_BASE = "https://faucet-testnet.sp8de.com"
 
 
 def leading_zero_bits(digest: bytes) -> int:

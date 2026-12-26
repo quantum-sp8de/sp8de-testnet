@@ -1,0 +1,384 @@
+{
+  "version": "eosio::abi/1.1",
+  "types": [],
+  "structs": [
+    {
+      "name": "migration_config",
+      "base": "",
+      "fields": [
+        {
+          "name": "admin_account",
+          "type": "name"
+        },
+        {
+          "name": "token_contract",
+          "type": "name"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "eth_snapshot_block",
+          "type": "uint64"
+        },
+        {
+          "name": "spx_erc20_contract",
+          "type": "checksum160"
+        },
+        {
+          "name": "merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "merkle_total_supply",
+          "type": "asset"
+        },
+        {
+          "name": "claimed_supply",
+          "type": "asset"
+        },
+        {
+          "name": "total_leaf_count",
+          "type": "uint64"
+        },
+        {
+          "name": "claimed_count",
+          "type": "uint64"
+        },
+        {
+          "name": "root_locked",
+          "type": "bool"
+        },
+        {
+          "name": "require_burn_signal",
+          "type": "bool"
+        },
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "claim_record",
+      "base": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uint64"
+        },
+        {
+          "name": "eth_holder",
+          "type": "checksum160"
+        },
+        {
+          "name": "eos_account",
+          "type": "name"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        },
+        {
+          "name": "claimed_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "trx_context_hash",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "spx_deposit_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "pending_spx_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "base": "",
+      "fields": [
+        {
+          "name": "eth_snapshot_block",
+          "type": "uint64"
+        },
+        {
+          "name": "spx_erc20_contract",
+          "type": "checksum160"
+        },
+        {
+          "name": "merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "merkle_total_supply",
+          "type": "asset"
+        },
+        {
+          "name": "total_leaf_count",
+          "type": "uint64"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        },
+        {
+          "name": "lock_root",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "initroot",
+      "base": "",
+      "fields": [
+        {
+          "name": "eth_snapshot_block",
+          "type": "uint64"
+        },
+        {
+          "name": "spx_erc20_contract",
+          "type": "checksum160"
+        },
+        {
+          "name": "merkle_root",
+          "type": "checksum256"
+        },
+        {
+          "name": "merkle_total_supply",
+          "type": "asset"
+        },
+        {
+          "name": "total_leaf_count",
+          "type": "uint64"
+        },
+        {
+          "name": "chain_id",
+          "type": "checksum256"
+        }
+      ]
+    },
+    {
+      "name": "lockroot",
+      "base": "",
+      "fields": []
+    },
+    {
+      "name": "pause",
+      "base": "",
+      "fields": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "setpause",
+      "base": "",
+      "fields": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "claim",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "eth_holder",
+          "type": "checksum160"
+        },
+        {
+          "name": "balance",
+          "type": "asset"
+        },
+        {
+          "name": "merkle_proof",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "eth_sig",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "convertspx",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "quantity",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "evclaimed",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "eth_holder",
+          "type": "checksum160"
+        },
+        {
+          "name": "balance",
+          "type": "asset"
+        },
+        {
+          "name": "cumulative_claimed",
+          "type": "asset"
+        },
+        {
+          "name": "claim_id",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "evconvertspx",
+      "base": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "name"
+        },
+        {
+          "name": "amount",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "migr_deposit_meta_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "total_pending_spx",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "withdrawspx",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "init",
+      "type": "init",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "initroot",
+      "type": "initroot",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "lockroot",
+      "type": "lockroot",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "pause",
+      "type": "pause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setpause",
+      "type": "setpause",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claim",
+      "type": "claim",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "convertspx",
+      "type": "convertspx",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "withdrawspx",
+      "type": "withdrawspx",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evclaimed",
+      "type": "evclaimed",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "evconvertspx",
+      "type": "evconvertspx",
+      "ricardian_contract": ""
+    }
+  ],
+  "tables": [
+    {
+      "name": "config",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "migration_config"
+    },
+    {
+      "name": "claims",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "claim_record"
+    },
+    {
+      "name": "spxdeposits",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "spx_deposit_row"
+    },
+    {
+      "name": "migrdepmeta",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "migr_deposit_meta_row"
+    }
+  ],
+  "ricardian_clauses": [],
+  "error_messages": [],
+  "abi_extensions": [],
+  "variants": [],
+  "action_results": []
+}

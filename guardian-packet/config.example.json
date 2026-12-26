@@ -1,0 +1,11 @@
+{
+  "guardian_account": "yourguard111",
+  "rpc_url": "https://rpc-testnet.sp8de.com",
+  "wallet_url": "http://127.0.0.1:8900",
+  "pq_seed_file": "./secrets/yourguard111.pq_seed.bin",
+  "mlkem_seed_file": "./secrets/yourguard111.mlkem_seed.bin",
+  "contract_account": "qrandom.para",
+  "workdir": "./work",
+  "poll_sec": 1.0,
+  "chain_id": "225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296"
+}

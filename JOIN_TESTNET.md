@@ -1,20 +1,19 @@
-# SP8DE Savanna Testnet — External Joiner Guide
+# SP8DE Quantelope Catalysis (`Catalysis 1.0s`) Testnet — External Joiner Guide
 
-> **REBIRTH REVISION 2 (2026-12-18):** chain reborn post-quantum-from-genesis — id
-> `225325e62dbf0a96…`. Every account on this chain is **hybrid K1 + ML-DSA-65**;
-> stock Spring `nodeos` **cannot sync it** (no ML-DSA verifier) — sync nodes run the
-> quantelope image from the release page. Read-only clients (cleos/eosjs) work fine
-> for queries against the public RPC.
+> **LIVE DUAL-TOKEN + PQC TESTNET (`2026-12-26`):** `Quantelope Catalysis (Catalysis 1.0s)`
+> (`0.5 s` blocks, `1.0 s` Dual-QC BLS12-381 finality, `chain_id = 225325e62dbf0a96…`).
+> Every account is **hybrid K1 + ML-DSA-65** (`threshold-2`); stock Spring `nodeos`
+> **cannot sync it** — sync nodes run `quantelope-node:v1.2.2-pqc` from the release page.
 >
-> **Live today:** accounts (faucet, hybrid-at-birth), randomness consumption
-> (purchase + custody verification), hybrid transaction signing (`hybrid/`).
-> **In deployment:** public p2p seed (required for syncing your own node) and
-> DevReg device enrollment. Everything below is written for the live state and
-> marks the in-deployment pieces honestly.
+> **All core services are LIVE:** hybrid accounts & `4,SPAX`/`4,QRC` faucet, `p2p-testnet.sp8de.com:9876`
+> public seed, `https://devreg-testnet.sp8de.com` `CA_V2` hardware enrollment, encrypted R-30
+> ticket shelf (`0` pre-draw plaintext bits, `5× ML-KEM-768` shares), live `La Fortuna`
+> Hourly/Daily/Weekly jackpots, `45/10/15/15/15` QRC waterfall settlement, and `spade.cert`
+> CNSA 2.0 rolling keyrings.
 
 How to connect to the public SP8DE testnet — as a **randomness consumer**,
-a **chain node**, or a **QCicada QRNG generator**. Covers key custody,
-enrollment, and streaming.
+a **chain sync node / validator**, a **QCicada QRNG generator**, or a **Threshold Guardian**.
+Covers key custody, enrollment, and encrypted streaming.
 
 ---
 
@@ -39,11 +38,11 @@ you control a key without revealing it.
 | Endpoint | URL / address | Status |
 |---|---|---|
 | Chain RPC | <https://rpc-testnet.sp8de.com> | **live** — `/v1/chain/*` queries, tx push |
-| Faucet | <https://faucet-testnet.sp8de.com> | **live** — hybrid accounts + testnet SPX |
-| Explorer | <https://explorer-testnet.sp8de.com> | **live** — blocks, accounts, QRN pool |
-| App (Paradice) | <https://app.sp8de.com> | **live** — frontend incl. `/pqc` ratchet console |
-| P2P seed | `p2p-testnet.sp8de.com:9876` | **in deployment** — required before any node can sync |
-| DevReg | `https://devreg-testnet.sp8de.com` | **in deployment** — device enrollment CA |
+| Faucet | <https://faucet-testnet.sp8de.com> | **live** — hybrid accounts + `4,SPAX` / `4,QRC` + starter prepaid non-transferable utility credits |
+| Explorer | <https://explorer-testnet.sp8de.com> | **live** — blocks, encrypted ticket shelf, `La Fortuna` beacons & jackpots, tokenomics |
+| App (Paradice) | <https://app.sp8de.com> | **live** — frontend incl. `/pqc/` CNSA 2.0 ratchet console & `/gen1-rails/` Taproot workbench |
+| P2P seed | `p2p-testnet.sp8de.com:9876` | **live** — sync your own `quantelope-node:v1.2.2-pqc` node |
+| DevReg | <https://devreg-testnet.sp8de.com> | **live** — hardened `CA_V2` hardware enrollment (`--hardened`) |
 | Chain ID | `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296` | — |
 
 Notes:
@@ -159,15 +158,14 @@ beacon digests from public table rows.
 
 ---
 
-## 5. PATH B — Run a chain node
+## 5. PATH B — Run a chain node or become an external Validator
 
-> **Blocked on the p2p seed deployment** — without a peer endpoint no node can
-> sync. The seed is in active deployment; everything else you need is ready here.
-
-**Prerequisite:** the quantelope image — stock Spring will reject hybrid blocks.
+**Prerequisite:** `quantelope-node:v1.2.2-pqc` — stock Spring will reject hybrid blocks.
 Everything else is in `node-bundle/`: byte-exact `genesis.json`, sync-node
-`config.ini`, and a `docker-compose.syncnode.yml`. See `node-bundle/README.md`
-for the install/verify runbook.
+`config.ini` (pre-configured for `p2p-testnet.sp8de.com:9876`), and
+`docker-compose.syncnode.yml`. See `node-bundle/README.md` for sync setup and
+**`node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md`** for full external Block Producer
+and Threshold Guardian onboarding.
 
 Hardware guidance (measured on the reborn chain, x86_64):
 
@@ -191,13 +189,21 @@ connectivity, not just keys) is being built out with the first joiners.
 
 ---
 
-## 6. PATH C — Run a QCicada QRNG generator
+## 6. PATH C — Run a QCicada QRNG generator (Encrypted-Tickets-Only)
 
-> **DevReg redeployment in progress** — the enrollment API/bot are not yet live.
-> The flow below is accurate; the endpoint is not. Two QCicada sticks are already
-> validated against this exact pipeline on the operator side.
+**Live now** via `generator-packet/` and `https://devreg-testnet.sp8de.com` (`CA_V2`
+Merkle allowlist). New joiners ship with `"enable_randpool": false` (0 pre-draw plaintext
+bits; encrypted R-30 tickets with `5× ML-KEM-768` shares) and `"auto_claimreward": true`
+enabled by default in `generator-packet/config.example.json`. Follow
+`generator-packet/README.md` for self-service `reggenhw2` enrollment (requires
+`>= 100,000.0000 SPAX` in `gen_stake` escrow).
 
-Streams signed quantum entropy into `qrandom.para::randpool`.
+## 6b. PATH D — Run an External Threshold Guardian (`ML-KEM-768`)
+
+External operators can join the post-quantum threshold share-verification and recovery
+committee using **`guardian-packet/`** (`guardian_ack_service.py` + `recovery_watch_service.py`).
+Active guardians earn **`10%` of protocol `QRC` fees** via `qrandom.para::guardrewards`.
+See `guardian-packet/README.md` and `node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md`.
 
 ### Requirements
 

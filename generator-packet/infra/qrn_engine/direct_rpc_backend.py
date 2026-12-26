@@ -29,11 +29,173 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 log = logging.getLogger("sp8de.direct_rpc_backend")
 
 
+def normalize_rpc_endpoints(rpc_url: Any) -> List[str]:
+    """Accept a single URL, comma-separated URLs, or a list; dedupe preserving order."""
+    if isinstance(rpc_url, (list, tuple)):
+        raw = [str(u) for u in rpc_url]
+    else:
+        raw = str(rpc_url).split(",")
+    out: List[str] = []
+    for entry in raw:
+        ep = entry.strip().rstrip("/")
+        if ep and ep not in out:
+            out.append(ep)
+    return out
+
+
+_NON_INFRA_ANTELOPE_ERROR_MARKERS = (
+    "eosio_assert_message_exception",
+    "eosio_assert_code_exception",
+    "3050003",
+    "3050004",
+    "unsatisfied_authorization",
+    "3090003",
+    "3090004",
+    "3090005",
+    "missing_auth_exception",
+    "irrelevant_auth_exception",
+    "expired_tx_exception",
+    "3040005",
+    "tx_duplicate",
+    "duplicate transaction",
+    "3040008",
+    "action_validate_exception",
+    "account_query_exception",
+    "contract_table_query_exception",
+    "chain_type_exception",
+    "ram_usage_exceeded",
+    "tx_net_usage_exceeded",
+    "tx_cpu_usage_exceeded",
+    "invalid_ref_block_exception",
+)
+
+_DEADLINE_OR_TIMEOUT_MARKERS = (
+    "deadline_exception",
+    "leeway_deadline_exception",
+    "3080004",
+    "3080006",
+    "timed out",
+    "timeout",
+    "urlopen error",
+    "connection refused",
+    "connection reset",
+    "broken pipe",
+    "temporary failure",
+    "eof occurred",
+)
+
+
+def _extract_http_status_code(msg: str) -> Optional[int]:
+    import re as _re
+
+    m = _re.search(r"(?:RPC HTTP|push status=|HTTP Error|HTTP)\s*(\d{3}|\b0\b)", msg)
+    if not m:
+        return None
+    try:
+        return int(m.group(1))
+    except ValueError:
+        return None
+
+
+def is_infra_rpc_failure(exc_text: Any) -> bool:
+    """Classify whether an RPC failure is endpoint-specific (failover-worthy) or a
+    deterministic chain error (identical on every endpoint — never failover).
+
+    Works identically across both `key32` (`RPC HTTP <code> <name>: ...`) and
+    `keosd` (`push status=<code> ...`) paths:
+    - HTTP 408 / 429 / 502 / 503 / 504 / 520..529, status=0, and network/deadline timeouts -> True
+    - Structured Antelope `eosio_assert_message_exception` / `3050003` / `unsatisfied_authorization` -> False
+    """
+    msg = str(exc_text or "")
+    low = msg.lower()
+    if msg.startswith("RPC response exceeded"):
+        return False
+    if any(tok in low for tok in _NON_INFRA_ANTELOPE_ERROR_MARKERS):
+        return False
+    if msg.startswith("RPC error response"):
+        return any(tok in low for tok in _DEADLINE_OR_TIMEOUT_MARKERS)
+
+    code = _extract_http_status_code(msg)
+    if code is not None:
+        if code == 0 or code in (408, 429, 502, 503, 504) or (520 <= code <= 529):
+            return True
+        if any(tok in low for tok in _DEADLINE_OR_TIMEOUT_MARKERS):
+            return True
+        if msg.startswith("RPC HTTP"):
+            return " http_error" in msg[:96]
+        if code == 500:
+            # On keosd `push status=500`, structured nodeos errors carry error names/codes or assertion text;
+            # bare gateway 500s without structured Antelope fields are infra failures.
+            if "assertion failure" in low or "_exception" in low or "'error':" in low or '"error":' in low:
+                return False
+            return True
+        if 400 <= code < 500:
+            return False
+
+    if any(tok in low for tok in _DEADLINE_OR_TIMEOUT_MARKERS):
+        return True
+    if "assertion failure" in low:
+        return False
+    return True
+
+
+def is_tx_duplicate_error(err_text: Any) -> bool:
+    """True when nodeos reports the exact transaction already exists — proof that a prior
+    attempt (or duty cycle) landed it and only the response was lost."""
+    low = str(err_text).lower()
+    return "tx_duplicate" in low or "duplicate transaction" in low
+
+
+class RpcEndpointPool:
+    """Sticky-endpoint failover pool. The active endpoint is used first for every call;
+    on infrastructure failure the next endpoint is tried, and the first endpoint that
+    answers becomes the new active one (no per-request flapping, no timeout penalty in
+    the steady state). Endpoints are tried in config order after the active one."""
+
+    def __init__(self, endpoints: Sequence[str], ssl_context: Any = None) -> None:
+        eps = normalize_rpc_endpoints(list(endpoints))
+        if not eps:
+            raise ValueError("at least one RPC endpoint is required")
+        self.endpoints: List[str] = eps
+        self.ssl_context = ssl_context
+        self._active_idx = 0
+
+    @property
+    def active(self) -> str:
+        return self.endpoints[self._active_idx]
+
+    def ordered(self) -> List[str]:
+        return [self.endpoints[(self._active_idx + i) % len(self.endpoints)] for i in range(len(self.endpoints))]
+
+    def note_success(self, endpoint: str) -> None:
+        idx = self.endpoints.index(endpoint)
+        if idx != self._active_idx:
+            self._active_idx = idx
+
+    def post(self, path: str, payload: Dict[str, Any], timeout: float = 20.0) -> Dict[str, Any]:
+        from infra.testnet.antelope_tx_signer import rpc_post
+        last_exc: Optional[Exception] = None
+        for pos, ep in enumerate(self.ordered()):
+            try:
+                res = rpc_post(ep, path, payload, timeout=timeout, ssl_context=self.ssl_context)
+                if pos > 0:
+                    self.note_success(ep)
+                    log.warning("rpc failover engaged: %s now served by endpoint %s", path, ep)
+                return res
+            except Exception as exc:
+                last_exc = exc
+                if not is_infra_rpc_failure(exc):
+                    raise
+                log.warning("rpc endpoint %s failed for %s: %s — trying next endpoint", ep, path, str(exc)[:160])
+        assert last_exc is not None
+        raise last_exc
+
+
 class DirectRpcChainBackend:
     """ChainBackend interface implemented over raw chain RPC. key32 never leaves memory;
     nothing key-shaped touches argv, env, logs, or disk."""
 
-    def __init__(self, rpc_url: str, key32: Optional[bytes] = None, contract: str = "qrandom.para",
+    def __init__(self, rpc_url: Any, key32: Optional[bytes] = None, contract: str = "qrandom.para",
                  ssl_context: Any = None, scan_pages: int = 10, scan_page_size: int = 200,
                  pq_seed32: Optional[bytes] = None,
                  keosd_url: Optional[str] = None, k1_pubkey: Optional[str] = None,
@@ -44,7 +206,8 @@ class DirectRpcChainBackend:
         #    over loopback HTTP exactly like the cleos path did (fleet services).
         if key32 is None and not (keosd_url and k1_pubkey):
             raise ValueError("either key32 or (keosd_url + k1_pubkey) is required")
-        self.rpc = rpc_url
+        self._pool = RpcEndpointPool(normalize_rpc_endpoints(rpc_url), ssl_context=ssl_context)
+        self.rpc = self._pool.endpoints[0]  # primary endpoint — legacy single-endpoint attribute
         self.contract = contract
         self._key32 = key32
         self._keosd_url = keosd_url
@@ -64,15 +227,28 @@ class DirectRpcChainBackend:
     # ------------------------------------------------------------------ primitives
 
     def _post(self, path: str, payload: Dict[str, Any], timeout: float = 20.0) -> Dict[str, Any]:
-        from infra.testnet.antelope_tx_signer import rpc_post
-        return rpc_post(self.rpc, path, payload, timeout=timeout, ssl_context=self.ssl_context)
+        return self._pool.post(path, payload, timeout=timeout)
 
-    def _table(self, table: str, limit: int = 100, lower: Any = 0, scope: Optional[str] = None) -> List[Dict[str, Any]]:
-        rows = self._post("/v1/chain/get_table_rows", {
-            "json": True, "code": self.contract, "scope": scope or self.contract,
-            "table": table, "limit": int(limit),
-            **({"lower_bound": str(lower)} if lower else {}),
-        }, timeout=20.0).get("rows", [])
+    def _table(
+        self,
+        table: str,
+        limit: int = 100,
+        lower: Any = 0,
+        scope: Optional[str] = None,
+        upper: Any = None,
+    ) -> List[Dict[str, Any]]:
+        payload: Dict[str, Any] = {
+            "json": True,
+            "code": self.contract,
+            "scope": scope or self.contract,
+            "table": table,
+            "limit": int(limit),
+        }
+        if lower is not None and lower != 0 and lower != "":
+            payload["lower_bound"] = str(lower)
+        if upper is not None and upper != "":
+            payload["upper_bound"] = str(upper)
+        rows = self._post("/v1/chain/get_table_rows", payload, timeout=20.0).get("rows", [])
         return rows
 
     def _pack_action(self, action: str, action_data: Dict[str, Any]) -> bytes:
@@ -81,16 +257,27 @@ class DirectRpcChainBackend:
         # (404 Unknown Endpoint, verified 2026-12-15). cleos never noticed because it
         # too serializes locally.
         from infra.qrn_engine.ticket_action_packer import (
-            pack_committicket, pack_revealticket, pack_ackticket, pack_assignbeacon, pack_prune,
-            pack_pruneqc51, pack_committicket3, pack_committkt3, pack_setvalkey, pack_recovticket,
+            pack_committicket, pack_revealticket, pack_revealtkt2, pack_ackticket, pack_assignbeacon, pack_prune,
+            pack_pruneqc51, pack_committicket3, pack_committkt3, pack_committkt4, pack_submitbatch3,
+            pack_setvalkey, pack_recovticket, pack_claimreward,
+            pack_drawjackpot, pack_syncbpstats, pack_distribute, pack_openvault,
         )
         packer = {
             "committicket": pack_committicket,
             "committicket3": pack_committicket3,
             "committkt3": pack_committkt3,
+            "committkt4": pack_committkt4,
             "setvalkey": pack_setvalkey,
             "revealticket": pack_revealticket,
+            "revealtkt2": pack_revealtkt2,
+            "revealticket2": pack_revealtkt2,
+            "submitbatch3": pack_submitbatch3,
             "ackticket": pack_ackticket,
+            "claimreward": pack_claimreward,
+            "drawjackpot": pack_drawjackpot,
+            "syncbpstats": pack_syncbpstats,
+            "distribute": pack_distribute,
+            "openvault": pack_openvault,
             "recovticket": pack_recovticket,
             "assignbeacon": pack_assignbeacon,
             "drawbeacon": pack_assignbeacon,  # identical ABI layout
@@ -102,13 +289,12 @@ class DirectRpcChainBackend:
         }[action]
         return packer(action_data)
 
-    def _push_action(self, action: str, action_data: Dict[str, Any], actor: str) -> Tuple[bool, str]:
+    def _push_action_once(self, endpoint: str, action: str, packed: bytes, actor: str) -> Tuple[bool, str]:
         try:
-            packed = self._pack_action(action, action_data)
             if self._key32 is not None:
                 from infra.testnet.antelope_tx_signer import sign_and_push_action
                 res = sign_and_push_action(
-                    rpc_url=self.rpc,
+                    rpc_url=endpoint,
                     key32=self._key32,
                     contract=self.contract,
                     action_name=action,
@@ -128,15 +314,59 @@ class DirectRpcChainBackend:
             if self._allowed_chain_id is not None:
                 kw["allowed_chain_id"] = self._allowed_chain_id
             status, res = push_hybrid(
-                self.rpc, self._keosd_url,
+                endpoint, self._keosd_url,
                 [(self.contract, action, actor, "active", packed)],
                 [self._k1_pubkey], self._pq_signer, timeout=30.0, **kw,
             )
             if status in (200, 202) and isinstance(res, dict) and res.get("transaction_id"):
                 return True, str(res["transaction_id"])
-            return False, f"push status={status}: {str(res)[:300]}"
+            detail_msg = ""
+            err_tag = ""
+            if isinstance(res, dict):
+                err_obj = res.get("error") or {}
+                if isinstance(err_obj, dict):
+                    ename = str(err_obj.get("name") or "").strip()
+                    ecode = str(err_obj.get("code") or "").strip()
+                    if ename or ecode:
+                        err_tag = f" [{ename}:{ecode}]"
+                    details = err_obj.get("details") or []
+                    if details and isinstance(details[0], dict):
+                        detail_msg = str(details[0].get("message") or "").strip()
+            msg = detail_msg if detail_msg else str(res)[:300]
+            return False, f"push status={status}{err_tag}: {msg}"[:400]
         except Exception as exc:
             return False, str(exc)[:400]
+
+    def _push_action(self, action: str, action_data: Dict[str, Any], actor: str) -> Tuple[bool, str]:
+        # Packing is deterministic and local — hoist it out of the failover loop.
+        try:
+            packed = self._pack_action(action, action_data)
+        except Exception as exc:
+            return False, str(exc)[:400]
+        last_err = ""
+        for pos, ep in enumerate(self._pool.ordered()):
+            ok, res = self._push_action_once(ep, action, packed, actor)
+            if ok:
+                if pos > 0:
+                    self._pool.note_success(ep)
+                    log.warning("rpc failover engaged: %s push now served by endpoint %s", action, ep)
+                return True, res
+            last_err = res
+            if is_tx_duplicate_error(res):
+                # The exact transaction already exists on chain — a prior attempt's response
+                # was lost (or a prior duty cycle landed it). The operation IS final; treat
+                # as success. All backend actions are additionally idempotent under contract
+                # rules (status transitions, strict seq monotonicity, duplicate-ack guards),
+                # so even a re-landed variant tx cannot double-execute.
+                log.warning(
+                    "%s push reported duplicate transaction — original already landed; treating as success",
+                    action,
+                )
+                return True, f"duplicate-landed:{res[:120]}"
+            if not is_infra_rpc_failure(res):
+                return False, res  # deterministic chain error — identical on every endpoint
+            log.warning("rpc endpoint %s failed pushing %s: %s — trying next endpoint", ep, action, res[:160])
+        return False, last_err
 
     # ------------------------------------------------------------------ interface
 
@@ -156,9 +386,12 @@ class DirectRpcChainBackend:
         return self._chain_id_cache
 
     def list_validators(self) -> List[str]:
-        from infra.cyber_sdk.pqc_ratchet_ring import eosio_name_to_u64
+        from infra.testnet.antelope_tx_signer import pack_name
         rows = self._table("validators", limit=100)
-        return [str(r["producer"]) for r in sorted(rows, key=lambda r: eosio_name_to_u64(str(r["producer"])))]
+        return [
+            str(r["producer"])
+            for r in sorted(rows, key=lambda r: int.from_bytes(pack_name(str(r["producer"])), "little"))
+        ]
 
     def guardian_pubkeys(self) -> Dict[str, bytes]:
         # same off-chain distribution channel as the live backend (documented spec gap)
@@ -257,6 +490,9 @@ class DirectRpcChainBackend:
     def push_committkt3(self, generator: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
         return self._push_action("committkt3", action_data, generator)
 
+    def push_committkt4(self, generator: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
+        return self._push_action("committkt4", action_data, generator)
+
     def push_setvalkey(self, producer: str, mlkem_ek: bytes) -> Tuple[bool, str]:
         return self._push_action("setvalkey", {"producer": producer, "mlkem_ek": bytes(mlkem_ek).hex()}, producer)
 
@@ -269,6 +505,37 @@ class DirectRpcChainBackend:
     def push_revealticket(self, generator: str, ticket_id: int, seed_a0_hex: str) -> Tuple[bool, str]:
         data = {"generator": generator, "ticket_id": ticket_id, "ticket_seed_a0": seed_a0_hex}
         return self._push_action("revealticket", data, generator)
+
+    def push_revealtkt2(
+        self,
+        generator: str,
+        ticket_id: int,
+        seed_qc51_96b_or_frame_hex: str,
+        seed_stick_sig_r1: Optional[str] = None,
+    ) -> Tuple[bool, str]:
+        if seed_stick_sig_r1 is not None:
+            from infra.qrn_engine.ticket_action_packer import decode_sig_string
+            frame_32b = bytes.fromhex(str(seed_qc51_96b_or_frame_hex).strip())
+            if len(frame_32b) != 32:
+                raise ValueError(f"seed_frame_32b must be 32 bytes, got {len(frame_32b)}")
+            _hdr, sig65 = decode_sig_string(str(seed_stick_sig_r1))
+            seed_96b_hex = (frame_32b + sig65[1:65]).hex()
+        else:
+            raw96 = bytes.fromhex(str(seed_qc51_96b_or_frame_hex).strip())
+            if len(raw96) != 96:
+                raise ValueError(f"seed_qc51_96b must be exact 96 bytes, got {len(raw96)}")
+            seed_96b_hex = raw96.hex()
+        data = {
+            "generator": generator,
+            "ticket_id": int(ticket_id),
+            "seed_qc51_96b": seed_96b_hex,
+        }
+        return self._push_action("revealtkt2", data, generator)
+
+    push_revealticket2 = push_revealtkt2
+
+    def push_submitbatch3(self, owner: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
+        return self._push_action("submitbatch3", action_data, owner)
 
     # ------------------------------------------------------------------ guardian interface
 
@@ -286,6 +553,64 @@ class DirectRpcChainBackend:
         }, timeout=20.0).get("rows", [])
         return rows[0] if rows else None
 
+    def get_ticketmeta(self, ticket_id: int) -> Optional[Dict[str, Any]]:
+        try:
+            rows = self._post("/v1/chain/get_table_rows", {
+                "json": True, "code": self.contract, "scope": self.contract,
+                "table": "ticketmeta", "limit": 1,
+                "lower_bound": str(ticket_id), "upper_bound": str(ticket_id),
+            }, timeout=20.0).get("rows", [])
+            return rows[0] if rows else None
+        except Exception:
+            return None
+
+    def list_genmeta(self) -> List[Dict[str, Any]]:
+        return self._table("genmeta", limit=200)
+
+    def probated_generators(self) -> set:
+        return {
+            str(row.get("owner") or "").strip()
+            for row in self.list_genmeta()
+            if str(row.get("owner") or "").strip() and int(row.get("tier", 0) or 0) != 0
+        }
+
+    def operator_groups(self) -> Dict[str, str]:
+        out: Dict[str, str] = {}
+        for row in self.list_genmeta():
+            owner = str(row.get("owner") or "").strip()
+            grp = str(row.get("operator_group_id") or row.get("operator_group") or "").strip()
+            if owner and grp:
+                out[owner] = grp
+        return out
+
+    def gensticks_pubkeys(self) -> Dict[str, str]:
+        try:
+            rows = self._table("gensticks", limit=200)
+            return {
+                str(r["owner"]): str(r.get("stick_pubkey_r1") or "").strip()
+                for r in rows
+                if r.get("owner") and r.get("stick_pubkey_r1")
+            }
+        except Exception:
+            return {}
+
+    def latest_beacon_digest(self) -> Optional[bytes]:
+        """Read `latest_beacon_digest` from `qrandom.para::qrandcfg2` (`config2`) singleton.
+        Never swallows RPC errors into `return None` — a transient RPC failure must abort
+        the crank cycle rather than miscomputing the `La Fortuna` selection seed."""
+        rows = self._post("/v1/chain/get_table_rows", {
+            "json": True,
+            "code": self.contract,
+            "scope": self.contract,
+            "table": "qrandcfg2",
+            "limit": 1,
+        }, timeout=10.0).get("rows", [])
+        if rows and rows[0].get("latest_beacon_digest"):
+            dig = bytes.fromhex(str(rows[0]["latest_beacon_digest"]).strip())
+            if len(dig) == 32 and dig != (b"\x00" * 32):
+                return dig
+        return None
+
     def push_recovticket(self, submitter: str, context_id: int, ticket_id: int,
                          threshold_shares: list) -> Tuple[bool, str]:
         return self._push_action("recovticket", {
@@ -296,6 +621,9 @@ class DirectRpcChainBackend:
     def push_ackticket(self, guardian: str, ticket_id: int) -> Tuple[bool, str]:
         return self._push_action("ackticket", {"guardian": guardian, "ticket_id": ticket_id}, guardian)
 
+    def push_claimreward(self, actor: str) -> Tuple[bool, str]:
+        return self._push_action("claimreward", {"actor": actor}, actor)
+
     # ------------------------------------------------------------------ crank interface
 
     def quarantined_generators(self) -> set:
@@ -305,12 +633,51 @@ class DirectRpcChainBackend:
             return set()
 
     def credits_balance(self, account: str) -> int:
+        import calendar
+        import logging as _logging
+
         total = 0
+        now_fn = getattr(self, "now_sec", None)
+        now_ts = int(now_fn()) if callable(now_fn) else int(time.time())
+        crank_log = _logging.getLogger("sp8de.beacon_crank")
         for table, field in (("credits", "balance_credits"), ("promocreds", "promo_balance_credits")):
             try:
-                for r in self._table(table, limit=200):
-                    if str(r.get("owner", "")) == account:
-                        total += int(r.get(field, 0))
+                try:
+                    rows = self._table(table, limit=1, lower=account, upper=account)
+                except TypeError:
+                    rows = self._table(table, limit=1, lower=account)
+                for r in rows:
+                    if str(r.get("owner", "")) != account:
+                        continue
+                    bal = int(r.get(field, r.get("balance_credits", 0)) or 0)
+                    if table == "promocreds" and bal > 0:
+                        raw_exp = r.get("expires_at")
+                        if raw_exp is not None and str(raw_exp).strip() != "":
+                            exp_s = str(raw_exp).strip().rstrip("Z")
+                            if exp_s.isdigit():
+                                exp_ts = int(exp_s)
+                            else:
+                                if "." in exp_s:
+                                    exp_s = exp_s.split(".", 1)[0]
+                                exp_ts = calendar.timegm(time.strptime(exp_s, "%Y-%m-%dT%H:%M:%S"))
+                            if exp_ts > 0:
+                                if now_ts >= exp_ts:
+                                    crank_log.warning(
+                                        "promocreds for %s expired at expires_at=%s (treating %d promo credits as 0)",
+                                        account,
+                                        raw_exp,
+                                        bal,
+                                    )
+                                    continue
+                                rem_sec = exp_ts - now_ts
+                                if rem_sec < 14 * 86400:
+                                    crank_log.warning(
+                                        "promocreds for %s approaching expiry (expires_at=%s, remaining_ttl=%.1fd < 14d)",
+                                        account,
+                                        raw_exp,
+                                        rem_sec / 86400.0,
+                                    )
+                    total += bal
             except Exception:
                 pass
         return total
@@ -325,6 +692,15 @@ class DirectRpcChainBackend:
 
     def list_beacons(self) -> List[Dict[str, Any]]:
         return self._table("beacons", limit=100)
+
+    def list_jackpots(self) -> List[Dict[str, Any]]:
+        try:
+            return self._table("jackpots", limit=10)
+        except Exception:
+            return []
+
+    def push_drawjackpot(self, caller: str, tier_id: int) -> Tuple[bool, str]:
+        return self._push_action("drawjackpot", {"caller": caller, "tier_id": int(tier_id)}, caller)
 
     def list_pendbeacons(self, caller: str) -> List[Dict[str, Any]]:
         # pendbeacons is scoped per-caller by contract design (QRNG-06 anti-squatting)

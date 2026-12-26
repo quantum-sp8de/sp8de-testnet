@@ -12,6 +12,8 @@
  "chip_id": 0,
  "ticket_target_depth": 2,
  "interval": 2.0,
+ "enable_randpool": false,
+ "auto_claimreward": true,
  "legacy_v2_digest": true,
  "ticket_workdir": "./sp8de-gen-youracct1234/ticket-work",
  "ticket_format": "v3",

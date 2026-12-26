@@ -123,7 +123,7 @@ HBBI_CERT_DOMAIN_V2: bytes = b"SP8DE_HBBI_CERT_V2"         # 18 bytes (chain-bou
 REGDEVICE_POP_DOMAIN_V1: bytes = b"SP8DE_DEV_POP_V1"       # 16 bytes (chain-bound 105-byte preimage)
 TIER1_VOUCHER_DOMAIN_V1: bytes = b"SP8DE_TIER1_CA_V2_VOUCHER_V1:"
 MAX_HWBATCH_MERKLE_DEPTH: int = 32
-MIN_GENERATOR_STAKE_UNITS: int = 1_000_000_000  # 100,000.0000 SPX (4 decimals)
+MIN_GENERATOR_STAKE_UNITS: int = 1_000_000_000  # 100,000.0000 SPAX (4 decimals)
 LIVE_SIGNED_READ_BYTES: int = 32                # 256-bit quantum frame
 
 _LINUX_SERIAL_RX = re.compile(r"^/dev/tty(?:USB|ACM)(?:0|[1-9][0-9]{0,3})\Z")
@@ -144,6 +144,15 @@ class QCicadaFleetTier(int, enum.Enum):
 
 class QCicadaRegistryError(RuntimeError):
     """Base error for Two-Tier QCicada registry and provisioning operations."""
+
+
+class QCicadaNotReadyError(QCicadaRegistryError):
+    """Raised when a `0x51` signed read is answered with NACK (`0x12`).
+
+    Observed on live sticks while the internal health/auto-calibration loop reports
+    `voltage_undefined=1` and `ready_bytes=0` (with `generate_on_error=0` the stick refuses
+    to serve entropy). The condition is transient (tens of ms up to ~1 s), so callers may
+    retry after a short pause. Subclass of `QCicadaRegistryError` for backward compatibility."""
 
 
 class OtpAlreadyLockedError(QCicadaRegistryError):
@@ -1025,19 +1034,10 @@ class MockQCicadaSerialTransport:
                 self._rx_buf.append(RESP_NACK)
                 return len(pkt)
 
-            if op == CMD_SET_AUTH:
-                if program_flag == 0:
-                    self._staged_priv = self._internal_priv or ec.generate_private_key(ec.SECP256R1())
-                    self._active_pub64 = p256_pubkey_to_raw64(self._staged_priv.public_key())
-                    self.staged_program0_count += 1
-                else:
-                    if self._staged_priv is not None:
-                        self._internal_priv = self._staged_priv
-                    elif self._internal_priv is None:
-                        self._internal_priv = ec.generate_private_key(ec.SECP256R1())
-                    self._active_pub64 = p256_pubkey_to_raw64(self._internal_priv.public_key())
-                    self.burned_program1_count += 1
-                self._rx_buf.append(RESP_CICADA_SET_OK)
+            if op in (CMD_SET_AUTH, CMD_SET_ENC, CMD_SET_SERIAL, CMD_SET_HW_REV):
+                # R-30 / Issue #11: host-chosen key or identity writes (0xF0..0xF3) are strictly forbidden.
+                self._rx_buf.append(RESP_NACK)
+                return len(pkt)
             elif op == CMD_SET_PROTOCOL_CA:
                 if len(data_field) != 64:
                     self._rx_buf.append(RESP_NACK)
@@ -1212,6 +1212,8 @@ class SafeQCicadaSession:
         self._transport.flush()
         self._transport.write(bytes([CMD_SIGNED_READ]) + struct.pack("<H", LIVE_SIGNED_READ_BYTES))
         hdr = self._transport.read(1)
+        if len(hdr) == 1 and hdr[0] == RESP_NACK:
+            raise QCicadaNotReadyError(f"QCicada 0x51 signed read failed with response 0x12 on {self.port}")
         if len(hdr) != 1 or hdr[0] != RESP_SIGNED_READ:
             code_s = f"0x{hdr[0]:02X}" if hdr else "EOF"
             raise QCicadaRegistryError(f"QCicada 0x51 signed read failed with response {code_s} on {self.port}")
@@ -1227,12 +1229,17 @@ class SafeQCicadaSession:
         return entropy_32b, sig_64b
 
     def send_otp_custom_set(self, opcode: int, data: bytes, *, program: int) -> None:
-        """Send `0xF0..0xF4` write frame ONLY when stick is verified blank (`OtpAlreadyLockedError` if Batch-A!)."""
+        """Send `0xF4` (`CMD_SET_PROTOCOL_CA`) ONLY in air-gapped ceremony tests on unlocked sticks (`0xF0..0xF3` strictly prohibited!)."""
         if opcode not in OTP_WRITE_OPCODES:
             raise ValueError(f"Invalid OTP custom opcode: 0x{opcode:02X}")
         if self.is_otp_locked():
             raise OtpAlreadyLockedError(
                 f"REFUSED 0x{opcode:02X} (program={program}): stick on {self.port} is Batch-A OTP-locked!"
+            )
+        if opcode in (CMD_SET_AUTH, CMD_SET_ENC, CMD_SET_SERIAL, CMD_SET_HW_REV):
+            raise UntrustedHardwareKeyError(
+                f"REFUSED 0x{opcode:02X}: host-side key/identity write opcodes (0xF0..0xF3) are strictly prohibited "
+                "(R-30 / Issue #11 — QCicada P-256 keys must originate inside the factory MCU)"
             )
         frame = pack_qcicada_custom_set_frame(opcode, data, program)
         self._transport.flush()
@@ -1369,7 +1376,7 @@ def verify_tier1_enrollment_voucher(
 
 def build_pubhwbatch_action(
     *,
-    contract_account: str = "quant.random",
+    contract_account: str = "qrandom.para",
     admin_account: str = "spade.admin",
     batch_id: int,
     tier: QCicadaFleetTier,
@@ -1445,7 +1452,7 @@ class QRandomParadiceHwRegistryMirror:
 
     def __init__(
         self,
-        contract_self: str = "quant.random",
+        contract_self: str = "qrandom.para",
         *,
         chain_id_32b: Optional[bytes] = None,
     ) -> None:
@@ -1462,6 +1469,7 @@ class QRandomParadiceHwRegistryMirror:
         self._batches: Dict[int, Dict[str, Any]] = {}
         self._generators_by_owner: Dict[str, Dict[str, Any]] = {}
         self._gensticks_by_owner: Dict[str, Dict[str, Any]] = {}
+        self._genmeta_by_owner: Dict[str, Dict[str, Any]] = {}
         self._devbinds_by_serial: Dict[int, int] = {}
 
     def pubhwbatch(
@@ -1523,6 +1531,7 @@ class QRandomParadiceHwRegistryMirror:
         merkle_proof: Sequence[bytes],
         ca_cert_sig_r1: str,
         live_bind_sig_r1: str,
+        operator_group_id: str = "",
     ) -> Dict[str, Any]:
         eosio_name_to_u64(owner)
         if chip_id <= 0 or device_serial <= 0:
@@ -1530,7 +1539,7 @@ class QRandomParadiceHwRegistryMirror:
         if hw_major <= 0:
             raise ValueError("hw_major must be >= 1 (SEC-07 <HBBI invariant)")
         if staked_spx_units < MIN_GENERATOR_STAKE_UNITS:
-            raise PermissionError("generator requires at least 100000.0000 SPX stake")
+            raise PermissionError("generator requires at least 100000.0000 SPAX stake")
 
         validate_p256_raw_pubkey(raw_pubkey_64b)
         expected_r1 = eosio_r1_pubkey_from_raw64(raw_pubkey_64b)
@@ -1603,6 +1612,11 @@ class QRandomParadiceHwRegistryMirror:
             if gs["stick_pubkey_r1"] == device_pubkey_r1:
                 raise FileExistsError("duplicate QCicada stick_pubkey_r1")
 
+        op_group = (operator_group_id or "").strip()
+        if not op_group:
+            op_group = "spade.fleet" if owner.startswith(("genqcicada", "qnttestgen", "spade.")) else owner
+        eosio_name_to_u64(op_group)
+
         batch["registered_count"] += 1
         batch["last_bind_nonce"] = max(int(batch["last_bind_nonce"]), bind_seq)
         self._devbinds_by_serial[int(device_serial)] = bind_seq
@@ -1612,6 +1626,7 @@ class QRandomParadiceHwRegistryMirror:
             "device_pubkey": device_pubkey_r1,
             "device_serial": int(device_serial),
             "staked_spx_units": int(staked_spx_units),
+            "operator_group_id": op_group,
         }
         self._generators_by_owner[owner] = row
         self._gensticks_by_owner[owner] = {
@@ -1620,6 +1635,11 @@ class QRandomParadiceHwRegistryMirror:
             "batch_id": int(batch_id),
             "stick_attest_mode": 0,
             "device_serial": int(device_serial),
+        }
+        self._genmeta_by_owner[owner] = {
+            "owner": owner,
+            "operator_group_id": op_group,
+            "last_ticket_seq": 0,
         }
         return row
 
@@ -1637,7 +1657,7 @@ class TwoTierQCicadaRegistry:
         *,
         ca_v2_signer: Optional[ProtocolCASigner] = None,
         batch_a_tree: Optional[BatchAMerkleTree] = None,
-        contract_account: str = "quant.random",
+        contract_account: str = "qrandom.para",
         chain_id: str | bytes = CANONICAL_CHAIN_ID,
     ) -> None:
         self.ca_v2_signer = ca_v2_signer
@@ -1806,28 +1826,37 @@ class TwoTierQCicadaRegistry:
         bind_nonce_seq: int = 1,
         staked_spx_units: int = MIN_GENERATOR_STAKE_UNITS,
         live_bind_signer_fn: Optional[Any] = None,
+        allow_airgapped_ca_ceremony: bool = False,
     ) -> Tier2BatchBProvisionResult:
-        """Provision a blank `Batch-B` stick on an offline operator station (`program=0` -> optional `program=1`)."""
+        """Disabled by default (R-30 / Issue #11): client/user-side Batch-B OTP burning is prohibited.
+
+        Even when `allow_airgapped_ca_ceremony=True` is explicitly passed on an offline SP8DE operator
+        station, `0xF0` (`CMD_SET_AUTH`) is NEVER called: the stick MUST already possess a non-zero
+        factory-generated `0xF7` (`DEV_AUTH_PUBKEY`) P-256 public key from Crypta Labs manufacture.
+        """
+        if not allow_airgapped_ca_ceremony:
+            raise UntrustedHardwareKeyError(
+                "Tier-2 Batch-B OTP burning is disabled in client/public tooling (R-30 / Issue #11); "
+                "Mode-2 enrollment accepts only factory-keyed OTP-locked Batch-A sticks in pubhwbatch"
+            )
         if self.ca_v2_signer is None:
             raise QCicadaRegistryError(
-                "Tier-2 Batch-B offline provisioning requires a local sealed CA_V2 signer (never served over HTTP)"
+                "Air-gapped CA ceremony requires a local sealed CA_V2 signer (never served over HTTP)"
             )
 
         report = self.inspect_and_classify(session)
         if report.otp_locked:
             raise OtpAlreadyLockedError(
-                f"Cannot provision stick {report.serial_str} ({report.port}) as Batch-B: "
+                f"Cannot stamp stick {report.serial_str} ({report.port}): "
                 "0xF9 DEV_CERTIFICATE is already programmed (OTP locked)!"
             )
 
-        # If internal OTP P-256 public key (0xF7) is still all-zeros on a factory-blank stick,
-        # stage internal key generation with `0xF0` (`program=0`) in volatile RAM first.
         pub64 = report.raw_pubkey_64b
-        staged_keygen_needed = False
         if pub64 == b"\x00" * 64:
-            staged_keygen_needed = True
-            session.send_otp_custom_set(CMD_SET_AUTH, b"\x00" * 32, program=0)
-            pub64 = session.get_dev_auth_pubkey()
+            raise UntrustedHardwareKeyError(
+                f"Stick {report.serial_str} returned all-zero 0xF7 DEV_AUTH_PUBKEY; "
+                "host-assisted 0xF0 key provisioning is prohibited (R-30 / Issue #11)"
+            )
 
         validate_p256_raw_pubkey(pub64)
         dev_pub_r1 = eosio_r1_pubkey_from_raw64(pub64)
@@ -1873,9 +1902,7 @@ class TwoTierQCicadaRegistry:
                 reggenhw_action=None,
             )
 
-        # Step 2 (Explicit `--operator-burn-otp`): One-time `program = 1` OTP burn!
-        if staged_keygen_needed:
-            session.send_otp_custom_set(CMD_SET_AUTH, b"\x00" * 32, program=1)
+        # Step 2 (Explicit `--operator-burn-otp` in air-gapped CA ceremony): One-time `0xF4` (`program = 1`) CA stamp ONLY (zero `0xF0` writes!).
         session.send_otp_custom_set(CMD_SET_PROTOCOL_CA, cert_sig_64b, program=1)
 
         # Post-burn readback verification: `72B <HBBI` under `ca_pubkey_v2` + live 32-byte `0x51` signed read!
@@ -1983,6 +2010,7 @@ __all__ = [
     "QCicadaFleetTier",
     "QCicadaHealthConfigError",
     "QCicadaRegistryError",
+    "QCicadaNotReadyError",
     "QRandomParadiceHwRegistryMirror",
     "SafeQCicadaSession",
     "SealedEnvelopeCASigner",

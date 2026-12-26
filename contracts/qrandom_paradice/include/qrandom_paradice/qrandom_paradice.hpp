@@ -39,12 +39,58 @@ struct [[eosio::table("stat")]] currency_stats_view {
 
 using currency_stats_table = eosio::multi_index<"stat"_n, currency_stats_view>;
 
+struct eosio_producer_view {
+    eosio::name          owner             = {};
+    eosio::public_key    classical_key     = {};
+    eosio::public_key    pq_block_key      = {};
+    std::string          url               = {};
+    uint16_t             location          = 0U;
+    bool                 is_active         = false;
+    bool                 has_finkey        = false;
+    bool                 has_pq_finkey     = false;
+    std::vector<uint8_t> finalizer_bls_96b = {};
+    std::vector<uint8_t> pq_raw_pk_1952b   = {};
+    uint64_t             total_votes       = 0ULL;
+    bool                 approved          = false;
+
+    uint64_t primary_key() const noexcept { return owner.value; }
+
+    EOSLIB_SERIALIZE_EXT(eosio_producer_view,
+        (owner)(classical_key)(pq_block_key)(url)(location)(is_active)
+        (has_finkey)(has_pq_finkey)(finalizer_bls_96b)(pq_raw_pk_1952b)(total_votes),
+        (approved))
+};
+
+using eosio_producers_table = eosio::multi_index<"producers"_n, eosio_producer_view>;
+
 } // namespace external
 
 namespace qrandom_paradice {
 
 static constexpr eosio::symbol QRNG_SYMBOL                  = eosio::symbol("QRNG", 4);
 static constexpr eosio::symbol SPX_SYMBOL                   = eosio::symbol("SPX", 4);
+static constexpr eosio::symbol SPAX_SYMBOL                  = eosio::symbol("SPAX", 4);
+static constexpr eosio::symbol QRC_SYMBOL                   = eosio::symbol("QRC", 4);
+
+static constexpr int64_t  DEFAULT_QRC_BOOTSTRAP_RESERVE_CAP = 500000000000LL;  // 50,000,000.0000 QRC finite cap
+static constexpr int64_t  QRC_SUPPLY_CEILING_UNITS          = 10000000000000LL;// 1,000,000,000.0000 QRC ceiling
+static constexpr uint16_t QRC_BP_SHARE_BPS                  = 4500U;           // 45% active BPs + SPAX voter-stakers
+static constexpr uint16_t QRC_GUARDIAN_SHARE_BPS            = 1000U;           // 10% threshold guardians
+static constexpr uint16_t QRC_GEN_SHARE_BPS                 = 1500U;           // 15% QRNG generators (direct ticket sales)
+static constexpr uint16_t QRC_JACKPOT_SHARE_BPS             = 1500U;           // 15% Hourly/Daily/Weekly jackpots
+static constexpr uint16_t QRC_PERMANENT_BURN_BPS            = 1200U;           // 12% permanent QRC burn
+static constexpr uint16_t QRC_BOOTSTRAP_RESERVE_BPS         = 300U;            // 3% finite protocol bootstrap reserve
+static constexpr uint32_t V4_TICKET_PENDING_TTL_SEC         = 30U;             // R-30 v2.1 V4 ack window
+static constexpr uint32_t V4_TICKET_REVEAL_WINDOW_SEC       = 30U;             // R-30 v2.1 V4 reveal window
+static constexpr uint32_t PROBATION_MIN_DURATION_SEC        = 900U;            // 15 min probation gate
+static constexpr uint32_t PROBATION_MIN_CLEAN_FRAMES        = 200U;            // >= 200 clean batch frames
+static constexpr uint8_t  PROBATION_MIN_TICKET_CYCLES       = 3U;              // >= 3 clean ticket reveals
+static constexpr uint16_t TICKET_POOL_MAX_PER_GEN_BPS       = 2500U;           // 25% per-generator cap
+static constexpr uint16_t TICKET_POOL_MAX_PER_GROUP_BPS     = 4000U;           // 40% per-operator_group_id cap
+static constexpr uint16_t DEFAULT_BP_COMMISSION_BPS         = 2000U;           // 20% BP commission / 80% stakers
+static constexpr uint16_t DEFAULT_VAULT_OP_CUT_BPS          = 8000U;           // 80% stick operator / 20% SPAX bond backers
+static constexpr uint16_t MAX_VAULT_OP_CUT_BPS              = 9500U;           // Max 95% stick operator cut (>= 5% backer floor)
+static constexpr uint16_t DEFAULT_AMM_FEE_BPS               = 30U;             // 0.30% QRC <-> SPAX AMM fee
 
 static constexpr int64_t  DEFAULT_UTILITY_PRICE_UNITS       = 50000LL;        // "5.0000 QRNG" / default SPX price
 static constexpr int64_t  MIN_RANDOM_PRICE_UNITS            = 100LL;          // "0.0100 QRNG"
@@ -89,12 +135,16 @@ enum class oracle_mode_enum : uint8_t {
 };
 
 enum class ticket_status_enum : uint8_t {
-    AVAILABLE         = 0,
-    COMMITTED         = 1,
-    REVEALED          = 2,
-    SLASHED_NONREVEAL = 3,
-    EXPIRED           = 4,
-    PENDING_VERIFY    = 5
+    AVAILABLE           = 0,
+    COMMITTED           = 1,
+    REVEALED            = 2,
+    SLASHED_NONREVEAL   = 3,
+    EXPIRED             = 4,
+    PENDING_VERIFY      = 5,
+    PROBATION_COMMITTED = 6,
+    PROBATION_VERIFIED  = 7,
+    RECOVERED_VERIFIED  = 8,
+    FAULT_UNVERIFIED    = 9
 };
 
 enum class hw_batch_tier_enum : uint8_t {
@@ -1037,6 +1087,266 @@ public:
         )
     };
 
+    // ========================================================================
+    // Companion Tables (preserving all 15 pre-existing ABI-frozen tables)
+    // ========================================================================
+
+    struct [[eosio::table("qrandcfg2")]] qrand_cfg2_row {
+        bool                  migrated_to_spax        = false;
+        bool                  migrated_to_qrc         = false;
+        eosio::symbol         active_core_symbol      = SPX_SYMBOL;
+        eosio::symbol         active_utility_symbol   = QRNG_SYMBOL;
+        int64_t               bootstrap_reserve_units = 0LL;
+        int64_t               bootstrap_reserve_cap   = DEFAULT_QRC_BOOTSTRAP_RESERVE_CAP;
+        int64_t               bootstrap_minted_units  = 0LL;
+        int64_t               total_qrc_burned_units  = 0LL;
+        eosio::checksum256    latest_beacon_digest    = {};
+        eosio::time_point_sec last_qc51_pruned_at     = {};
+        int64_t               ramfee_bp_pool_units    = 0LL;
+        eosio::symbol         ramfee_bp_symbol        = SPAX_SYMBOL;
+
+        EOSLIB_SERIALIZE(
+            qrand_cfg2_row,
+            (migrated_to_spax)(migrated_to_qrc)(active_core_symbol)(active_utility_symbol)
+            (bootstrap_reserve_units)(bootstrap_reserve_cap)(bootstrap_minted_units)
+            (total_qrc_burned_units)(latest_beacon_digest)(last_qc51_pruned_at)
+            (ramfee_bp_pool_units)(ramfee_bp_symbol)
+        )
+    };
+
+    struct [[eosio::table("genmeta")]] gen_meta_row {
+        eosio::name           owner                   = {};
+        eosio::name           operator_group_id       = {};
+        uint8_t               tier                    = 0U; // 0 = TIER_A, 1 = TIER_B_PROBATION
+        uint8_t               recent_miss_count       = 0U;
+        eosio::time_point_sec last_miss_at            = {};
+        eosio::time_point_sec probation_since         = {};
+        uint32_t              probation_clean_frames  = 0U;
+        uint8_t               probation_ticket_cycles = 0U;
+        uint32_t              total_faults            = 0U;
+        uint32_t              total_recoveries        = 0U;
+        uint64_t              last_ticket_seq         = 0ULL;
+        eosio::asset          earned_qrc_tickets      = eosio::asset(0LL, QRC_SYMBOL);
+
+        uint64_t primary_key() const { return owner.value; }
+
+        EOSLIB_SERIALIZE(
+            gen_meta_row,
+            (owner)(operator_group_id)(tier)(recent_miss_count)(last_miss_at)
+            (probation_since)(probation_clean_frames)(probation_ticket_cycles)
+            (total_faults)(total_recoveries)(last_ticket_seq)(earned_qrc_tickets)
+        )
+    };
+
+    struct [[eosio::table("ticketmeta")]] ticket_meta_row {
+        uint64_t           ticket_id         = 0ULL;
+        uint8_t            ticket_format_ver = 3U; // 2, 3, or 4
+        eosio::name        operator_group_id = {};
+        eosio::checksum256 qc51_frame_digest = {};
+        eosio::name        recovered_by      = {};
+        int64_t            guardian_fee_paid = 0LL;
+        uint8_t            tier_at_commit    = 0U;
+
+        uint64_t primary_key() const { return ticket_id; }
+
+        EOSLIB_SERIALIZE(
+            ticket_meta_row,
+            (ticket_id)(ticket_format_ver)(operator_group_id)(qc51_frame_digest)
+            (recovered_by)(guardian_fee_paid)(tier_at_commit)
+        )
+    };
+
+    struct [[eosio::table("poolmeta")]] pool_meta_row {
+        uint32_t active_available_tickets = 0U;
+        uint32_t active_group_count       = 0U;
+        int64_t  last_epoch_qrc_pool      = 0LL;
+        int64_t  last_gen_pool_units      = 0LL;
+        int64_t  last_bp_pool_units       = 0LL;
+        int64_t  last_jackpot_pool_units  = 0LL;
+        int64_t  last_guard_pool_units    = 0LL;
+        int64_t  last_reserve_units       = 0LL;
+        int64_t  last_burned_units        = 0LL;
+
+        EOSLIB_SERIALIZE(
+            pool_meta_row,
+            (active_available_tickets)(active_group_count)(last_epoch_qrc_pool)
+            (last_gen_pool_units)(last_bp_pool_units)(last_jackpot_pool_units)
+            (last_guard_pool_units)(last_reserve_units)(last_burned_units)
+        )
+    };
+
+    struct [[eosio::table("bpstakers")]] bp_staker_pool_row {
+        eosio::name bp_account            = {};
+        int64_t     total_staked_spax     = 0LL;
+        uint16_t    commission_bps        = DEFAULT_BP_COMMISSION_BPS;
+        int64_t     unclaimed_bp_qrc      = 0LL;
+        int64_t     unclaimed_bp_spax     = 0LL;
+        uint64_t    acc_div_per_spax_e12  = 0ULL;
+        uint64_t    acc_spax_div_e12      = 0ULL;
+        uint32_t    blocks_in_epoch       = 0U;
+
+        uint64_t primary_key() const { return bp_account.value; }
+
+        EOSLIB_SERIALIZE(
+            bp_staker_pool_row,
+            (bp_account)(total_staked_spax)(commission_bps)(unclaimed_bp_qrc)
+            (unclaimed_bp_spax)(acc_div_per_spax_e12)(acc_spax_div_e12)(blocks_in_epoch)
+        )
+    };
+
+    struct [[eosio::table("stakerdivs")]] staker_div_row {
+        eosio::name staker         = {};
+        int64_t     staked_spax    = 0LL;
+        uint64_t    div_debt_e12   = 0ULL;
+        int64_t     unclaimed_qrc  = 0LL;
+        uint64_t    spax_debt_e12  = 0ULL;
+        int64_t     unclaimed_spax = 0LL;
+
+        uint64_t primary_key() const { return staker.value; }
+
+        EOSLIB_SERIALIZE(
+            staker_div_row,
+            (staker)(staked_spax)(div_debt_e12)(unclaimed_qrc)(spax_debt_e12)(unclaimed_spax)
+        )
+    };
+
+    struct [[eosio::table("bondvaults")]] bond_vault_row {
+        eosio::name stick_owner             = {};
+        uint32_t    device_serial           = 0U;
+        uint16_t    operator_cut_bps        = DEFAULT_VAULT_OP_CUT_BPS; // 20% op / 80% backers
+        int64_t     total_backed_spax       = 0LL;
+        int64_t     operator_unclaimed_qrc  = 0LL;
+        uint64_t    acc_div_per_spax_e12    = 0ULL;
+        bool        open                    = true;
+
+        uint64_t primary_key() const { return stick_owner.value; }
+
+        EOSLIB_SERIALIZE(
+            bond_vault_row,
+            (stick_owner)(device_serial)(operator_cut_bps)(total_backed_spax)
+            (operator_unclaimed_qrc)(acc_div_per_spax_e12)(open)
+        )
+    };
+
+    struct [[eosio::table("bondbackers")]] bond_backer_row {
+        eosio::name           backer                = {};
+        int64_t               backed_spax           = 0LL;
+        int64_t               unbond_requested_spax = 0LL;
+        eosio::time_point_sec unbond_unlock_at      = {};
+        uint64_t              div_debt_e12          = 0ULL;
+        int64_t               unclaimed_qrc         = 0LL;
+
+        uint64_t primary_key() const { return backer.value; }
+
+        EOSLIB_SERIALIZE(
+            bond_backer_row,
+            (backer)(backed_spax)(unbond_requested_spax)(unbond_unlock_at)
+            (div_debt_e12)(unclaimed_qrc)
+        )
+    };
+
+    struct [[eosio::table("ammstate")]] amm_state_row {
+        bool                  initialized        = false;
+        int64_t               qrc_reserve        = 0LL;
+        int64_t               spax_reserve       = 0LL;
+        int64_t               total_lp_shares    = 0LL;
+        uint16_t              fee_bps            = DEFAULT_AMM_FEE_BPS;
+        uint64_t              cum_qrc_price_q32  = 0ULL;
+        uint64_t              cum_spax_price_q32 = 0ULL;
+        eosio::time_point_sec last_twap_ts       = {};
+        uint64_t              twap_qrc_per_spax_e8 = 0ULL;
+
+        EOSLIB_SERIALIZE(
+            amm_state_row,
+            (initialized)(qrc_reserve)(spax_reserve)(total_lp_shares)(fee_bps)
+            (cum_qrc_price_q32)(cum_spax_price_q32)(last_twap_ts)(twap_qrc_per_spax_e8)
+        )
+    };
+
+    struct [[eosio::table("ammlps")]] amm_lp_row {
+        eosio::name provider  = {};
+        int64_t     lp_shares = 0LL;
+
+        uint64_t primary_key() const { return provider.value; }
+
+        EOSLIB_SERIALIZE(amm_lp_row, (provider)(lp_shares))
+    };
+
+    struct [[eosio::table("jackpots")]] jackpot_tier_row {
+        uint8_t               tier_id         = 0U; // 0=Hourly, 1=Daily, 2=Weekly
+        uint32_t              cadence_sec     = 3600U;
+        uint16_t              share_bps       = 3000U; // 30% / 45% / 25%
+        int64_t               pool_qrc_units  = 0LL;
+        eosio::time_point_sec last_drawn_at   = {};
+        eosio::name           last_winner     = {};
+        eosio::asset          last_win_amount = eosio::asset(0LL, QRC_SYMBOL);
+        uint64_t              draw_count      = 0ULL;
+
+        uint64_t primary_key() const { return static_cast<uint64_t>(tier_id); }
+
+        EOSLIB_SERIALIZE(
+            jackpot_tier_row,
+            (tier_id)(cadence_sec)(share_bps)(pool_qrc_units)
+            (last_drawn_at)(last_winner)(last_win_amount)(draw_count)
+        )
+    };
+
+    struct [[eosio::table("revokedstick")]] revoked_stick_row {
+        uint64_t              device_serial = 0ULL;
+        eosio::public_key     stick_pubkey  = {};
+        eosio::name           revoked_by    = {};
+        std::string           reason        = {};
+        eosio::time_point_sec revoked_at    = {};
+
+        uint64_t primary_key() const { return device_serial; }
+
+        EOSLIB_SERIALIZE(
+            revoked_stick_row,
+            (device_serial)(stick_pubkey)(revoked_by)(reason)(revoked_at)
+        )
+    };
+
+    struct [[eosio::table("guardrewards")]] guardian_reward_row {
+        eosio::name guardian                = {};
+        int64_t     unclaimed_qrc_units     = 0LL;
+        int64_t     recovery_bounties_units = 0LL;
+        int64_t     epoch_pool_units        = 0LL;
+
+        uint64_t primary_key() const { return guardian.value; }
+
+        EOSLIB_SERIALIZE(
+            guardian_reward_row,
+            (guardian)(unclaimed_qrc_units)(recovery_bounties_units)(epoch_pool_units)
+        )
+    };
+
+    struct [[eosio::table("ammrec")]] amm_reconcile_row {
+        bool                  reconciled    = false;
+        eosio::time_point_sec reconciled_at = {};
+
+        EOSLIB_SERIALIZE(amm_reconcile_row, (reconciled)(reconciled_at))
+    };
+
+    static constexpr uint32_t MIN_VAULT_UNBOND_SEC = 259200U; // 72h unbonding cooldown
+
+    struct [[eosio::table("promotkts")]] promo_ticket_row {
+        uint64_t ticket_id      = 0ULL;
+        uint16_t paid_ratio_bps = 10000U;
+
+        uint64_t primary_key() const { return ticket_id; }
+
+        EOSLIB_SERIALIZE(promo_ticket_row, (ticket_id)(paid_ratio_bps))
+    };
+
+    struct [[eosio::table("bpstakemeta")]] bp_stake_hold_row {
+        eosio::name           staker     = {};
+        eosio::time_point_sec updated_at = {};
+
+        uint64_t primary_key() const { return staker.value; }
+
+        EOSLIB_SERIALIZE(bp_stake_hold_row, (staker)(updated_at))
+    };
+
     using config_singleton      = eosio::singleton<"config"_n, qrandom_config>;
     using pricecfg_singleton    = eosio::singleton<"pricecfg"_n, price_config>;
     using spxpricecfg_singleton = eosio::singleton<"spxpricecfg"_n, spx_price_config>;
@@ -1077,6 +1387,22 @@ public:
     using pendbeacons_table     = eosio::multi_index<"pendbeacons"_n, pending_beacon_row>;
     using genkeyrots_table      = eosio::multi_index<"genkeyrots"_n, gen_key_rotation_row>;
     using credledger_table      = eosio::multi_index<"credledger"_n, credit_ledger_row>;
+    using qrandcfg2_singleton   = eosio::singleton<"qrandcfg2"_n, qrand_cfg2_row>;
+    using genmeta_table         = eosio::multi_index<"genmeta"_n, gen_meta_row>;
+    using ticketmeta_table      = eosio::multi_index<"ticketmeta"_n, ticket_meta_row>;
+    using poolmeta_singleton    = eosio::singleton<"poolmeta"_n, pool_meta_row>;
+    using bpstakers_table       = eosio::multi_index<"bpstakers"_n, bp_staker_pool_row>;
+    using stakerdivs_table      = eosio::multi_index<"stakerdivs"_n, staker_div_row>;
+    using bondvaults_table      = eosio::multi_index<"bondvaults"_n, bond_vault_row>;
+    using bondbackers_table     = eosio::multi_index<"bondbackers"_n, bond_backer_row>;
+    using ammstate_singleton    = eosio::singleton<"ammstate"_n, amm_state_row>;
+    using ammlps_table          = eosio::multi_index<"ammlps"_n, amm_lp_row>;
+    using jackpots_table        = eosio::multi_index<"jackpots"_n, jackpot_tier_row>;
+    using promotkts_table       = eosio::multi_index<"promotkts"_n, promo_ticket_row>;
+    using bpstakemeta_table     = eosio::multi_index<"bpstakemeta"_n, bp_stake_hold_row>;
+    using revokedstick_table    = eosio::multi_index<"revokedstick"_n, revoked_stick_row>;
+    using guardrewards_table    = eosio::multi_index<"guardrewards"_n, guardian_reward_row>;
+    using ammrec_singleton      = eosio::singleton<"ammrec"_n, amm_reconcile_row>;
 
     [[eosio::on_notify("*::transfer")]]
     void on_spx_transfer(
@@ -1287,6 +1613,31 @@ public:
     );
 
     [[eosio::action]]
+    void submitbatch3(
+        eosio::name          generator,
+        uint64_t             seq_num,
+        std::vector<uint8_t> qc51_frame_96b,
+        eosio::signature     enclave_sig_r1
+    );
+
+    [[eosio::action]]
+    void revokestick(
+        eosio::name caller,
+        uint32_t    device_serial,
+        std::string reason
+    );
+
+    [[eosio::action]]
+    void setopgroup(
+        eosio::name caller,
+        eosio::name generator,
+        eosio::name operator_group_id
+    );
+
+    [[eosio::action]]
+    void migratesym(eosio::name caller);
+
+    [[eosio::action]]
     void prunepool(eosio::name caller, uint32_t max_rows);
 
     [[eosio::action]]
@@ -1424,11 +1775,29 @@ public:
         eosio::signature                  hw_sig_r1
     );
 
+    // V4 ticket format (R-30 v2.1: dual 0x51 digest + 96B seed_qc51 inside ML-KEM-768 shares)
+    [[eosio::action("committkt4")]]
+    void committicket5(
+        eosio::name                       generator,
+        uint64_t                          chip_id,
+        uint64_t                          seq_num,
+        eosio::checksum256                commit_hash,
+        std::vector<eosio::checksum256>   share_commitments,
+        std::vector<std::vector<uint8_t>> encrypted_shamir_shares,
+        std::vector<uint8_t>              encrypted_ticket_payload,
+        std::vector<uint8_t>              qc51_frame_32b,
+        eosio::signature                  qc51_stick_sig_r1,
+        eosio::signature                  hw_sig_r1
+    );
+
     [[eosio::action]]
     void ackticket(eosio::name guardian, uint64_t ticket_id);
 
     [[eosio::action]]
     void revealticket(eosio::name generator, uint64_t ticket_id, std::vector<uint8_t> ticket_seed_a0);
+
+    [[eosio::action("revealtkt2")]]
+    void revealticket2(eosio::name generator, uint64_t ticket_id, std::vector<uint8_t> seed_qc51_96b);
 
     [[eosio::action]]
     void recovticket(
@@ -1459,6 +1828,51 @@ public:
 
     [[eosio::action]]
     void claimreward(eosio::name actor);
+
+    // Delegated Stick Bond Vaults (80% operator / 20% SPAX bond backers)
+    [[eosio::action]]
+    void openvault(eosio::name stick_owner, uint16_t operator_cut_bps);
+
+    [[eosio::action]]
+    void closevault(eosio::name stick_owner);
+
+    [[eosio::action]]
+    void unbondvault(eosio::name backer, eosio::name stick_owner, int64_t spax_units);
+
+    [[eosio::action]]
+    void claimvault(eosio::name actor, eosio::name stick_owner);
+
+    // Internal QRC <-> SPAX Constant-Product AMM (__uint128_t, TWAP)
+    [[eosio::action("amminit")]]
+    void amm_init(eosio::name caller, eosio::asset init_qrc, eosio::asset init_spax, uint16_t fee_bps);
+
+    [[eosio::action]]
+    void swapqrc(eosio::name trader, eosio::asset quantity_in, eosio::asset min_out);
+
+    [[eosio::action]]
+    void addammliq(eosio::name provider, eosio::asset max_qrc, eosio::asset max_spax);
+
+    [[eosio::action]]
+    void remammliq(eosio::name provider, int64_t lp_shares);
+
+    [[eosio::action]]
+    void reconcileamm(eosio::name caller, eosio::name target_account);
+
+    // BP Stakers + RAM Fee Pool + Jackpots
+    [[eosio::action]]
+    void setbpcomm(eosio::name bp_account, uint16_t commission_bps);
+
+    [[eosio::action]]
+    void syncbpstats(eosio::name caller, eosio::name bp_account, uint32_t blocks_in_epoch);
+
+    [[eosio::action]]
+    void unstakebp(eosio::name staker, eosio::name bp_account, int64_t spax_units);
+
+    [[eosio::action("claimbprew")]]
+    void claimbpreward(eosio::name actor, eosio::name bp_account);
+
+    [[eosio::action]]
+    void drawjackpot(eosio::name caller, uint8_t tier_id);
 
     [[eosio::action]]
     void evdraw5(
@@ -1551,11 +1965,18 @@ private:
         const std::string& memo
     );
 
-    void debit_credits_and_accrue_fee(
+    struct credit_debit_split {
+        uint64_t paid_used  = 0ULL;
+        uint64_t promo_used = 0ULL;
+    };
+
+    credit_debit_split debit_credits_and_accrue_fee(
         qrandom_config& cfg,
         eosio::name     consumer,
         uint64_t        credits_amount
     );
+
+    uint16_t consume_ticket_paid_ratio_bps(uint64_t ticket_id);
 
     void mint_paid_utility_credits(
         eosio::name beneficiary,
@@ -1571,6 +1992,21 @@ private:
         bool                      hard_fault,
         const eosio::checksum256& report_hash
     );
+
+    void check_stick_not_revoked(uint32_t device_serial) const;
+    // Returns false when the generator row still carries a non-zero legacy (non-QRC) reward
+    // balance: the credit is skipped instead of reverting, so one unmigrated row can never
+    // abort epoch `distribute` for every other participant (the caller carries the share forward).
+    bool credit_generator_or_vault_qrc(eosio::name generator, int64_t qrc_units);
+    std::vector<uint64_t> select_lafortuna_tickets(
+        const qrandom_config&    cfg,
+        const qrand_cfg2_row&    cfg2,
+        uint64_t                 context_id,
+        const eosio::checksum256& context_32b,
+        size_t                   k_count,
+        eosio::time_point_sec    now,
+        std::vector<uint64_t>&   out_expired_zombies
+    ) const;
 
     static std::vector<uint16_t> derive_ticket_qvalues(
         uint64_t                    chip_id,

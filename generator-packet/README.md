@@ -1,17 +1,20 @@
 # SP8DE Generator Packet — QCicada self-service enrollment + streaming daemon
 
 Everything a QCicada owner needs to become a staked, hardware-bound entropy generator
-on the SP8DE Savanna public testnet (chain id `225325e62dbf…c3296`).
+on the SP8DE Quantelope Catalysis (`Catalysis 1.0s`) public testnet (chain id `225325e62dbf…c3296`).
 
 ## What this is
 
 - **`scripts/sp8de_gen_enroll.py`** — self-service enrollment client. Probes your stick,
-  runs the DevReg round-trip (factory-batch merkle proof + CA co-attestation voucher +
-  live qc51 possession proof), signs the enclave binding, and pushes `reggenhw2`
-  hybrid-signed (K1 + ML-DSA-65). Your stake is locked from real escrowed SPX.
+  runs the DevReg round-trip (factory-batch merkle proof + CA_V2 co-attestation voucher +
+  live `0x51` possession proof), signs the enclave binding, and pushes `reggenhw2`
+  hybrid-signed (K1 + ML-DSA-65). Your stake is locked from real escrowed `4,SPAX`.
 - **`infra/qrn_engine/merged_qrng_daemon.py`** — the production streaming daemon
-  (the same code that runs the existing fleet). Streams entropy batches and runs the
-  ticket lifecycle with hardware-bound signing.
+  (the same code that runs the live fleet). Runs the encrypted R-30 ticket lifecycle
+  (`5× ML-KEM-768` shares, `0` pre-draw plaintext bits) with hardware-bound signing,
+  ships with `"enable_randpool": false` (encrypted-tickets-only, zero plaintext `randpool`
+  uploads) and `"auto_claimreward": true` (periodic sweep of `QRC` epoch & `La Fortuna`
+  jackpot rewards) enabled by default in `config.example.json`.
 - **`lib/`** — prebuilt `libquantelope_core` shared libraries for hybrid signing:
   x86-64 and aarch64 (RPi) Linux, both rebuilt from the spring-tree source and
   symbol-verified (build recipe at the bottom if you prefer your own).
@@ -25,7 +28,7 @@ on the SP8DE Savanna public testnet (chain id `225325e62dbf…c3296`).
   - K1 in WIF text form (`k1.key`)
   - ML-DSA-65 seed (`pq.seed`) — either 32 raw bytes or 64 hex chars; both formats
     load identically, anything else is rejected loudly
-- SPX for staking: minimum **100,000.0000 SPX** per generator, deposited to escrow
+- `4,SPAX` for staking: minimum **100,000.0000 SPAX** per generator, deposited to escrow
   before enrollment (see step 2)
 
 ## Single-owner invariant — read before touching anything
@@ -55,7 +58,7 @@ your private keys — all signing is local.
 
 ## Step 2 — deposit the stake escrow
 
-Transfer at least 100,000.0000 SPX to `qrandom.para` on `eosio.token` with memo
+Transfer at least 100,000.0000 SPAX to `qrandom.para` on `eosio.token` with memo
 exactly:
 
 ```
@@ -95,7 +98,12 @@ QUANTELOPE_CORE_LIB=./lib/libquantelope_core-x86_64.so \
 
 (On aarch64 use the arm64 library file instead.)
 
-You are live: batches appear under your account in the explorer within minutes.
+You are live: encrypted tickets (`SEALED_ENCRYPTED`) and post-draw verified `La Fortuna`
+beacons appear under your account in https://explorer-testnet.sp8de.com/ within minutes.
+Unbought legacy `randpool` uploads earn `0 QRC`; keeping `"enable_randpool": false`
+ensures zero pre-draw plaintext exposure while earning full `15%` direct ticket-sale
+rewards plus eligibility for the Hourly (30%), Daily (45%), and Weekly (25%) `La Fortuna`
+`QRC` jackpots (automatically swept when `"auto_claimreward": true`).
 
 ## arm64 (RPi400) notes
 

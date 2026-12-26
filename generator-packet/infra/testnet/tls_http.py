@@ -55,6 +55,17 @@ def validate_endpoint_url(url: str) -> str:
     return cleaned
 
 
+def resolve_host_header(base_url: str, explicit_host_header: Optional[str] = None) -> Optional[str]:
+    """Return `Host: localhost` for loopback HTTP URLs (required by nodeos v1.2.x)."""
+    if explicit_host_header is not None and explicit_host_header.strip():
+        return explicit_host_header.strip()
+    parsed = urllib.parse.urlparse(base_url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "http" and host in LOOPBACK_HOSTS:
+        return "localhost"
+    return None
+
+
 def json_request(
     base_url: str,
     path: str,
@@ -75,6 +86,9 @@ def json_request(
     headers = {"Accept": "application/json", "User-Agent": "sp8de-testnet-client/1.0"}
     if data is not None:
         headers["Content-Type"] = "application/json"
+    host_hdr = resolve_host_header(base)
+    if host_hdr:
+        headers["Host"] = host_hdr
 
     req = urllib.request.Request(
         full_url,

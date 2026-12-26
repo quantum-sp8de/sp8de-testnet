@@ -186,6 +186,64 @@ def pack_ackticket(d: dict) -> bytes:
     return pack_name(str(d["guardian"])) + int(d["ticket_id"]).to_bytes(8, "little")
 
 
+def pack_claimreward(d: dict) -> bytes:
+    """claimreward: name actor (on-chain ABI qrandom_paradice.abi)."""
+    return pack_name(str(d["actor"]))
+
+
+def pack_drawjackpot(d: dict) -> bytes:
+    """drawjackpot: name caller, uint8 tier_id (0=Hourly, 1=Daily, 2=Weekly)."""
+    tier_id = int(d["tier_id"])
+    if not (0 <= tier_id <= 2):
+        raise ValueError(f"tier_id must be 0..2, got {tier_id}")
+    return pack_name(str(d["caller"])) + tier_id.to_bytes(1, "little")
+
+
+def pack_syncbpstats(d: dict) -> bytes:
+    """syncbpstats: name caller, name bp_account, uint32 blocks_in_epoch."""
+    return (
+        pack_name(str(d["caller"]))
+        + pack_name(str(d["bp_account"]))
+        + int(d["blocks_in_epoch"]).to_bytes(4, "little")
+    )
+
+
+def pack_distribute(d: dict) -> bytes:
+    """distribute: uint64 epoch_id."""
+    return int(d["epoch_id"]).to_bytes(8, "little")
+
+
+def pack_openvault(d: dict) -> bytes:
+    """openvault: name stick_owner, uint16 operator_cut_bps."""
+    cut = int(d["operator_cut_bps"])
+    if not (0 <= cut <= 9500):
+        raise ValueError(f"operator_cut_bps must be 0..9500, got {cut}")
+    return pack_name(str(d["stick_owner"])) + cut.to_bytes(2, "little")
+
+
+def pack_asset(amount_units: int, precision: int, symbol: str) -> bytes:
+    """Antelope asset: int64 amount_le + uint8 precision + 7-byte ASCII symbol zero-padded."""
+    sym_b = symbol.encode("ascii")
+    if not (1 <= len(sym_b) <= 7):
+        raise ValueError(f"invalid asset symbol: {symbol!r}")
+    return (
+        int(amount_units).to_bytes(8, "little", signed=True)
+        + bytes([int(precision) & 0xFF])
+        + sym_b.ljust(7, b"\x00")
+    )
+
+
+def pack_transfer(d: dict) -> bytes:
+    """eosio.token::transfer: name from, name to, asset quantity, string memo."""
+    from infra.testnet.antelope_tx_signer import pack_string
+    return (
+        pack_name(str(d["from"]))
+        + pack_name(str(d["to"]))
+        + pack_asset(int(d["amount_units"]), int(d.get("precision", 4)), str(d["symbol"]))
+        + pack_string(str(d.get("memo", "")))
+    )
+
+
 def pack_assignbeacon(d: dict) -> bytes:
     """assignbeacon/drawbeacon (identical layout): name caller, uint64 context_id,
     uint64[] ticket_ids, checksum256 context_32b."""
@@ -238,6 +296,66 @@ def pack_committkt3(d: dict) -> bytes:
     out += pack_bytes(_exact_bytes(d["qc51_frame_32b"], 32, "qc51_frame_32b"))
     out += pack_signature(str(d["qc51_stick_sig_r1"]))
     out += pack_signature(str(d["hw_sig_r1"]))
+    return out
+
+
+def pack_committkt4(d: dict) -> bytes:
+    """committkt4 (`qrandom_paradice.abi` 10-field V4 ticket commit):
+    name generator, uint64 chip_id, uint64 seq_num, checksum256 commit_hash,
+    checksum256[] share_commitments, bytes[] encrypted_shamir_shares,
+    bytes encrypted_ticket_payload, bytes qc51_frame_32b,
+    signature qc51_stick_sig_r1, signature hw_sig_r1."""
+    out = b""
+    out += pack_name(str(d["generator"]))
+    out += int(d["chip_id"]).to_bytes(8, "little")
+    out += int(d.get("seq_num", d.get("ticket_seq", 0))).to_bytes(8, "little")
+    out += _exact_bytes(d["commit_hash"], 32, "commit_hash")
+    sc = list(d["share_commitments"])
+    out += pack_varuint32(len(sc))
+    for c in sc:
+        out += _exact_bytes(c, 32, "share_commitments[]")
+    shares = list(d["encrypted_shamir_shares"])
+    out += pack_varuint32(len(shares))
+    for s in shares:
+        out += pack_bytes(_hex_to_raw(s))
+    out += pack_bytes(_hex_to_raw(d["encrypted_ticket_payload"]))
+    attest_frame = d["qc51_frame_32b"] if "qc51_frame_32b" in d else d["attest_qc51_frame_32b"]
+    attest_sig = d["qc51_stick_sig_r1"] if "qc51_stick_sig_r1" in d else d["attest_qc51_stick_sig_r1"]
+    out += pack_bytes(_exact_bytes(attest_frame, 32, "qc51_frame_32b"))
+    out += pack_signature(str(attest_sig))
+    out += pack_signature(str(d["hw_sig_r1"]))
+    return out
+
+
+def pack_revealtkt2(d: dict) -> bytes:
+    """revealtkt2 (`qrandom_paradice.abi` 3-field V4 reveal):
+    name generator, uint64 ticket_id, bytes seed_qc51_96b (32B frame || 64B R1 low-S sig)."""
+    if d.get("seed_qc51_96b") is not None:
+        seed_qc51_96b = _exact_bytes(d["seed_qc51_96b"], 96, "seed_qc51_96b")
+    else:
+        frame_32b = _exact_bytes(d["seed_frame_32b"], 32, "seed_frame_32b")
+        _hdr, sig65 = decode_sig_string(str(d["seed_stick_sig_r1"]))
+        seed_qc51_96b = frame_32b + sig65[1:65]
+    out = b""
+    out += pack_name(str(d["generator"]))
+    out += int(d["ticket_id"]).to_bytes(8, "little")
+    out += pack_bytes(seed_qc51_96b)
+    return out
+
+
+pack_revealticket2 = pack_revealtkt2
+
+
+def pack_submitbatch3(d: dict) -> bytes:
+    """submitbatch3 (`qrandom_paradice.abi` 4-field):
+    name generator, uint64 seq_num, bytes qc51_frame_96b, signature enclave_sig_r1."""
+    generator = str(d.get("generator") or d["owner"])
+    enclave_sig = str(d.get("enclave_sig_r1") or d["hw_sig_r1"])
+    out = b""
+    out += pack_name(generator)
+    out += int(d["seq_num"]).to_bytes(8, "little")
+    out += pack_bytes(_exact_bytes(d["qc51_frame_96b"], 96, "qc51_frame_96b"))
+    out += pack_signature(enclave_sig)
     return out
 
 

@@ -162,6 +162,13 @@ def pack_pruneresults_data(*, caller: str, max_rows: int) -> bytes:
     return pack_name(caller) + struct.pack("<I", rows)
 
 
+def pack_pruneqc51_data(*, max_rows: int) -> bytes:
+    rows = int(max_rows)
+    if not 1 <= rows <= 512:
+        raise ValueError("max_rows must be in 1..512")
+    return struct.pack("<I", rows)
+
+
 def pack_submitbatch_data(action: dict[str, Any]) -> bytes:
     values = [int(x) for x in action["values"]]
     if not values or len(values) > 256 or any(not 0 <= x <= 0xFFFF for x in values):
@@ -210,6 +217,31 @@ def pack_submitbatch2_data(action: dict[str, Any]) -> bytes:
             stick_sig65,
             b"\x01",
             hw_sig65,
+        ]
+    )
+
+
+def pack_submitbatch3_data(action: dict[str, Any]) -> bytes:
+    generator = str(action.get("generator") or action["owner"])
+    raw_frame = action["qc51_frame_96b"]
+    qc51_frame_96b = (
+        bytes(raw_frame)
+        if isinstance(raw_frame, (bytes, bytearray))
+        else bytes.fromhex(str(raw_frame).strip())
+    )
+    if len(qc51_frame_96b) != 96:
+        raise ValueError("qc51_frame_96b must be exact 96 bytes (32B frame || 64B low-S R1 sig)")
+    enclave_sig_txt = str(action.get("enclave_sig_r1") or action["hw_sig_r1"])
+    enclave_sig65 = decode_antelope_signature(enclave_sig_txt, expected_type=b"R1")
+    if enclave_sig65[0] not in range(31, 35):
+        raise ValueError("invalid compact R1 recovery header in submitbatch3 enclave_sig_r1")
+    return b"".join(
+        [
+            pack_name(generator),
+            struct.pack("<Q", int(action["seq_num"])),
+            pack_bytes(qc51_frame_96b),
+            b"\x01",
+            enclave_sig65,
         ]
     )
 
@@ -521,6 +553,33 @@ def sign_and_push_submitbatch2(
         action_name="submitbatch2",
         action_data=pack_submitbatch2_data(action_dict),
         actor=generator,
+        permission="active",
+        expire_seconds=expire_seconds,
+        timeout=timeout,
+        ssl_context=ssl_context,
+        pq_signer=pq_signer,
+    )
+
+
+def sign_and_push_submitbatch3(
+    *,
+    rpc_url: str,
+    key32: bytes,
+    action_dict: dict[str, Any],
+    contract: str = "qrandom.para",
+    expire_seconds: int = 60,
+    timeout: float = 20.0,
+    ssl_context: Any = None,
+    pq_signer: Optional[Callable[[bytes], str]] = None,
+) -> dict[str, Any]:
+    owner = str(action_dict.get("owner") or action_dict["generator"])
+    return sign_and_push_action(
+        rpc_url=rpc_url,
+        key32=key32,
+        contract=contract,
+        action_name="submitbatch3",
+        action_data=pack_submitbatch3_data(action_dict),
+        actor=owner,
         permission="active",
         expire_seconds=expire_seconds,
         timeout=timeout,
