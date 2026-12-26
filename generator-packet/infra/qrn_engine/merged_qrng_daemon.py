@@ -237,7 +237,7 @@ class MergedQrngDaemon:
         # accrue inside the vault instead, so the row stays zero and this is a natural no-op
         # for them; anyone can still disable it explicitly. Cost when idle: one table read
         # per check interval, zero transactions while the balance is below the minimum.
-        self.auto_claim_enabled = bool(cfg.get("auto_claimrewards", True))
+        self.auto_claim_enabled = self._resolve_auto_claim_enabled(cfg)
         self.auto_claim_min_units = int(cfg.get("auto_claim_min_units", 1))
         self.auto_claim_check_sec = max(60.0, float(cfg.get("auto_claim_check_sec", 600.0)))
         self.last_claim_check_wall = 0.0
@@ -248,6 +248,12 @@ class MergedQrngDaemon:
             "present" if self.stick_pubkey_64b else "absent",
             "enabled" if self.enable_randpool else "disabled (encrypted-tickets-only)",
         )
+
+    @staticmethod
+    def _resolve_auto_claim_enabled(cfg: dict) -> bool:
+        if "auto_claimreward" in cfg:
+            return bool(cfg["auto_claimreward"])
+        return bool(cfg.get("auto_claimrewards", True))
 
     # ------------------------------------------------------------------ shared RPC failover pool
 

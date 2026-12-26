@@ -1347,6 +1347,60 @@ public:
         EOSLIB_SERIALIZE(bp_stake_hold_row, (staker)(updated_at))
     };
 
+    struct [[eosio::table("lafortunasel")]] lafortuna_sel_state_row {
+        uint64_t next_assign_seq = 1ULL;
+
+        EOSLIB_SERIALIZE(lafortuna_sel_state_row, (next_assign_seq))
+    };
+
+    struct [[eosio::table("beaconreqs")]] beacon_request_row {
+        uint64_t              context_id          = 0ULL;
+        eosio::name           caller              = {};
+        uint8_t               k_count             = 3U;
+        eosio::checksum256    context_32b         = {};
+        uint64_t              min_after_beacon_id = 0ULL;
+        uint16_t              paid_ratio_bps      = 10000U;
+        eosio::time_point_sec requested_at        = {};
+
+        uint64_t primary_key() const { return context_id; }
+
+        EOSLIB_SERIALIZE(
+            beacon_request_row,
+            (context_id)(caller)(k_count)(context_32b)
+            (min_after_beacon_id)(paid_ratio_bps)(requested_at)
+        )
+    };
+
+    struct [[eosio::table("genactivity")]] gen_activity_row {
+        eosio::name           owner             = {};
+        eosio::time_point_sec last_available_at = {};
+        eosio::time_point_sec last_revealed_at  = {};
+        uint64_t              available_tickets = 0ULL;
+        uint64_t              revealed_tickets  = 0ULL;
+
+        uint64_t primary_key() const { return owner.value; }
+
+        EOSLIB_SERIALIZE(
+            gen_activity_row,
+            (owner)(last_available_at)(last_revealed_at)(available_tickets)(revealed_tickets)
+        )
+    };
+
+    struct [[eosio::table("jpanchors")]] jackpot_anchor_row {
+        uint8_t               tier_id       = 0U;
+        uint64_t              draw_count    = 0ULL;
+        uint64_t              beacon_id     = 0ULL;
+        eosio::checksum256    anchor_digest = {};
+        eosio::time_point_sec latched_at    = {};
+
+        uint64_t primary_key() const { return static_cast<uint64_t>(tier_id); }
+
+        EOSLIB_SERIALIZE(
+            jackpot_anchor_row,
+            (tier_id)(draw_count)(beacon_id)(anchor_digest)(latched_at)
+        )
+    };
+
     using config_singleton      = eosio::singleton<"config"_n, qrandom_config>;
     using pricecfg_singleton    = eosio::singleton<"pricecfg"_n, price_config>;
     using spxpricecfg_singleton = eosio::singleton<"spxpricecfg"_n, spx_price_config>;
@@ -1403,6 +1457,10 @@ public:
     using revokedstick_table    = eosio::multi_index<"revokedstick"_n, revoked_stick_row>;
     using guardrewards_table    = eosio::multi_index<"guardrewards"_n, guardian_reward_row>;
     using ammrec_singleton      = eosio::singleton<"ammrec"_n, amm_reconcile_row>;
+    using lafortunasel_singleton = eosio::singleton<"lafortunasel"_n, lafortuna_sel_state_row>;
+    using beaconreqs_table      = eosio::multi_index<"beaconreqs"_n, beacon_request_row>;
+    using genactivity_table     = eosio::multi_index<"genactivity"_n, gen_activity_row>;
+    using jpanchors_table       = eosio::multi_index<"jpanchors"_n, jackpot_anchor_row>;
 
     [[eosio::on_notify("*::transfer")]]
     void on_spx_transfer(
@@ -1875,6 +1933,21 @@ public:
     void drawjackpot(eosio::name caller, uint8_t tier_id);
 
     [[eosio::action]]
+    void reqbeacon(
+        eosio::name        caller,
+        uint64_t           context_id,
+        uint8_t            k_count,
+        eosio::checksum256 context_32b
+    );
+
+    [[eosio::action]]
+    void fulfillreq(
+        eosio::name caller,
+        eosio::name request_owner,
+        uint64_t    context_id
+    );
+
+    [[eosio::action]]
     void evdraw5(
         eosio::name           consumer,
         uint64_t              context_id,
@@ -1998,14 +2071,19 @@ private:
     // balance: the credit is skipped instead of reverting, so one unmigrated row can never
     // abort epoch `distribute` for every other participant (the caller carries the share forward).
     bool credit_generator_or_vault_qrc(eosio::name generator, int64_t qrc_units);
+    void note_generator_ticket_activity(
+        eosio::name           owner,
+        eosio::time_point_sec now,
+        bool                  became_available,
+        bool                  revealed
+    );
     std::vector<uint64_t> select_lafortuna_tickets(
-        const qrandom_config&    cfg,
-        const qrand_cfg2_row&    cfg2,
-        uint64_t                 context_id,
-        const eosio::checksum256& context_32b,
-        size_t                   k_count,
-        eosio::time_point_sec    now,
-        std::vector<uint64_t>&   out_expired_zombies
+        const qrandom_config&     cfg,
+        const eosio::checksum256& anchor_32b,
+        uint64_t                  assign_seq,
+        size_t                    k_count,
+        eosio::time_point_sec     now,
+        std::vector<uint64_t>&    out_expired_zombies
     ) const;
 
     static std::vector<uint16_t> derive_ticket_qvalues(

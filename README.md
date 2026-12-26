@@ -99,6 +99,6 @@ gateway, CLI `argv`, or AI agent context. Balances on `qrandom.para` operate str
 waterfall: `45%` BPs + `SPAX` stakers, `10%` Guardians, `15%` Generators, `15%` Hourly/Daily/Weekly
 `La Fortuna` jackpots, `12%` permanent `QRC` burn + `3%` reserve).
 
-> **Public source published for audit:** `qrandom.para` (`672d7de8...`), `spade.migr`
+> **Public source published for audit:** `qrandom.para` (`6c9f942e...`), `spade.migr`
 > (`b1766daf...`), and the Paradice game contracts are published under `contracts/`;
 > **External Pre-Mainnet Security Audit (`C-07`):** `OPEN — NOT YET COMPLETED`.
