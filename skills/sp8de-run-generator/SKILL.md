@@ -144,7 +144,7 @@ enclave PEM, or owner key with this request.
 
 ## Phase 4 — DevReg enrollment (operator-coordinated)
 
-Base URL: `https://devreg.testnet.sp8de.com`.
+Base URL: `https://devreg-testnet.sp8de.com`.
 
 Valid enrollment routes are `POST /api/devreg/challenge` and
 `POST /api/devreg/register` (the unprefixed `/challenge` and `/register`

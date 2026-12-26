@@ -29,6 +29,7 @@ import json
 import logging
 import os
 import pathlib
+import secrets
 import sys
 import time
 from typing import Optional, Tuple
@@ -93,21 +94,29 @@ class MergedQrngDaemon:
         self.state_dir = pathlib.Path(cfg["state_dir"])
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.contract = cfg.get("contract", "qrandom.para")
-        self.rpc_url = cfg["rpc_url"]
+        # rpc_url accepts a single URL, a comma-separated list, or a JSON list of URLs.
+        # Every RPC read and submitbatch/ticket push shares one sticky RpcEndpointPool
+        # so a primary endpoint blip fails over cleanly without wasting a 0x51 frame or seq_num.
+        from infra.qrn_engine.direct_rpc_backend import RpcEndpointPool, normalize_rpc_endpoints
+        self.rpc_endpoints = normalize_rpc_endpoints(cfg["rpc_url"])
+        self.rpc_url = self.rpc_endpoints[0]
         self._stop = False
 
         from infra.testnet.qrng_streamer import (
+            CANONICAL_CHAIN_ID,
             SP80090BHealthGate,
             build_submitbatch_action,
             compute_effective_interval,
-            fetch_chain_generator_state,
             fetch_chain_pool_state,
         )
         from infra.testnet.tls_http import make_verified_ssl_context
+        self._canonical_chain_id = CANONICAL_CHAIN_ID
         self._build_submitbatch_action = build_submitbatch_action
         self._compute_effective_interval = compute_effective_interval
+        self._default_fetch_chain_pool_state = fetch_chain_pool_state
         self._fetch_chain_pool_state = fetch_chain_pool_state
         self.ssl_ctx = make_verified_ssl_context()
+        self._rpc_pool = RpcEndpointPool(self.rpc_endpoints, ssl_context=self.ssl_ctx)
         self.health_gate = SP80090BHealthGate()
 
         # ---- serial ownership (the one and only consumer) ----
@@ -117,16 +126,19 @@ class MergedQrngDaemon:
             self.stick_pubkey_64b = self.sess.get_dev_auth_pubkey()
         except Exception:
             self.stick_pubkey_64b = None
-            log.warning("stick auth pubkey unreadable — continuing only if mode is STICK_ATTEST_DIRECT")
+            log.warning("stick auth pubkey unreadable — continuing only if mode is STICK_ATTEST_DIRECT and ticket_format != 'v4'")
+
+        if str(cfg.get("ticket_format", "v2")).strip().lower() == "v4" and self.stick_pubkey_64b is None:
+            raise RuntimeError(
+                "ticket_format='v4' requires a readable physical stick OTP P-256 public key (stick_pubkey_64b is None)"
+            )
 
         # ---- enclave identity (host-side attestation key, mode-0600 pem) ----
         pem = pathlib.Path(cfg["enclave_pem"]).read_bytes()
         self.enclave_priv = serialization.load_pem_private_key(pem, password=None)
 
         # ---- chain identity / seq ----
-        chain_seq, chain_chip_id, discovered_chain_id = fetch_chain_generator_state(
-            self.rpc_url, self.contract, self.generator, self.ssl_ctx
-        )
+        chain_seq, chain_chip_id, discovered_chain_id = self._fetch_generator_state_startup()
         self.chain_id_hex = cfg.get("chain_id") or discovered_chain_id
         self.chip_id = int(cfg.get("chip_id") or chain_chip_id)
         if self.chip_id <= 0:
@@ -134,8 +146,7 @@ class MergedQrngDaemon:
             self.chip_id = parse_serial_int(self.sess.get_info()["serial"])
 
         def read_gen_hwm() -> int:
-            seq, _, _ = fetch_chain_generator_state(self.rpc_url, self.contract, self.generator, self.ssl_ctx)
-            return int(seq)
+            return self._read_generator_hwm()
 
         self.seq = SeqAllocator(read_gen_hwm)
         self.seq._last_allocated = chain_seq
@@ -190,9 +201,10 @@ class MergedQrngDaemon:
         if cfg.get("backend") == "direct-rpc":
             from infra.qrn_engine.direct_rpc_backend import DirectRpcChainBackend
             backend = DirectRpcChainBackend(
-                self.rpc_url, self.account_key32, self.contract,
+                self.rpc_endpoints, self.account_key32, self.contract,
                 ssl_context=self.ssl_ctx, pq_seed32=pq_seed32,
             )
+            backend._pool = self._rpc_pool
         else:
             backend = LiveChainBackend(self.rpc_url, cfg["wallet_url"], self.contract)
         self._bind_attest_mode(backend)
@@ -202,29 +214,155 @@ class MergedQrngDaemon:
             svc_cfg, backend, signer,
             entropy_provider=self._alloc_ticket_frame,
             seq_allocator=self.seq,
+            v4_frame_provider=self._alloc_v4_ticket_frames if self.ticket_format == "v4" else None,
         )
 
-        # submitbatch pacing state
+        # submitbatch pacing state (`enable_randpool=false` retires legacy plaintext randpool uploads
+        # while keeping encrypted R-30 tickets & auto-claimreward 100% active)
+        self.enable_randpool = bool(cfg.get("enable_randpool", True))
         self.pool_state = {}
         self.last_batch_wall = 0.0
+        self.last_pool_refresh_wall = 0.0
         self.consecutive_pool_full = 0
         self.interval = float(cfg.get("interval", 2.0))
+        self.pool_refresh_sec = max(2.0, float(cfg.get("pool_refresh_sec", min(max(self.interval, 2.0), 5.0))))
+        self.loop_sleep_sec = max(1.0, float(cfg.get("loop_sleep_sec", 1.0)))
         self.pace_watermark = int(cfg.get("pace_watermark", 3584))
         self.pace_interval = float(cfg.get("pace_interval", 15.0))
         self.use_v2_digest = bool(cfg.get("legacy_v2_digest", True))
 
+        # auto-claimreward (exchange #3, BJ1GH suggestion): periodically sweep the generator
+        # row's unclaimed_rewards so rewards never pile up inside qrandom.para — and legacy
+        # non-QRC leftovers can never sit unclaimed long enough to matter. Bond-vault operators
+        # accrue inside the vault instead, so the row stays zero and this is a natural no-op
+        # for them; anyone can still disable it explicitly. Cost when idle: one table read
+        # per check interval, zero transactions while the balance is below the minimum.
+        self.auto_claim_enabled = bool(cfg.get("auto_claimrewards", True))
+        self.auto_claim_min_units = int(cfg.get("auto_claim_min_units", 1))
+        self.auto_claim_check_sec = max(60.0, float(cfg.get("auto_claim_check_sec", 600.0)))
+        self.last_claim_check_wall = 0.0
+
         log.info(
-            "merged daemon up: %s chip %s port %s — mode %s, seq hwm %s, stick pubkey %s",
+            "merged daemon up: %s chip %s port %s — mode %s, seq hwm %s, stick pubkey %s, randpool %s",
             self.generator, self.chip_id, cfg["port"], self.attest_mode, chain_seq,
             "present" if self.stick_pubkey_64b else "absent",
+            "enabled" if self.enable_randpool else "disabled (encrypted-tickets-only)",
         )
+
+    # ------------------------------------------------------------------ shared RPC failover pool
+
+    def _get_rpc_pool(self):
+        pool = getattr(self, "_rpc_pool", None)
+        if pool is not None:
+            return pool
+        from infra.qrn_engine.direct_rpc_backend import RpcEndpointPool, normalize_rpc_endpoints
+        raw_eps = getattr(self, "rpc_endpoints", None) or getattr(self, "rpc_url", "http://localhost:8888")
+        eps = normalize_rpc_endpoints(raw_eps)
+        self.rpc_endpoints = eps
+        pool = RpcEndpointPool(eps, ssl_context=getattr(self, "ssl_ctx", None))
+        self._rpc_pool = pool
+        self.rpc_url = pool.active
+        return pool
+
+    def _call_rpc_with_failover(self, call_fn, *, is_push: bool = False):
+        from infra.qrn_engine.direct_rpc_backend import is_infra_rpc_failure, is_tx_duplicate_error
+        pool = self._get_rpc_pool()
+        endpoints = pool.ordered()
+        last_exc: Optional[BaseException] = None
+        for idx, ep in enumerate(endpoints):
+            try:
+                res = call_fn(ep)
+                pool.note_success(ep)
+                self.rpc_url = ep
+                return res
+            except Exception as exc:
+                last_exc = exc
+                if is_push and is_tx_duplicate_error(exc):
+                    pool.note_success(ep)
+                    self.rpc_url = ep
+                    return {"transaction_id": "tx_duplicate_already_accepted"}
+                if not is_infra_rpc_failure(exc) or (idx + 1) >= len(endpoints):
+                    raise
+                log.warning(
+                    "MergedQrngDaemon RPC endpoint %s failed (%s) — failing over to %s",
+                    ep,
+                    str(exc)[:180],
+                    endpoints[idx + 1],
+                )
+        assert last_exc is not None
+        raise last_exc
+
+    def _rpc_json_request(self, path: str, payload: Optional[dict], *, timeout_sec: float = 10.0) -> dict:
+        from infra.testnet.qrng_streamer import json_request
+        ssl_ctx = getattr(self, "ssl_ctx", None)
+        return self._call_rpc_with_failover(
+            lambda ep: json_request(ep, path, payload, timeout_sec=timeout_sec, ssl_context=ssl_ctx),
+            is_push=False,
+        )
+
+    def _fetch_generator_state_strict(self) -> Tuple[int, int, str]:
+        from infra.testnet.qrng_streamer import CANONICAL_CHAIN_ID
+        chain_id_hex = getattr(self, "_canonical_chain_id", CANONICAL_CHAIN_ID)
+        info = self._rpc_json_request("/v1/chain/get_info", None, timeout_sec=10.0)
+        cid_cand = str((info or {}).get("chain_id") or "").strip().lower()
+        if len(cid_cand) == 64:
+            try:
+                bytes.fromhex(cid_cand)
+                chain_id_hex = cid_cand
+            except ValueError:
+                pass
+        row = self._fetch_generator_row()
+        last_seq = int(row.get("last_seq_num", 0)) if row else 0
+        chip_id = int(row.get("chip_id", 0)) if row else 0
+        return last_seq, chip_id, chain_id_hex
+
+    def _fetch_generator_state_startup(self) -> Tuple[int, int, str]:
+        from infra.testnet.qrng_streamer import CANONICAL_CHAIN_ID
+        try:
+            return self._fetch_generator_state_strict()
+        except Exception as exc:
+            log.warning("startup generator state query failed across all RPC endpoints (%s) — using defaults", str(exc)[:160])
+            return 0, 0, getattr(self, "_canonical_chain_id", CANONICAL_CHAIN_ID)
+
+    def _read_generator_hwm(self) -> int:
+        row = self._fetch_generator_row()
+        return int(row.get("last_seq_num", 0)) if row else 0
+
+    def _fetch_pool_state_failover(self) -> Optional[dict]:
+        custom_fn = getattr(self, "_fetch_chain_pool_state", None)
+        default_fn = getattr(self, "_default_fetch_chain_pool_state", None)
+        if callable(custom_fn) and custom_fn is not default_fn:
+            return self._call_rpc_with_failover(
+                lambda ep: custom_fn(ep, self.contract, getattr(self, "ssl_ctx", None)),
+                is_push=False,
+            )
+        resp = self._rpc_json_request(
+            "/v1/chain/get_table_rows",
+            {
+                "json": True,
+                "code": self.contract,
+                "scope": self.contract,
+                "table": "config",
+                "limit": 1,
+            },
+            timeout_sec=10.0,
+        )
+        rows = (resp or {}).get("rows") or []
+        if not rows:
+            return None
+        cfg_row = rows[0]
+        return {
+            "active_pool_rows": int(cfg_row.get("active_pool_rows", 0)),
+            "unconsumed_count": int(cfg_row.get("unconsumed_count", 0)),
+            "consume_cursor": int(cfg_row.get("consume_cursor", 0)),
+            "next_pool_id": int(cfg_row.get("next_pool_id", 0)),
+            "paused": bool(cfg_row.get("paused", False)),
+        }
 
     # ------------------------------------------------------------------ mode resolution
 
     def _fetch_gensticks_row(self) -> Optional[dict]:
-        from infra.testnet.qrng_streamer import json_request
-        resp = json_request(
-            self.rpc_url,
+        resp = self._rpc_json_request(
             "/v1/chain/get_table_rows",
             {
                 "json": True,
@@ -236,12 +374,67 @@ class MergedQrngDaemon:
                 "limit": 1,
             },
             timeout_sec=10.0,
-            ssl_context=self.ssl_ctx,
         )
         rows = (resp or {}).get("rows") or []
         if rows and str(rows[0].get("owner", "")) == self.generator:
             return rows[0]
         return None
+
+    def _fetch_generator_row(self) -> Optional[dict]:
+        resp = self._rpc_json_request(
+            "/v1/chain/get_table_rows",
+            {
+                "json": True,
+                "code": self.contract,
+                "scope": self.contract,
+                "table": "generators",
+                "lower_bound": self.generator,
+                "upper_bound": self.generator,
+                "limit": 1,
+            },
+            timeout_sec=10.0,
+        )
+        rows = (resp or {}).get("rows") or []
+        if rows and str(rows[0].get("owner", "")) == self.generator:
+            return rows[0]
+        return None
+
+    @staticmethod
+    def _asset_amount_units(raw: object) -> int:
+        """'42.0000 SPAX' -> 420000 (integer units at 4dp); tolerant of malformed input."""
+        try:
+            num = str(raw or "").strip().split()[0]
+            if "." in num:
+                whole, frac = num.split(".", 1)
+                return int(whole) * 10000 + int((frac + "0000")[:4])
+            return int(num) * 10000
+        except Exception:
+            return 0
+
+    def _maybe_auto_claimreward(self) -> None:
+        if not self.auto_claim_enabled:
+            return
+        now_wall = time.monotonic()
+        if (now_wall - self.last_claim_check_wall) < self.auto_claim_check_sec:
+            return
+        self.last_claim_check_wall = now_wall
+        push = getattr(self._backend, "push_claimreward", None)
+        if push is None:
+            return
+        row = self._fetch_generator_row()
+        if not row:
+            return
+        units = self._asset_amount_units(row.get("unclaimed_rewards"))
+        if units < self.auto_claim_min_units or units <= 0:
+            return
+        ok, info = push(self.generator)
+        if ok:
+            log.info(
+                "auto-claimreward: swept %s for %s (%s)",
+                row.get("unclaimed_rewards"), self.generator, str(info)[:80],
+            )
+        else:
+            log.warning("auto-claimreward push rejected for %s: %s", self.generator, str(info)[:160])
 
     def _resolve_attest_mode(self, cfg: dict) -> int:
         want = str(cfg.get("attest_mode", "auto")).strip().lower()
@@ -282,12 +475,25 @@ class MergedQrngDaemon:
             self._attest: "OrderedDict[str, Tuple[bytes, bytes]]" = OrderedDict()
         if not hasattr(self, "_seen_frames"):
             self._seen_frames: "deque[bytes]" = deque(maxlen=512)
+        cfg_dict = getattr(self, "cfg", None) or {}
+        self.batch_version = int(cfg_dict.get("batch_version", 2))
+        self.ticket_format = str(cfg_dict.get("ticket_format", "v2")).lower()
+        if self.ticket_format == "v4" and getattr(self, "stick_pubkey_64b", None) is None:
+            raise RuntimeError(
+                "ticket_format='v4' requires a readable physical stick OTP P-256 public key (stick_pubkey_64b is None)"
+            )
 
-        if self.attest_mode == 2:
-            from infra.testnet.antelope_tx_signer import sign_and_push_submitbatch2
-            self._sign_and_push_submitbatch = sign_and_push_submitbatch2
-            self._batch_pusher_name = "submitbatch2"
-            backend.push_committicket3 = self._push_committkt3
+        if getattr(self, "attest_mode", 1) == 2:
+            if self.batch_version >= 3:
+                from infra.testnet.antelope_tx_signer import sign_and_push_submitbatch3
+                self._sign_and_push_submitbatch = sign_and_push_submitbatch3
+                self._batch_pusher_name = "submitbatch3"
+            else:
+                from infra.testnet.antelope_tx_signer import sign_and_push_submitbatch2
+                self._sign_and_push_submitbatch = sign_and_push_submitbatch2
+                self._batch_pusher_name = "submitbatch2"
+            if self.ticket_format != "v4":
+                backend.push_committicket3 = self._push_committkt3
         else:
             from infra.testnet.antelope_tx_signer import sign_and_push_submitbatch
             self._sign_and_push_submitbatch = sign_and_push_submitbatch
@@ -307,8 +513,49 @@ class MergedQrngDaemon:
 
     # ------------------------------------------------------------------ frames
 
+    # A 0x51 NACK (0x12) is a transient stick state (health/auto-calibration loop reports
+    # voltage_undefined=1, ready_bytes=0): pause briefly and retry within a bounded budget
+    # instead of failing the whole duty cycle. Other read errors are not retried here.
+    NACK_RETRY_PAUSE_SEC = 0.3
+    NACK_RETRY_BUDGET_SEC = 2.0
+
+    def _stick_status_brief(self) -> str:
+        try:
+            st = self.sess.get_status()
+        except Exception as exc:  # status read may itself be NACKed during the episode
+            return f"status unavailable ({exc.__class__.__name__})"
+        flags = ",".join(k for k, v in st.items() if k not in ("started", "ready_bytes") and v)
+        return f"flags=[{flags}] ready_bytes={st.get('ready_bytes')}"
+
+    def _read_signed_with_nack_retry(self) -> Tuple[bytes, bytes]:
+        from infra.devreg.two_tier_registry import QCicadaNotReadyError
+        t0 = time.monotonic()
+        attempts = 0
+        first_status = ""
+        while True:
+            attempts += 1
+            try:
+                frame, sig = self.sess.read_signed_32b()
+            except QCicadaNotReadyError:
+                if not first_status:
+                    first_status = self._stick_status_brief()
+                if time.monotonic() - t0 + self.NACK_RETRY_PAUSE_SEC > self.NACK_RETRY_BUDGET_SEC:
+                    log.warning(
+                        "QCicada not ready (NACK 0x12): giving up after %d attempts / %.2f s; %s",
+                        attempts, time.monotonic() - t0, first_status,
+                    )
+                    raise
+                time.sleep(self.NACK_RETRY_PAUSE_SEC)
+                continue
+            if attempts > 1:
+                log.warning(
+                    "QCicada not ready (NACK 0x12): signed read recovered after %d attempts / %.2f s; %s",
+                    attempts, time.monotonic() - t0, first_status,
+                )
+            return frame, sig
+
     def _read_frame(self) -> Tuple[bytes, bytes]:
-        frame, sig = self.sess.read_signed_32b()
+        frame, sig = self._read_signed_with_nack_retry()
         seen = getattr(self, "_seen_frames", None)
         if seen is None:
             seen = deque(maxlen=512)
@@ -318,6 +565,31 @@ class MergedQrngDaemon:
             raise RuntimeError("stick returned a previously served frame — refusing (frame reuse)")
         seen.append(d)
         return frame, sig
+
+    def _alloc_v4_ticket_frames(self) -> Tuple[bytes, bytes, bytes, str]:
+        """Allocate TWO independent fresh 0x51 frames + signatures for V4 (`committkt4` / `revealtkt2`)."""
+        from infra.testnet.qrng_streamer import verify_and_normalize_qc51_sig
+
+        seed_frame, seed_sig = self._read_frame()
+        attest_frame, attest_sig = self._read_frame()
+        if seed_frame == attest_frame:
+            raise RuntimeError("stick returned identical frames — refusing to commit V4 ticket")
+        gate = getattr(self, "health_gate", None)
+        if gate is not None and hasattr(gate, "feed_frame"):
+            gate.feed_frame(seed_frame)
+            gate.feed_frame(attest_frame)
+        seed_sig_low_s, _ = verify_and_normalize_qc51_sig(
+            seed_frame, seed_sig, stick_pubkey_64b=self.stick_pubkey_64b
+        )
+        _, attest_sig_r1 = verify_and_normalize_qc51_sig(
+            attest_frame, attest_sig, stick_pubkey_64b=self.stick_pubkey_64b
+        )
+        assert attest_sig_r1 is not None
+        log.info(
+            "V4 ticket entropy: two photonic 0x51 frames allocated (seed sig %s…, attest sig %s…)",
+            seed_sig_low_s.hex()[:12], attest_sig.hex()[:12],
+        )
+        return seed_frame, seed_sig_low_s, attest_frame, attest_sig_r1
 
     def _alloc_ticket_frame(self) -> Tuple[bytes, bytes]:
         """Allocate TWO independent fresh frames exclusively for ticket duty:
@@ -338,6 +610,13 @@ class MergedQrngDaemon:
             attest_map[hashlib.sha256(attest_frame).hexdigest()] = (attest_frame, attest_sig)
             while len(attest_map) > 8:
                 attest_map.popitem(last=False)
+            seed_map = getattr(self, "_seed_frames", None)
+            if seed_map is None:
+                seed_map = OrderedDict()
+                self._seed_frames = seed_map
+            seed_map[hashlib.sha256(seed_frame).hexdigest()] = (seed_frame, seed_sig)
+            while len(seed_map) > 16:
+                seed_map.popitem(last=False)
         log.info(
             "ticket entropy: two photonic frames allocated (seed sig %s…, attest sig %s…)",
             seed_sig.hex()[:12], attest_sig.hex()[:12],
@@ -371,18 +650,22 @@ class MergedQrngDaemon:
 
             from infra.qrn_engine.ticket_action_packer import pack_committkt3
             from infra.testnet.antelope_tx_signer import sign_and_push_action
-            res = sign_and_push_action(
-                rpc_url=self.rpc_url,
-                key32=self.account_key32,
-                contract=self.contract,
-                action_name="committkt3",
-                action_data=pack_committkt3(payload),
-                actor=generator,
-                permission="active",
-                expire_seconds=120,
-                timeout=30.0,
-                ssl_context=getattr(self, "ssl_ctx", None),
-                pq_signer=getattr(self, "_pq_signer", None),
+            packed_tkt3 = pack_committkt3(payload)
+            res = self._call_rpc_with_failover(
+                lambda ep: sign_and_push_action(
+                    rpc_url=ep,
+                    key32=self.account_key32,
+                    contract=self.contract,
+                    action_name="committkt3",
+                    action_data=packed_tkt3,
+                    actor=generator,
+                    permission="active",
+                    expire_seconds=120,
+                    timeout=30.0,
+                    ssl_context=getattr(self, "ssl_ctx", None),
+                    pq_signer=getattr(self, "_pq_signer", None),
+                ),
+                is_push=True,
             )
             return True, str(res.get("transaction_id", ""))
         except Exception as exc:
@@ -390,9 +673,91 @@ class MergedQrngDaemon:
             self._maybe_reresolve_mode_on_error(msg)
             return False, msg
 
+    def _push_committkt4(self, generator: str, action_data: dict) -> Tuple[bool, str]:
+        try:
+            from infra.testnet.qrng_streamer import verify_and_normalize_qc51_sig
+            digest_hex = str(action_data["frame_digest"]).lower()
+            attest_map = getattr(self, "_attest", None)
+            parked = attest_map.pop(digest_hex, None) if attest_map is not None else None
+            if parked is None:
+                return False, "no parked attestation frame/sig for frame_digest (stale or foreign ticket)"
+            frame_32b, sig_64b = parked
+            if hashlib.sha256(frame_32b).hexdigest() != digest_hex:
+                return False, "parked attestation frame digest mismatch"
+            _, attest_sig_r1 = verify_and_normalize_qc51_sig(
+                frame_32b, sig_64b, stick_pubkey_64b=self.stick_pubkey_64b
+            )
+            payload = {
+                "generator": str(action_data.get("generator") or generator),
+                "chip_id": int(action_data["chip_id"]),
+                "seq_num": int(action_data.get("seq_num", action_data.get("ticket_seq", 0))),
+                "commit_hash": action_data["commit_hash"],
+                "share_commitments": list(action_data["share_commitments"]),
+                "encrypted_shamir_shares": list(action_data["encrypted_shamir_shares"]),
+                "encrypted_ticket_payload": action_data["encrypted_ticket_payload"],
+                "qc51_frame_32b": frame_32b.hex(),
+                "qc51_stick_sig_r1": attest_sig_r1,
+                "hw_sig_r1": action_data["hw_sig_r1"],
+            }
+
+            backend = getattr(self, "_backend", None)
+            if backend is not None and hasattr(backend, "push_committkt4"):
+                ok, res = backend.push_committkt4(generator, payload)
+                if not ok:
+                    self._maybe_reresolve_mode_on_error(res)
+                return ok, res
+
+            from infra.qrn_engine.ticket_action_packer import pack_committkt4
+            from infra.testnet.antelope_tx_signer import sign_and_push_action
+            packed_tkt4 = pack_committkt4(payload)
+            res = self._call_rpc_with_failover(
+                lambda ep: sign_and_push_action(
+                    rpc_url=ep,
+                    key32=self.account_key32,
+                    contract=self.contract,
+                    action_name="committkt4",
+                    action_data=packed_tkt4,
+                    actor=generator,
+                    permission="active",
+                    expire_seconds=120,
+                    timeout=30.0,
+                    ssl_context=getattr(self, "ssl_ctx", None),
+                    pq_signer=getattr(self, "_pq_signer", None),
+                ),
+                is_push=True,
+            )
+            return True, str(res.get("transaction_id", ""))
+        except Exception as exc:
+            msg = str(exc)[:400]
+            self._maybe_reresolve_mode_on_error(msg)
+            return False, msg
+
+    def _push_revealtkt2(self, generator: str, ticket_id: int, seed_hex: str) -> Tuple[bool, str]:
+        try:
+            raw = bytes.fromhex(seed_hex)
+            if len(raw) == 96:
+                from infra.testnet.qrng_streamer import verify_and_normalize_qc51_sig
+                seed_frame_32b = raw[:32]
+                seed_sig_64b = raw[32:96]
+                sig64_low_s_seed, _ = verify_and_normalize_qc51_sig(
+                    seed_frame_32b, seed_sig_64b, stick_pubkey_64b=self.stick_pubkey_64b
+                )
+                seed_qc51_96b_hex = (seed_frame_32b + sig64_low_s_seed).hex()
+                backend = getattr(self, "_backend", None)
+                if backend is not None and hasattr(backend, "push_revealtkt2"):
+                    return backend.push_revealtkt2(generator, ticket_id, seed_qc51_96b_hex)
+            orig = getattr(self, "_orig_push_revealticket", None)
+            if callable(orig):
+                return orig(generator, ticket_id, seed_hex)
+            return False, "no revealtkt2 backend available"
+        except Exception as exc:
+            return False, str(exc)[:400]
+
     # ------------------------------------------------------------------ submitbatch duty
 
     def submitbatch_due(self) -> bool:
+        if not getattr(self, "enable_randpool", True):
+            return False
         eff = self._compute_effective_interval(
             base_interval=self.interval,
             unconsumed_count=int(self.pool_state.get("unconsumed_count", 0)),
@@ -408,20 +773,35 @@ class MergedQrngDaemon:
         from infra.devreg.hsm_signer import p256_pubkey_to_raw64
         enclave_pub64 = p256_pubkey_to_raw64(self.enclave_priv.public_key())
         if getattr(self, "attest_mode", 1) == 2:
-            from infra.testnet.qrng_streamer import build_submitbatch2_action
-            act = build_submitbatch2_action(
-                self.enclave_priv,
-                enclave_pub64,
-                self.generator,
-                frame_32b,
-                sig_64b,
-                seq,
-                health_gate=self.health_gate,
-                stick_pubkey_64b=self.stick_pubkey_64b,
-                chip_id=self.chip_id,
-                chain_id_hex=self.chain_id_hex,
-                contract=self.contract,
-            )
+            if getattr(self, "batch_version", 2) >= 3:
+                from infra.testnet.qrng_streamer import build_submitbatch3_action
+                assert self.stick_pubkey_64b is not None
+                act = build_submitbatch3_action(
+                    self.enclave_priv,
+                    enclave_pub64,
+                    self.generator,
+                    frame_32b,
+                    sig_64b,
+                    seq,
+                    stick_pubkey_64b=self.stick_pubkey_64b,
+                    chain_id_hex=self.chain_id_hex,
+                    health_gate=self.health_gate,
+                )
+            else:
+                from infra.testnet.qrng_streamer import build_submitbatch2_action
+                act = build_submitbatch2_action(
+                    self.enclave_priv,
+                    enclave_pub64,
+                    self.generator,
+                    frame_32b,
+                    sig_64b,
+                    seq,
+                    health_gate=self.health_gate,
+                    stick_pubkey_64b=self.stick_pubkey_64b,
+                    chip_id=self.chip_id,
+                    chain_id_hex=self.chain_id_hex,
+                    contract=self.contract,
+                )
         else:
             act = self._build_submitbatch_action(
                 self.enclave_priv,
@@ -438,14 +818,17 @@ class MergedQrngDaemon:
                 contract=self.contract,
             )
         try:
-            self._sign_and_push_submitbatch(
-                rpc_url=self.rpc_url,
-                key32=self.account_key32,
-                action_dict=act,
-                expire_seconds=120,
-                timeout=30.0,
-                ssl_context=self.ssl_ctx,
-                pq_signer=self._pq_signer,
+            self._call_rpc_with_failover(
+                lambda ep: self._sign_and_push_submitbatch(
+                    rpc_url=ep,
+                    key32=self.account_key32,
+                    action_dict=act,
+                    expire_seconds=120,
+                    timeout=30.0,
+                    ssl_context=self.ssl_ctx,
+                    pq_signer=self._pq_signer,
+                ),
+                is_push=True,
             )
             self.last_batch_wall = time.time()
             self.consecutive_pool_full = 0
@@ -481,16 +864,27 @@ class MergedQrngDaemon:
                 raise SystemExit(3)
             except Exception:
                 log.exception("ticket tick error — daemon continues")
+            if getattr(self, "enable_randpool", True):
+                try:
+                    now_wall = time.monotonic()
+                    if (now_wall - self.last_pool_refresh_wall) >= self.pool_refresh_sec:
+                        try:
+                            self.pool_state = self._fetch_pool_state_failover() or {}
+                        except Exception as pool_exc:
+                            log.warning("pool_state refresh failed across RPC pool: %s", str(pool_exc)[:160])
+                        self.last_pool_refresh_wall = now_wall
+                    if self.submitbatch_due():
+                        self.push_batch()
+                except SERIAL_DROP_EXCEPTIONS:
+                    log.critical("USB serial port lost during submitbatch duty — exiting (code 3) for supervisor restart", exc_info=True)
+                    raise SystemExit(3)
+                except Exception:
+                    log.exception("submitbatch duty error — daemon continues")
             try:
-                self.pool_state = self._fetch_chain_pool_state(self.rpc_url, self.contract, self.ssl_ctx) or {}
-                if self.submitbatch_due():
-                    self.push_batch()
-            except SERIAL_DROP_EXCEPTIONS:
-                log.critical("USB serial port lost during submitbatch duty — exiting (code 3) for supervisor restart", exc_info=True)
-                raise SystemExit(3)
+                self._maybe_auto_claimreward()
             except Exception:
-                log.exception("submitbatch duty error — daemon continues")
-            time.sleep(0.5)
+                log.exception("auto-claimreward check error — daemon continues")
+            time.sleep(self.loop_sleep_sec + (secrets.randbelow(250) / 1000.0))
 
 
 def main() -> int:

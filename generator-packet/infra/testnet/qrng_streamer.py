@@ -1,6 +1,6 @@
 """Unified Cross-Platform QCicada -> `qrandom.para::submitbatch` Streamer (`infra/testnet/qrng_streamer.py`).
 
-Consolidates both Linux (`qbot-u500`) and Windows (`MarketMakingMachine`/`Handsome`) streamer
+Consolidates both Linux and Windows QCicada hardware streamer
 implementations into a single parameterized, reboot-resilient daemon with automatic on-chain
 `last_seq_num` reconciliation.
 
@@ -54,7 +54,10 @@ from infra.testnet.tls_http import json_request, make_verified_ssl_context
 
 SUBMITBATCH_ABI_KEYS = ("generator", "seq_num", "values", "frame_digest", "hw_sig_r1")
 SUBMITBATCH2_ABI_KEYS = ("generator", "seq_num", "values", "qc51_frame_32b", "qc51_stick_sig_r1", "hw_sig_r1")
+SUBMITBATCH3_ABI_KEYS = ("generator", "seq_num", "qc51_frame_96b", "enclave_sig_r1")
 BATCH_HW_DOMAIN_V2 = b"SP8DE_QCICADA_SUBMISSION_V2"
+BATCH_V3_DOMAIN = b"SP8DE_BATCH_V3:"
+RANDPOOL_V3_DOMAIN = b"SP8DE_RANDPOOL_V3:"
 MAX_RANDPOOL_ROWS = 4096
 DEFAULT_PACE_WATERMARK = 3584
 DEFAULT_PACE_INTERVAL_SEC = 15.0
@@ -477,6 +480,116 @@ def strip_submitbatch2_abi_fields(action_dict: dict) -> dict:
     return {k: action_dict[k] for k in SUBMITBATCH2_ABI_KEYS}
 
 
+def compute_batch_hw_digest_v3(
+    *,
+    chain_id_32b: bytes,
+    owner: str,
+    seq_num: int,
+    qc51_digest_32b: bytes,
+) -> bytes:
+    """Bit-for-bit Python mirror of `qrandom.para::submitbatch3` `SP8DE_BATCH_V3:` enclave digest."""
+    cid = bytes(chain_id_32b)
+    qdig = bytes(qc51_digest_32b)
+    if len(cid) != 32 or len(qdig) != 32:
+        raise ValueError("chain_id_32b and qc51_digest_32b must be exact 32 bytes")
+    if int(seq_num) <= 0:
+        raise ValueError("seq_num must be >= 1")
+    preimage = (
+        BATCH_V3_DOMAIN
+        + cid
+        + struct.pack("<QQ", eosio_name_to_u64(owner), int(seq_num))
+        + qdig
+    )
+    return hashlib.sha256(preimage).digest()
+
+
+def derive_randpool_v3_words(
+    *,
+    chain_id_32b: bytes,
+    owner: str,
+    seq_num: int,
+    frame_32b: bytes,
+) -> list[int]:
+    """Deterministic 16 x uint16 `randpool` derivation matching `qrandom.para::submitbatch3`."""
+    cid = bytes(chain_id_32b)
+    frame = bytes(frame_32b)
+    if len(cid) != 32 or len(frame) != 32:
+        raise ValueError("chain_id_32b and frame_32b must be exact 32 bytes")
+    digest_a = hashlib.sha256(
+        RANDPOOL_V3_DOMAIN
+        + cid
+        + struct.pack("<QQ", eosio_name_to_u64(owner), int(seq_num))
+        + frame
+    ).digest()
+    return list(struct.unpack("<16H", digest_a))
+
+
+def build_submitbatch3_action(
+    priv_key: ec.EllipticCurvePrivateKey,
+    enclave_raw64: bytes,
+    owner: str,
+    frame_32b: bytes,
+    sig_64b: bytes,
+    seq_num: int,
+    *,
+    stick_pubkey_64b: bytes,
+    chain_id_hex: str = CANONICAL_CHAIN_ID,
+    health_gate: Optional[SP80090BHealthGate] = None,
+) -> dict:
+    """Run SP 800-90B health gate + verify 0x51 stick signature, then build `qrandom.para::submitbatch3`."""
+    if seq_num <= 0:
+        raise ValueError("seq_num must be >= 1")
+    if stick_pubkey_64b is None:
+        raise ValueError("stick_pubkey_64b is required for submitbatch3 0x51 verification")
+    if health_gate is not None:
+        health_gate.feed_frame(frame_32b)
+    else:
+        SP80090BHealthGate.check_single_frame_32b(frame_32b)
+
+    sig64_low_s_stick, _stick_sig_r1 = verify_and_normalize_qc51_sig(
+        frame_32b, sig_64b, stick_pubkey_64b=stick_pubkey_64b
+    )
+    raw_frame = bytes(frame_32b)
+    qc51_frame_96b = raw_frame + sig64_low_s_stick
+    frame_digest_32b = hashlib.sha256(raw_frame).digest()
+    chain_id_32b = bytes.fromhex(str(chain_id_hex).strip().lower())
+    msg_digest_32b = compute_batch_hw_digest_v3(
+        chain_id_32b=chain_id_32b,
+        owner=owner,
+        seq_num=int(seq_num),
+        qc51_digest_32b=frame_digest_32b,
+    )
+    der_sig = priv_key.sign(msg_digest_32b, ec.ECDSA(utils.Prehashed(hashes.SHA256())))
+    r_val, s_val = utils.decode_dss_signature(der_sig)
+    if s_val > P256_ORDER // 2:
+        s_val = P256_ORDER - s_val
+    sig64_low_s = r_val.to_bytes(32, "big") + s_val.to_bytes(32, "big")
+    enclave_sig_r1 = raw64_sig_to_compact_eos_r1(sig64_low_s, enclave_raw64, msg_digest_32b)
+    return {
+        "generator": owner,
+        "owner": owner,
+        "seq_num": int(seq_num),
+        "qc51_frame_96b": qc51_frame_96b.hex(),
+        "enclave_sig_r1": enclave_sig_r1,
+        "hw_sig_r1": enclave_sig_r1,
+        "qc51_digest": frame_digest_32b.hex(),
+        "qc51_frame_32b": raw_frame.hex(),
+        "qc51_sig_low_s_64b": sig64_low_s_stick.hex(),
+        "derived_words": derive_randpool_v3_words(
+            chain_id_32b=chain_id_32b,
+            owner=owner,
+            seq_num=int(seq_num),
+            frame_32b=raw_frame,
+        ),
+        "chain_id": chain_id_32b.hex(),
+    }
+
+
+def strip_submitbatch3_abi_fields(action_dict: dict) -> dict:
+    """Project an enriched streamer action record onto the exact 4-field `qrandom.para::submitbatch3` ABI."""
+    return {k: action_dict[k] for k in SUBMITBATCH3_ABI_KEYS}
+
+
 def fetch_chain_generator_state(
     rpc_url: str, contract: str, generator: str, ssl_ctx
 ) -> tuple[int, int, str]:
@@ -565,6 +678,22 @@ def probe_contract_has_submitbatch2(rpc_url: str, contract: str, ssl_ctx) -> boo
         )
         actions = ((resp or {}).get("abi") or {}).get("actions") or []
         return any(a.get("name") == "submitbatch2" for a in actions if isinstance(a, dict))
+    except Exception:
+        return False
+
+
+def probe_contract_has_submitbatch3(rpc_url: str, contract: str, ssl_ctx) -> bool:
+    """Return True once on-chain `qrandom.para` ABI exposes `submitbatch3` (`R-30 v2.1`)."""
+    try:
+        resp = json_request(
+            rpc_url,
+            "/v1/chain/get_abi",
+            {"account_name": contract},
+            timeout_sec=10.0,
+            ssl_context=ssl_ctx,
+        )
+        actions = ((resp or {}).get("abi") or {}).get("actions") or []
+        return any(a.get("name") == "submitbatch3" for a in actions if isinstance(a, dict))
     except Exception:
         return False
 
@@ -672,9 +801,13 @@ def push_direct_cleos(
     action_dict: dict,
     legacy_submitbatch: bool = False,
 ) -> tuple[bool, str]:
-    use_v2 = (not legacy_submitbatch) and bool(action_dict.get("qc51_stick_sig_r1"))
-    action_name = "submitbatch2" if use_v2 else "submitbatch"
-    projected = strip_submitbatch2_abi_fields(action_dict) if use_v2 else strip_submitbatch_abi_fields(action_dict)
+    if "qc51_frame_96b" in action_dict and not legacy_submitbatch:
+        action_name = "submitbatch3"
+        projected = strip_submitbatch3_abi_fields(action_dict)
+    else:
+        use_v2 = (not legacy_submitbatch) and bool(action_dict.get("qc51_stick_sig_r1"))
+        action_name = "submitbatch2" if use_v2 else "submitbatch"
+        projected = strip_submitbatch2_abi_fields(action_dict) if use_v2 else strip_submitbatch_abi_fields(action_dict)
     action_json = json.dumps(projected, separators=(",", ":"))
     proc = subprocess.run(
         [
@@ -713,7 +846,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         default="direct-cleos",
     )
     ap.add_argument("--account-key-file", default="", help="WIF key file used only by direct-rpc mode")
-    ap.add_argument("--rpc-url", default="https://rpc.testnet.sp8de.com")
+    ap.add_argument("--rpc-url", default="https://rpc-testnet.sp8de.com")
     ap.add_argument("--contract", default="qrandom.para")
     ap.add_argument("--interval", type=float, default=float(os.environ.get("QRNG_INTERVAL", "2.0")))
     ap.add_argument("--cleos-bin", default="cleos")
@@ -731,6 +864,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         action="store_true",
         default=False,
         help="Fallback to unbound qrandom.para::submitbatch (dev mode only)",
+    )
+    ap.add_argument(
+        "--batch-version",
+        choices=("2", "3", "auto"),
+        default="2",
+        help="Batch submission version (2=submitbatch2 default for backward-compat; 3=submitbatch3 R-30 v2.1)",
     )
     ap.add_argument(
         "--pace-watermark",
@@ -794,6 +933,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     account_key32: Optional[bytes] = None
     sign_and_push_submitbatch = None
     sign_and_push_submitbatch2 = None
+    sign_and_push_submitbatch3 = None
     if args.mode == "direct-rpc":
         if not args.account_key_file:
             raise ValueError("--account-key-file is required for direct-rpc mode")
@@ -801,11 +941,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             decode_wif_k1,
             sign_and_push_submitbatch as signed_push,
             sign_and_push_submitbatch2 as signed_push2,
+            sign_and_push_submitbatch3 as signed_push3,
         )
 
         account_key32 = decode_wif_k1(pathlib.Path(args.account_key_file).read_text(encoding="utf-8"))
         sign_and_push_submitbatch = signed_push
         sign_and_push_submitbatch2 = signed_push2
+        sign_and_push_submitbatch3 = signed_push3
 
     forwarder: Optional[GcloudIapBatchForwarder] = None
     if args.mode == "gcloud-iap-batch":
@@ -840,6 +982,10 @@ def main(argv: Optional[list[str]] = None) -> int:
             effective_chip_id = 1
     health_gate = SP80090BHealthGate()
     legacy_v2_digest = probe_contract_has_submitbatch2(args.rpc_url, args.contract, ssl_ctx)
+    has_submitbatch3 = (
+        args.batch_version == "3"
+        or (args.batch_version == "auto" and probe_contract_has_submitbatch3(args.rpc_url, args.contract, ssl_ctx))
+    )
     log_event(
         {
             "event": "streamer_start",
@@ -847,7 +993,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             "port": args.port,
             "seq": seq,
             "mode": args.mode,
-            "action": "submitbatch" if args.legacy_submitbatch else "submitbatch2",
+            "action": "submitbatch" if args.legacy_submitbatch else ("submitbatch3" if has_submitbatch3 else "submitbatch2"),
             "legacy_v2_digest": legacy_v2_digest,
             "chip_id": effective_chip_id,
         }
@@ -867,12 +1013,33 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
             try:
                 frame_32b, sig_64b = sess.read_signed_32b()
-                use_v2 = (
+                use_v3 = (
                     (not args.legacy_submitbatch)
+                    and has_submitbatch3
                     and (stick_pubkey_64b is not None)
                     and genstick_registered
                 )
-                if use_v2:
+                use_v2 = (
+                    (not args.legacy_submitbatch)
+                    and (not use_v3)
+                    and (stick_pubkey_64b is not None)
+                    and genstick_registered
+                )
+                if use_v3:
+                    assert stick_pubkey_64b is not None
+                    act = build_submitbatch3_action(
+                        priv,
+                        enclave_raw64,
+                        args.generator,
+                        frame_32b,
+                        sig_64b,
+                        seq,
+                        stick_pubkey_64b=stick_pubkey_64b,
+                        chain_id_hex=effective_chain_id,
+                        health_gate=health_gate,
+                    )
+                elif use_v2:
+                    assert stick_pubkey_64b is not None
                     act = build_submitbatch2_action(
                         priv,
                         enclave_raw64,
@@ -915,7 +1082,18 @@ def main(argv: Optional[list[str]] = None) -> int:
                 elif args.mode == "direct-rpc":
                     try:
                         assert account_key32 is not None
-                        if use_v2:
+                        if use_v3:
+                            assert sign_and_push_submitbatch3 is not None
+                            sign_and_push_submitbatch3(
+                                rpc_url=args.rpc_url,
+                                key32=account_key32,
+                                action_dict=act,
+                                contract=args.contract,
+                                expire_seconds=120,
+                                timeout=30.0,
+                                ssl_context=ssl_ctx,
+                            )
+                        elif use_v2:
                             assert sign_and_push_submitbatch2 is not None
                             sign_and_push_submitbatch2(
                                 rpc_url=args.rpc_url,
@@ -947,7 +1125,23 @@ def main(argv: Optional[list[str]] = None) -> int:
                         ok, tail = False, (body or str(exc))[-240:]
                 elif args.mode == "direct-rpc-r1":
                     try:
-                        if use_v2:
+                        if use_v3:
+                            from infra.testnet.antelope_r1_tx_signer import sign_and_push_r1_action
+                            from infra.testnet.antelope_tx_signer import pack_submitbatch3_data
+
+                            sign_and_push_r1_action(
+                                rpc_url=args.rpc_url,
+                                priv_key=priv,
+                                contract=args.contract,
+                                action_name="submitbatch3",
+                                action_data=pack_submitbatch3_data(act),
+                                actor=str(act.get("generator") or act["owner"]),
+                                permission="active",
+                                expire_seconds=120,
+                                timeout=30.0,
+                                ssl_context=ssl_ctx,
+                            )
+                        elif use_v2:
                             from infra.testnet.antelope_r1_tx_signer import sign_and_push_submitbatch2_r1
 
                             sign_and_push_submitbatch2_r1(
@@ -981,7 +1175,15 @@ def main(argv: Optional[list[str]] = None) -> int:
                         ok, tail = False, (body or str(exc))[-240:]
                 else:
                     created_at = int(time.time())
-                    if use_v2:
+                    if use_v3:
+                        rec_payload = {
+                            "action_name": "submitbatch3",
+                            "action": strip_submitbatch3_abi_fields(act),
+                            "qc51_frame_96b": act["qc51_frame_96b"],
+                            "seq": seq,
+                            "created_at": created_at,
+                        }
+                    elif use_v2:
                         rec_payload = {
                             "action_name": "submitbatch2",
                             "action": strip_submitbatch2_abi_fields(act),
@@ -1059,7 +1261,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     cseq = fetch_chain_last_seq(args.rpc_url, args.contract, args.generator, ssl_ctx)
                     if cseq >= seq:
                         seq = cseq + 1
-                    latest_pool = fetch_chain_pool_state(args.rpc_url, args.contract, args.generator, ssl_ctx)
+                    latest_pool = fetch_chain_pool_state(args.rpc_url, args.contract, ssl_ctx)
                     if latest_pool is not None:
                         pool_state = latest_pool
                     paced = sleep_sec > max(0.5, float(args.interval))

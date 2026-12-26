@@ -1,6 +1,6 @@
 # Contract Releases — SP8DE Quantelope Public Testnet
 
-Live chain: Quantelope / Antelope Spring v1.2.2-pqc (Savanna 1.0s BLS12-381 finality + ML-DSA-65 hybrid consensus)
+Live chain: Quantelope Catalysis (`Catalysis 1.0s`, `quantelope-node:v1.2.2-pqc`, `1.0 s` Dual-QC BLS12-381 finality + ML-DSA-65 hybrid consensus)
 Canonical `chain_id`: `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296`
 Public RPC: <https://rpc-testnet.sp8de.com>
 Public Explorer: <https://explorer-testnet.sp8de.com>
@@ -9,7 +9,21 @@ This file tracks every live deployed contract WASM SHA-256 (`get_code_hash`) and
 
 ---
 
-## 1. Live `qrandom.para` — `4125170e…` (deployed 2026-12-20)
+## 0. Current Dual-Token + Encrypted-Shelf Release (2026-12-26)
+
+| On-chain Account | Module | Live `code_hash` (`/v1/chain/get_code_hash`) | ABI (`act / tbl`) | Source Tree |
+|---|---|---|---|---|
+| `qrandom.para` | `qrandom_paradice` | `672d7de8889fc57d69cc6bdc1a94c1e02cd1359bc00f45f48c0dcb88f57785d2` | `76 / 38` | `contracts/qrandom_paradice/` |
+| `spade.migr` | `spade_migr` | `b1766daf3c9ede03351c2626c37d2ea655bf7271a308a85c044baef88d45b386` | `10 / 4` | `contracts/spade_migr/` |
+
+### Highlights (2026-12-26)
+- **`qrandom.para` (`672d7de8…`):** Full `4,SPAX` + `4,QRC` dual-token economy (`45/10/15/15/15` QRC fee waterfall, `QRC <-> SPAX` AMM `ammstate`, winner-take-all Hourly/Daily/Weekly `La Fortuna` jackpots, 80/20 Delegated Stick Bond Vaults `bondvaults`, BP+staker yield `bpstakers`/`stakerdivs`, skip-and-carry `credit_generator_or_vault_qrc`, and V4 `committkt4`/`revealtkt2` Tier-B auto-releasing soft probation).
+- **`spade.migr` (`b1766daf…`):** Published for open pre-`init` audit (EIP-191 six-line domain-separated claim message, on-chain pure-C++ Keccak-256 + canonical EIP-2 low-S `secp256k1` recovery, sorted-pair Merkle proof verification, and `1:1 SPX -> SPAX` retirement).
+- **External Joiner Packets:** `generator-packet/` synced with `"enable_randpool": false` (encrypted-tickets-only, `0` pre-draw plaintext bits) and `"auto_claimreward": true` defaults; new `guardian-packet/` + `node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md` + `specs/SP8DE_MAINNET_GUARDIAN_COMMITTEE_ROADMAP.md`.
+
+---
+
+## 1. Historical `qrandom.para` — `4125170e…` (deployed 2026-12-20)
 
 | Field | Value |
 |---|---|

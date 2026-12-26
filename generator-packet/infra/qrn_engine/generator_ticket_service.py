@@ -41,8 +41,20 @@ from infra.qrn_engine.ticket_commit_builder import build_ticket_commit
 
 log = logging.getLogger("sp8de.generator_ticket_service")
 
-STATUS = {"AVAILABLE": 0, "COMMITTED": 1, "REVEALED": 2, "SLASHED_NONREVEAL": 3, "EXPIRED": 4, "PENDING_VERIFY": 5}
-ACK_WINDOW_SEC = 10  # qrandom_paradice ack window after committicket
+STATUS = {
+    "AVAILABLE": 0,
+    "COMMITTED": 1,
+    "REVEALED": 2,
+    "SLASHED_NONREVEAL": 3,
+    "EXPIRED": 4,
+    "PENDING_VERIFY": 5,
+    "PROBATION_COMMITTED": 6,
+    "PROBATION_VERIFIED": 7,
+    "RECOVERED_VERIFIED": 8,
+    "FAULT_UNVERIFIED": 9,
+}
+ACK_WINDOW_SEC = 10  # qrandom_paradice V2/V3 ack window after committicket/committkt3
+V4_ACK_WINDOW_SEC = 30  # qrandom.para V4 (committkt4) ack window
 
 
 @dataclasses.dataclass
@@ -57,8 +69,8 @@ class ServiceConfig:
     target_depth: int = 2
     poll_sec: float = 1.0
     commit_cooldown_sec: float = 2.0
-    ticket_format: str = "v2"  # "v3" switches to ML-KEM share encryption + hash commitments
-    pq_seed32: bytes = b""     # ML-DSA account seed — V3 backup-key derivation input
+    ticket_format: str = "v2"  # "v3" -> ML-KEM + v3 commit; "v4" -> committkt4 + revealtkt2
+    pq_seed32: bytes = b""     # ML-DSA account seed — V3/V4 backup-key derivation input
 
 
 class SeedStore:
@@ -78,6 +90,29 @@ class SeedStore:
     def get(self, commit_hash_hex: str) -> Optional[Dict[str, Any]]:
         p = self.root / f"{commit_hash_hex}.json"
         return json.loads(p.read_text()) if p.exists() else None
+
+    def prune_older_than(self, max_age_sec: float = 86400.0, *, now: Optional[float] = None) -> int:
+        if not self.root.exists():
+            return 0
+        eff_now = float(time.time() if now is None else now)
+        cutoff = eff_now - float(max_age_sec)
+        pruned = 0
+        for p in list(self.root.glob("*.json")) + list(self.root.glob("*.json.tmp")):
+            try:
+                ts = p.stat().st_mtime
+                if p.suffix == ".json":
+                    try:
+                        rec = json.loads(p.read_text())
+                        if isinstance(rec, dict) and rec.get("written_at") is not None:
+                            ts = float(rec["written_at"])
+                    except Exception:
+                        pass
+                if ts <= cutoff:
+                    p.unlink()
+                    pruned += 1
+            except OSError:
+                continue
+        return pruned
 
 
 class ChainBackend:
@@ -130,7 +165,15 @@ def parse_deadline(val: Any) -> int:
 
 
 class GeneratorTicketService:
-    def __init__(self, cfg: ServiceConfig, backend: ChainBackend, signer: Any, entropy_provider: Any = None, seq_allocator: Any = None) -> None:
+    def __init__(
+        self,
+        cfg: ServiceConfig,
+        backend: ChainBackend,
+        signer: Any,
+        entropy_provider: Any = None,
+        seq_allocator: Any = None,
+        v4_frame_provider: Any = None,
+    ) -> None:
         self.cfg = cfg
         self.backend = backend
         self.signer = signer  # DeviceSigner shape: sign_payload(bytes) -> r1 sig str
@@ -141,6 +184,9 @@ class GeneratorTicketService:
         # submitbatch stream — the ticket seed is secret until reveal, and submitbatch
         # frames are published on-chain immediately.
         self.entropy_provider = entropy_provider
+        # Optional V4 dual-0x51 frame provider:
+        # callable() -> (seed_frame_32b, seed_sig_64b, attest_frame_32b, attest_stick_sig_r1)
+        self.v4_frame_provider = v4_frame_provider
         # Optional shared seq allocator (the merged daemon): when present, tickets allocate
         # seq through it instead of independent chain-hwm derivation. MANDATORY when any
         # other duty (submitbatch streaming) shares the generator's monotonic counter —
@@ -151,6 +197,7 @@ class GeneratorTicketService:
         self.state_path = cfg.workdir / "generator_state.json"
         self.state: Dict[str, Any] = json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
         self._last_commit_wall = 0.0
+        self._last_seed_prune_wall = 0.0
         self._pending_unrevealed_from_scan: Optional[int] = None
         # randomized commit gate: co-deployed generators boot in lockstep and would
         # otherwise collide forever. secrets below (not random) — already imported,
@@ -177,14 +224,25 @@ class GeneratorTicketService:
         allow = set(statuses)
         return [r for r in rows if int(r.get("status", -1)) in allow]
 
+    def _ack_window_sec(self) -> int:
+        return V4_ACK_WINDOW_SEC if str(getattr(self.cfg, "ticket_format", "v2")).lower() == "v4" else ACK_WINDOW_SEC
+
+    def _reveal_statuses(self) -> Tuple[int, ...]:
+        ticket_fmt = str(getattr(self.cfg, "ticket_format", "v2")).lower()
+        if ticket_fmt == "v4":
+            return (STATUS["COMMITTED"], STATUS["PROBATION_COMMITTED"])
+        return (STATUS["COMMITTED"],)
+
     def process_reveals(self) -> List[int]:
         revealed: List[int] = []
         unrevealed = 0
         now = self.backend.now_sec()
-        for row in self._scan_by_statuses((STATUS["COMMITTED"],)):
+        ticket_fmt = str(getattr(self.cfg, "ticket_format", "v2")).lower()
+        reveal_statuses = self._reveal_statuses()
+        for row in self._scan_by_statuses(reveal_statuses):
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
                 continue
-            if int(row.get("status", -1)) != STATUS["COMMITTED"]:
+            if int(row.get("status", -1)) not in reveal_statuses:
                 continue
             deadline = parse_deadline(row.get("reveal_deadline"))
             if deadline and now >= deadline:
@@ -199,7 +257,16 @@ class GeneratorTicketService:
                 log.error("ticket %s COMMITTED but no seed record for hash %s — cannot reveal", row.get("ticket_id"), ch[:12])
                 continue
             tid = int(row["ticket_id"])
-            ok, info = self.backend.push_revealticket(self.cfg.generator_account, tid, rec["seed_a0_le_hex"])
+            seed_v4_hex = str(rec.get("seed_qc51_96b_hex") or "").strip()
+            if not seed_v4_hex and ticket_fmt == "v4":
+                cand = str(rec.get("seed_a0_le_hex") or "").strip()
+                if len(cand) == 192:
+                    seed_v4_hex = cand
+            if seed_v4_hex and hasattr(self.backend, "push_revealtkt2"):
+                ok, info = self.backend.push_revealtkt2(self.cfg.generator_account, tid, seed_v4_hex)
+            else:
+                seed_hex = seed_v4_hex or str(rec["seed_a0_le_hex"])
+                ok, info = self.backend.push_revealticket(self.cfg.generator_account, tid, seed_hex)
             if ok:
                 revealed.append(tid)
                 log.info("revealed ticket %s", tid)
@@ -213,6 +280,7 @@ class GeneratorTicketService:
 
     def own_open_tickets(self) -> List[Dict[str, Any]]:
         now = self.backend.now_sec()
+        ack_window = self._ack_window_sec()
         out = []
         for row in self._scan_by_statuses((STATUS["PENDING_VERIFY"], STATUS["AVAILABLE"])):
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
@@ -223,7 +291,7 @@ class GeneratorTicketService:
                 # never self-mutate, so without this check collision-killed tickets would
                 # count as inventory forever and the service would silently stop committing
                 committed = parse_deadline(row.get("committed_at"))
-                if committed and now <= committed + ACK_WINDOW_SEC:
+                if committed and now <= committed + ack_window:
                     out.append(row)
             elif st == STATUS["AVAILABLE"] and int(row.get("context_id", 0)) == 0 and not row.get("beacon_consumed"):
                 deadline = parse_deadline(row.get("reveal_deadline"))
@@ -238,16 +306,17 @@ class GeneratorTicketService:
         return base * (1.0 + 2.0 * (int.from_bytes(secrets.token_bytes(2), "big") / 65536.0))
 
     def has_pending_reveal_obligations(self) -> bool:
-        """Return True if any live COMMITTED ticket owned by this generator is still awaiting reveal (#9)."""
+        """Return True if any live COMMITTED or PROBATION_COMMITTED ticket owned by this generator awaits reveal."""
         if self._pending_unrevealed_from_scan is not None:
             pending = self._pending_unrevealed_from_scan > 0
             self._pending_unrevealed_from_scan = None
             return pending
         now = self.backend.now_sec()
-        for row in self._scan_by_statuses((STATUS["COMMITTED"],)):
+        reveal_statuses = self._reveal_statuses()
+        for row in self._scan_by_statuses(reveal_statuses):
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
                 continue
-            if int(row.get("status", -1)) != STATUS["COMMITTED"]:
+            if int(row.get("status", -1)) not in reveal_statuses:
                 continue
             deadline = parse_deadline(row.get("reveal_deadline"))
             if not deadline or now < deadline:
@@ -279,73 +348,136 @@ class GeneratorTicketService:
             gen_hwm = self.backend.generator_last_seq(self.cfg.generator_account)
             seq = max(chain_hwm, gen_hwm, int(self.state.get(seq_key, 0))) + 1
 
-        frame_bytes = None
-        if self.entropy_provider is not None:
-            entropy, frame_bytes = self.entropy_provider()
-        else:
-            entropy = secrets.token_bytes(32)
+        ticket_fmt = str(getattr(self.cfg, "ticket_format", "v2")).lower()
+        v4_mode = ticket_fmt == "v4"
+        v3_mode = ticket_fmt == "v3"
         validators_ordered = self.backend.list_validators()
-        v3_mode = getattr(self.cfg, "ticket_format", "v2") == "v3"
-        if v3_mode:
-            from infra.qrn_engine.ticket_commit_builder_v3 import build_ticket_commit_v3, derive_backup_key
+
+        if v4_mode:
+            from infra.qrn_engine.ticket_commit_builder_v3 import build_ticket_commit_v4, derive_backup_key
             guardian_eks = self.backend.guardian_mlkem_keys()
             missing = [v for v in validators_ordered if v not in guardian_eks]
             if missing:
                 log.error("validators missing on-chain ML-KEM keys (valkeys): %s — refusing to commit", missing)
                 return None
-        else:
-            guardian_pubs = self.backend.guardian_pubkeys()
-        # read the counter LAST, immediately before the build+push — every chain read
-        # above it is dead time in which a competing commit can invalidate the prediction
-        # (measured 2026-12-15: 13-15% of commits produce unverifiable-share zombies)
-        next_tid = self.backend.next_ticket_id()
-        if v3_mode:
+            if self.v4_frame_provider is not None:
+                v4_frames = self.v4_frame_provider()
+            elif self.entropy_provider is not None:
+                v4_frames = self.entropy_provider()
+            else:
+                raise RuntimeError("ticket_format='v4' requires v4_frame_provider or 4-tuple QCicada 0x51 entropy_provider")
+            if isinstance(v4_frames, dict):
+                seed_f = bytes(v4_frames["seed_frame_32b"])
+                seed_sig64 = bytes(v4_frames["seed_sig_64b"])
+                attest_f = bytes(v4_frames["attest_frame_32b"])
+                attest_sig_r1 = str(v4_frames["attest_stick_sig_r1"])
+            else:
+                if len(v4_frames) != 4:
+                    raise ValueError("V4 frame provider must yield (seed_frame_32b, seed_sig_64b, attest_frame_32b, attest_stick_sig_r1)")
+                seed_f, seed_sig64, attest_f, attest_sig_r1 = v4_frames
+                seed_f = bytes(seed_f)
+                seed_sig64 = bytes(seed_sig64)
+                attest_f = bytes(attest_f)
+                attest_sig_r1 = str(attest_sig_r1)
+            next_tid = self.backend.next_ticket_id()
             backup_key = derive_backup_key(self.cfg.pq_seed32) if self.cfg.pq_seed32 else b""
-            mat = build_ticket_commit_v3(
+            mat = build_ticket_commit_v4(
                 validators_ordered=validators_ordered,
                 guardian_mlkem_eks=guardian_eks,
-                ticket_id=next_tid,
                 chip_id=self.cfg.chip_id,
-                seq_num=seq,
-                entropy=entropy,
+                ticket_seq=seq,
+                seed_frame_32b=seed_f,
+                seed_sig_64b=seed_sig64,
+                attest_frame_32b=attest_f,
+                attest_stick_sig_r1=attest_sig_r1,
                 threshold_t=self.cfg.threshold_t,
                 chain_id_32b=self.backend.chain_id_bytes(),
                 contract_account=self.cfg.contract_account,
                 generator_account=self.cfg.generator_account,
                 hw_signer=self.signer,
-                frame_bytes=frame_bytes,
                 backup_key_32b=backup_key,
             )
+            ch_hex = mat.commit_hash_32b.hex()
+            self.seeds.put(ch_hex, {
+                "commit_hash_hex": ch_hex,
+                "seed_qc51_96b_hex": mat.ticket_seed_a0_le.hex(),
+                "seed_a0_le_hex": mat.ticket_seed_a0_le.hex(),
+                "chip_id": self.cfg.chip_id,
+                "seq_num": seq,
+                "generator": self.cfg.generator_account,
+                "predicted_ticket_id": next_tid,
+                "written_at": time.time(),
+            })
+            if hasattr(self.backend, "push_committkt4"):
+                ok, info = self.backend.push_committkt4(self.cfg.generator_account, mat.action_data)
+            else:
+                ok, info = self.backend.push_committicket3(self.cfg.generator_account, mat.action_data)
         else:
-            mat = build_ticket_commit(
-                validators_ordered=validators_ordered,
-                guardian_ristretto_pubkeys=guardian_pubs,
-                ticket_id=next_tid,
-                chip_id=self.cfg.chip_id,
-                seq_num=seq,
-                entropy=entropy,
-                threshold_t=self.cfg.threshold_t,
-                chain_id_32b=self.backend.chain_id_bytes(),
-                contract_account=self.cfg.contract_account,
-                generator_account=self.cfg.generator_account,
-                hw_signer=self.signer,
-                frame_bytes=frame_bytes,
-            )
-        ch_hex = mat.commit_hash_32b.hex()
-        # write-ahead BEFORE the push — crash after push must not strand the reveal secret
-        self.seeds.put(ch_hex, {
-            "commit_hash_hex": ch_hex,
-            "seed_a0_le_hex": mat.ticket_seed_a0_le.hex(),
-            "chip_id": self.cfg.chip_id,
-            "seq_num": seq,
-            "generator": self.cfg.generator_account,
-            "predicted_ticket_id": next_tid,
-            "written_at": time.time(),
-        })
-        if v3_mode:
-            ok, info = self.backend.push_committicket3(self.cfg.generator_account, mat.action_data)
-        else:
-            ok, info = self.backend.push_committicket(self.cfg.generator_account, mat.action_data)
+            frame_bytes = None
+            if self.entropy_provider is not None:
+                entropy, frame_bytes = self.entropy_provider()
+            else:
+                entropy = secrets.token_bytes(32)
+            if v3_mode:
+                from infra.qrn_engine.ticket_commit_builder_v3 import build_ticket_commit_v3, derive_backup_key
+                guardian_eks = self.backend.guardian_mlkem_keys()
+                missing = [v for v in validators_ordered if v not in guardian_eks]
+                if missing:
+                    log.error("validators missing on-chain ML-KEM keys (valkeys): %s — refusing to commit", missing)
+                    return None
+            else:
+                guardian_pubs = self.backend.guardian_pubkeys()
+            # read the counter LAST, immediately before the build+push — every chain read
+            # above it is dead time in which a competing commit can invalidate the prediction
+            # (measured 2026-12-15: 13-15% of commits produce unverifiable-share zombies)
+            next_tid = self.backend.next_ticket_id()
+            if v3_mode:
+                backup_key = derive_backup_key(self.cfg.pq_seed32) if self.cfg.pq_seed32 else b""
+                mat = build_ticket_commit_v3(
+                    validators_ordered=validators_ordered,
+                    guardian_mlkem_eks=guardian_eks,
+                    ticket_id=next_tid,
+                    chip_id=self.cfg.chip_id,
+                    seq_num=seq,
+                    entropy=entropy,
+                    threshold_t=self.cfg.threshold_t,
+                    chain_id_32b=self.backend.chain_id_bytes(),
+                    contract_account=self.cfg.contract_account,
+                    generator_account=self.cfg.generator_account,
+                    hw_signer=self.signer,
+                    frame_bytes=frame_bytes,
+                    backup_key_32b=backup_key,
+                )
+            else:
+                mat = build_ticket_commit(
+                    validators_ordered=validators_ordered,
+                    guardian_ristretto_pubkeys=guardian_pubs,
+                    ticket_id=next_tid,
+                    chip_id=self.cfg.chip_id,
+                    seq_num=seq,
+                    entropy=entropy,
+                    threshold_t=self.cfg.threshold_t,
+                    chain_id_32b=self.backend.chain_id_bytes(),
+                    contract_account=self.cfg.contract_account,
+                    generator_account=self.cfg.generator_account,
+                    hw_signer=self.signer,
+                    frame_bytes=frame_bytes,
+                )
+            ch_hex = mat.commit_hash_32b.hex()
+            # write-ahead BEFORE the push — crash after push must not strand the reveal secret
+            self.seeds.put(ch_hex, {
+                "commit_hash_hex": ch_hex,
+                "seed_a0_le_hex": mat.ticket_seed_a0_le.hex(),
+                "chip_id": self.cfg.chip_id,
+                "seq_num": seq,
+                "generator": self.cfg.generator_account,
+                "predicted_ticket_id": next_tid,
+                "written_at": time.time(),
+            })
+            if v3_mode:
+                ok, info = self.backend.push_committicket3(self.cfg.generator_account, mat.action_data)
+            else:
+                ok, info = self.backend.push_committicket(self.cfg.generator_account, mat.action_data)
         self._last_commit_wall = time.time()
         self._next_commit_earliest = time.time() + self._jittered_cooldown()
         if ok:
@@ -359,6 +491,15 @@ class GeneratorTicketService:
     # -- main loop -----------------------------------------------------------------------
 
     def tick(self) -> None:
+        now_wall = time.monotonic()
+        if self._last_seed_prune_wall == 0.0 or (now_wall - self._last_seed_prune_wall) >= 300.0:
+            self._last_seed_prune_wall = now_wall
+            try:
+                pruned = self.seeds.prune_older_than(86400)
+                if pruned:
+                    log.info("pruned %d expired seed file(s) older than 86400s", pruned)
+            except Exception:
+                log.warning("seed prune failed", exc_info=True)
         self.process_reveals()
         self.maintain_depth()
 

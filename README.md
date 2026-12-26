@@ -1,8 +1,9 @@
 # SP8DE Quantelope Public Testnet
 
 Start building and testing on the **SP8DE** quantum-entropy Layer-1 blockchain — a
-post-quantum Savanna chain (`1.0 s` finality) secured by **QCicada** photonic QRNG
-hardware sticks, hybrid ML-DSA-65+K1 cryptography, and continuous post-quantum key ratchets.
+post-quantum **Quantelope Catalysis (`Catalysis 1.0s`)** chain (`0.5 s` blocks, `1.0 s`
+Dual-QC BLS12-381 finality) secured by **QCicada** photonic QRNG hardware sticks, hybrid
+`K1 + ML-DSA-65` threshold-2 cryptography, and continuous post-quantum key ratchets.
 
 > **REBIRTH NOTICE (December 2026):** the testnet was reborn post-quantum-from-genesis.
 > Every block carries hybrid ML-DSA-65+K1 signatures with Dual-QC finality; entropy shares
@@ -17,22 +18,25 @@ hardware sticks, hybrid ML-DSA-65+K1 cryptography, and continuous post-quantum k
 
 | Step | Where |
 |---|---|
-| 1. Create a free account + get SPX | <https://faucet-testnet.sp8de.com> (Hashcash PoW, starter SPX + utility credits) |
+| 1. Create a free hybrid account + get `SPAX` / `QRC` | <https://faucet-testnet.sp8de.com> (Hashcash PoW, `5,000.0000 SPAX` + `5.0000 QRC` + starter prepaid non-transferable utility credits) |
 | 2. Verify live quantum beacons yourself | `python consumer/verify_beacons.py --rpc https://rpc-testnet.sp8de.com --latest 5` — no install beyond python |
 | 3. Consume randomness in your app | [`consumer/README.md`](consumer/README.md) — full purchase + custody-verification loop |
-| 4. Run a sync node | [`node-bundle/README.md`](node-bundle/README.md) — docker-based, quantelope build included |
-| 5. Full joiner walkthrough | [`JOIN_TESTNET.md`](JOIN_TESTNET.md) |
+| 4. Run a sync node / external validator | [`node-bundle/README.md`](node-bundle/README.md) & [`node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md`](node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md) |
+| 5. Run a QCicada generator (encrypted-tickets-only) | [`generator-packet/README.md`](generator-packet/README.md) (`"enable_randpool": false`, `"auto_claimreward": true`) |
+| 6. Run an ML-KEM-768 threshold guardian | [`guardian-packet/README.md`](guardian-packet/README.md) |
+| 7. Full joiner walkthrough | [`JOIN_TESTNET.md`](JOIN_TESTNET.md) |
 
 ## Network endpoints
 
 | Endpoint | URL | Status |
 |---|---|---|
 | Chain RPC | <https://rpc-testnet.sp8de.com> | **live** |
-| Faucet | <https://faucet-testnet.sp8de.com> | **live** |
-| Quantum beacons | on-chain `qrandom.para` — flowing now | **live** |
-| P2P seed | `p2p-testnet.sp8de.com:9876` | rolling out — check JOIN_TESTNET |
-| DevReg (QCicada enrollment) | `https://devreg-testnet.sp8de.com` | not yet redeployed |
-| Explorer / Paradice arena / snapshots | — | not yet redeployed on the reborn chain |
+| Explorer (Encrypted Ticket Shelf & Tokenomics) | <https://explorer-testnet.sp8de.com> | **live** |
+| Faucet (`SPAX` + `QRC` + utility credits) | <https://faucet-testnet.sp8de.com> | **live** |
+| DevReg (`CA_V2` QCicada enrollment) | <https://devreg-testnet.sp8de.com> | **live** |
+| Paradice Web & `/pqc/` Ratchet Console | <https://app.sp8de.com> | **live** |
+| P2P Seed | `p2p-testnet.sp8de.com:9876` | **live** |
+| Quantum Beacons (`qrandom.para`) | on-chain R-30 encrypted tickets + `La Fortuna` beacons | **live** |
 
 Only endpoints marked **live** exist. Anything else is honest work-in-progress —
 services redeploy in the flattened naming form (`*-testnet.sp8de.com`) because
@@ -57,16 +61,19 @@ library-default empty agents (python-urllib's default is blocked; cleos works as
 
 ```
 ├── README.md            # this file — start here
-├── JOIN_TESTNET.md      # full joiner guide (node operator / generator operator paths)
+├── JOIN_TESTNET.md      # full joiner guide (node, validator, generator, and guardian paths)
 ├── RELEASES.md          # contract release record (deployed WASM hashes, upgrade history)
+├── generator-packet/    # self-service QCicada enrollment + encrypted-tickets-only daemon
+├── guardian-packet/     # ML-KEM-768 threshold share verification & recovery daemon
 ├── consumer/            # reference randomness consumer (pure python) + standalone beacon verifier
-├── node-bundle/         # dockerized sync-node kit — compose, config, byte-exact genesis.json
-├── contracts/           # C++17 smart-contract sources (paradice suite, qrandom_paradice, chess, …)
-├── cli/                 # `sp8de` CLI + JS/TS SDK — classical-account tooling (hybrid support landing)
+├── node-bundle/         # dockerized sync-node kit + external validator/guardian onboarding guide
+├── contracts/           # C++17 smart-contract sources & live ABIs (qrandom_paradice, spade_migr, paradice suite)
+├── specs/               # R-30 governance, SPAX/QRC tokenomics, and Pre-Mainnet guardian committee roadmap
+├── cli/                 # `sp8de` CLI + JS/TS SDK
 └── skills/              # community agent skills — run a node/generator, consume randomness,
                          #   build games, connect an agent wallet
 
-The canonical White Paper suite (v5.3, 11 languages) lives on the site: https://sp8de.com/whitepaper/
+The canonical White Paper suite (v5.3) lives on the site: https://sp8de.com/whitepaper/
 ```
 
 ## Verify — don't trust
@@ -86,12 +93,12 @@ beacon by consensus rule. The verifier is 145 lines of dependency-free python �
 ## Security posture
 
 SP8DE enforces **Zero-Key-Visibility (`HR-01`)**: no private key ever transits a web
-gateway, CLI `argv`, or AI agent context. Balances on `qrandom.para` operate as prepaid
-non-transferable utility credits. Pricing: SPX-denominated credits are a static 5.0000 SPX
-per credit; QRNG-denominated pricing is an internal algorithmic market — it floats with
-entropy-pool depth, so purchase timing matters (use the escrow path; the reference consumer
-implements it race-free).
+gateway, CLI `argv`, or AI agent context. Balances on `qrandom.para` operate strictly as
+**prepaid non-transferable utility credits** with **stable utility pricing**, backed by
+`4,QRC` (swappable via the on-chain `QRC <-> SPAX` AMM with the `45/10/15/15/15` fee
+waterfall: `45%` BPs + `SPAX` stakers, `10%` Guardians, `15%` Generators, `15%` Hourly/Daily/Weekly
+`La Fortuna` jackpots, `12%` permanent `QRC` burn + `3%` reserve).
 
-> **Custody/core contracts** (`l1guardian`, `agentguard`, `sp8de_htlc`, `spade.cert`,
-> `spxmigrate`) remain closed during the public testnet phase; **External Pre-Mainnet
-> Security Audit (`C-07`):** `OPEN — NOT YET COMPLETED`.
+> **Public source published for audit:** `qrandom.para` (`672d7de8...`), `spade.migr`
+> (`b1766daf...`), and the Paradice game contracts are published under `contracts/`;
+> **External Pre-Mainnet Security Audit (`C-07`):** `OPEN — NOT YET COMPLETED`.

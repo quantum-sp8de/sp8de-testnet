@@ -2187,6 +2187,858 @@
           "type": "time_point_sec"
         }
       ]
+    },
+    {
+      "name": "qrand_cfg2_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "migrated_to_spax",
+          "type": "bool"
+        },
+        {
+          "name": "migrated_to_qrc",
+          "type": "bool"
+        },
+        {
+          "name": "active_core_symbol",
+          "type": "symbol"
+        },
+        {
+          "name": "active_utility_symbol",
+          "type": "symbol"
+        },
+        {
+          "name": "bootstrap_reserve_units",
+          "type": "int64"
+        },
+        {
+          "name": "bootstrap_reserve_cap",
+          "type": "int64"
+        },
+        {
+          "name": "bootstrap_minted_units",
+          "type": "int64"
+        },
+        {
+          "name": "total_qrc_burned_units",
+          "type": "int64"
+        },
+        {
+          "name": "latest_beacon_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "last_qc51_pruned_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "ramfee_bp_pool_units",
+          "type": "int64"
+        },
+        {
+          "name": "ramfee_bp_symbol",
+          "type": "symbol"
+        }
+      ]
+    },
+    {
+      "name": "gen_meta_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "owner",
+          "type": "name"
+        },
+        {
+          "name": "operator_group_id",
+          "type": "name"
+        },
+        {
+          "name": "tier",
+          "type": "uint8"
+        },
+        {
+          "name": "recent_miss_count",
+          "type": "uint8"
+        },
+        {
+          "name": "last_miss_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "probation_since",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "probation_clean_frames",
+          "type": "uint32"
+        },
+        {
+          "name": "probation_ticket_cycles",
+          "type": "uint8"
+        },
+        {
+          "name": "total_faults",
+          "type": "uint32"
+        },
+        {
+          "name": "total_recoveries",
+          "type": "uint32"
+        },
+        {
+          "name": "last_ticket_seq",
+          "type": "uint64"
+        },
+        {
+          "name": "earned_qrc_tickets",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "ticket_meta_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "ticket_format_ver",
+          "type": "uint8"
+        },
+        {
+          "name": "operator_group_id",
+          "type": "name"
+        },
+        {
+          "name": "qc51_frame_digest",
+          "type": "checksum256"
+        },
+        {
+          "name": "recovered_by",
+          "type": "name"
+        },
+        {
+          "name": "guardian_fee_paid",
+          "type": "int64"
+        },
+        {
+          "name": "tier_at_commit",
+          "type": "uint8"
+        }
+      ]
+    },
+    {
+      "name": "pool_meta_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "active_available_tickets",
+          "type": "uint32"
+        },
+        {
+          "name": "active_group_count",
+          "type": "uint32"
+        },
+        {
+          "name": "last_epoch_qrc_pool",
+          "type": "int64"
+        },
+        {
+          "name": "last_gen_pool_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_bp_pool_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_jackpot_pool_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_guard_pool_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_reserve_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_burned_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bp_staker_pool_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "bp_account",
+          "type": "name"
+        },
+        {
+          "name": "total_staked_spax",
+          "type": "int64"
+        },
+        {
+          "name": "commission_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "unclaimed_bp_qrc",
+          "type": "int64"
+        },
+        {
+          "name": "unclaimed_bp_spax",
+          "type": "int64"
+        },
+        {
+          "name": "acc_div_per_spax_e12",
+          "type": "uint64"
+        },
+        {
+          "name": "acc_spax_div_e12",
+          "type": "uint64"
+        },
+        {
+          "name": "blocks_in_epoch",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "staker_div_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "staker",
+          "type": "name"
+        },
+        {
+          "name": "staked_spax",
+          "type": "int64"
+        },
+        {
+          "name": "div_debt_e12",
+          "type": "uint64"
+        },
+        {
+          "name": "unclaimed_qrc",
+          "type": "int64"
+        },
+        {
+          "name": "spax_debt_e12",
+          "type": "uint64"
+        },
+        {
+          "name": "unclaimed_spax",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "bond_vault_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "stick_owner",
+          "type": "name"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "operator_cut_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "total_backed_spax",
+          "type": "int64"
+        },
+        {
+          "name": "operator_unclaimed_qrc",
+          "type": "int64"
+        },
+        {
+          "name": "acc_div_per_spax_e12",
+          "type": "uint64"
+        },
+        {
+          "name": "open",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "bond_backer_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "backed_spax",
+          "type": "int64"
+        },
+        {
+          "name": "unbond_requested_spax",
+          "type": "int64"
+        },
+        {
+          "name": "unbond_unlock_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "div_debt_e12",
+          "type": "uint64"
+        },
+        {
+          "name": "unclaimed_qrc",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "amm_state_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "initialized",
+          "type": "bool"
+        },
+        {
+          "name": "qrc_reserve",
+          "type": "int64"
+        },
+        {
+          "name": "spax_reserve",
+          "type": "int64"
+        },
+        {
+          "name": "total_lp_shares",
+          "type": "int64"
+        },
+        {
+          "name": "fee_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "cum_qrc_price_q32",
+          "type": "uint64"
+        },
+        {
+          "name": "cum_spax_price_q32",
+          "type": "uint64"
+        },
+        {
+          "name": "last_twap_ts",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "twap_qrc_per_spax_e8",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "amm_lp_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "provider",
+          "type": "name"
+        },
+        {
+          "name": "lp_shares",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "jackpot_tier_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "tier_id",
+          "type": "uint8"
+        },
+        {
+          "name": "cadence_sec",
+          "type": "uint32"
+        },
+        {
+          "name": "share_bps",
+          "type": "uint16"
+        },
+        {
+          "name": "pool_qrc_units",
+          "type": "int64"
+        },
+        {
+          "name": "last_drawn_at",
+          "type": "time_point_sec"
+        },
+        {
+          "name": "last_winner",
+          "type": "name"
+        },
+        {
+          "name": "last_win_amount",
+          "type": "asset"
+        },
+        {
+          "name": "draw_count",
+          "type": "uint64"
+        }
+      ]
+    },
+    {
+      "name": "revoked_stick_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "device_serial",
+          "type": "uint64"
+        },
+        {
+          "name": "stick_pubkey",
+          "type": "public_key"
+        },
+        {
+          "name": "revoked_by",
+          "type": "name"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        },
+        {
+          "name": "revoked_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "guardian_reward_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "guardian",
+          "type": "name"
+        },
+        {
+          "name": "unclaimed_qrc_units",
+          "type": "int64"
+        },
+        {
+          "name": "recovery_bounties_units",
+          "type": "int64"
+        },
+        {
+          "name": "epoch_pool_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "amm_reconcile_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "reconciled",
+          "type": "bool"
+        },
+        {
+          "name": "reconciled_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "promo_ticket_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "paid_ratio_bps",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "bp_stake_hold_row",
+      "base": "",
+      "fields": [
+        {
+          "name": "staker",
+          "type": "name"
+        },
+        {
+          "name": "updated_at",
+          "type": "time_point_sec"
+        }
+      ]
+    },
+    {
+      "name": "reconcileamm",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "target_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "submitbatch3",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "qc51_frame_96b",
+          "type": "bytes"
+        },
+        {
+          "name": "enclave_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "revokestick",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "device_serial",
+          "type": "uint32"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "setopgroup",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "operator_group_id",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "migratesym",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "committkt4",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "chip_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seq_num",
+          "type": "uint64"
+        },
+        {
+          "name": "commit_hash",
+          "type": "checksum256"
+        },
+        {
+          "name": "share_commitments",
+          "type": "checksum256[]"
+        },
+        {
+          "name": "encrypted_shamir_shares",
+          "type": "bytes[]"
+        },
+        {
+          "name": "encrypted_ticket_payload",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_frame_32b",
+          "type": "bytes"
+        },
+        {
+          "name": "qc51_stick_sig_r1",
+          "type": "signature"
+        },
+        {
+          "name": "hw_sig_r1",
+          "type": "signature"
+        }
+      ]
+    },
+    {
+      "name": "revealtkt2",
+      "base": "",
+      "fields": [
+        {
+          "name": "generator",
+          "type": "name"
+        },
+        {
+          "name": "ticket_id",
+          "type": "uint64"
+        },
+        {
+          "name": "seed_qc51_96b",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "openvault",
+      "base": "",
+      "fields": [
+        {
+          "name": "stick_owner",
+          "type": "name"
+        },
+        {
+          "name": "operator_cut_bps",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "closevault",
+      "base": "",
+      "fields": [
+        {
+          "name": "stick_owner",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "unbondvault",
+      "base": "",
+      "fields": [
+        {
+          "name": "backer",
+          "type": "name"
+        },
+        {
+          "name": "stick_owner",
+          "type": "name"
+        },
+        {
+          "name": "spax_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "claimvault",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "stick_owner",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "amminit",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "init_qrc",
+          "type": "asset"
+        },
+        {
+          "name": "init_spax",
+          "type": "asset"
+        },
+        {
+          "name": "fee_bps",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "swapqrc",
+      "base": "",
+      "fields": [
+        {
+          "name": "trader",
+          "type": "name"
+        },
+        {
+          "name": "quantity_in",
+          "type": "asset"
+        },
+        {
+          "name": "min_out",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "addammliq",
+      "base": "",
+      "fields": [
+        {
+          "name": "provider",
+          "type": "name"
+        },
+        {
+          "name": "max_qrc",
+          "type": "asset"
+        },
+        {
+          "name": "max_spax",
+          "type": "asset"
+        }
+      ]
+    },
+    {
+      "name": "remammliq",
+      "base": "",
+      "fields": [
+        {
+          "name": "provider",
+          "type": "name"
+        },
+        {
+          "name": "lp_shares",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "setbpcomm",
+      "base": "",
+      "fields": [
+        {
+          "name": "bp_account",
+          "type": "name"
+        },
+        {
+          "name": "commission_bps",
+          "type": "uint16"
+        }
+      ]
+    },
+    {
+      "name": "syncbpstats",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "bp_account",
+          "type": "name"
+        },
+        {
+          "name": "blocks_in_epoch",
+          "type": "uint32"
+        }
+      ]
+    },
+    {
+      "name": "unstakebp",
+      "base": "",
+      "fields": [
+        {
+          "name": "staker",
+          "type": "name"
+        },
+        {
+          "name": "bp_account",
+          "type": "name"
+        },
+        {
+          "name": "spax_units",
+          "type": "int64"
+        }
+      ]
+    },
+    {
+      "name": "claimbprew",
+      "base": "",
+      "fields": [
+        {
+          "name": "actor",
+          "type": "name"
+        },
+        {
+          "name": "bp_account",
+          "type": "name"
+        }
+      ]
+    },
+    {
+      "name": "drawjackpot",
+      "base": "",
+      "fields": [
+        {
+          "name": "caller",
+          "type": "name"
+        },
+        {
+          "name": "tier_id",
+          "type": "uint8"
+        }
+      ]
     }
   ],
   "actions": [
@@ -2469,6 +3321,106 @@
       "name": "setvalkey",
       "type": "setvalkey",
       "ricardian_contract": ""
+    },
+    {
+      "name": "submitbatch3",
+      "type": "submitbatch3",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revokestick",
+      "type": "revokestick",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setopgroup",
+      "type": "setopgroup",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "migratesym",
+      "type": "migratesym",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "committkt4",
+      "type": "committkt4",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "revealtkt2",
+      "type": "revealtkt2",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "openvault",
+      "type": "openvault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "closevault",
+      "type": "closevault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "unbondvault",
+      "type": "unbondvault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimvault",
+      "type": "claimvault",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "amminit",
+      "type": "amminit",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "swapqrc",
+      "type": "swapqrc",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "addammliq",
+      "type": "addammliq",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "remammliq",
+      "type": "remammliq",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "reconcileamm",
+      "type": "reconcileamm",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "setbpcomm",
+      "type": "setbpcomm",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "syncbpstats",
+      "type": "syncbpstats",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "unstakebp",
+      "type": "unstakebp",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "claimbprew",
+      "type": "claimbprew",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "drawjackpot",
+      "type": "drawjackpot",
+      "ricardian_contract": ""
     }
   ],
   "tables": [
@@ -2625,6 +3577,118 @@
       "key_names": [],
       "key_types": [],
       "type": "validator_key_row"
+    },
+    {
+      "name": "qrandcfg2",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "qrand_cfg2_row"
+    },
+    {
+      "name": "genmeta",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "gen_meta_row"
+    },
+    {
+      "name": "ticketmeta",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "ticket_meta_row"
+    },
+    {
+      "name": "poolmeta",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "pool_meta_row"
+    },
+    {
+      "name": "bpstakers",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bp_staker_pool_row"
+    },
+    {
+      "name": "stakerdivs",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "staker_div_row"
+    },
+    {
+      "name": "bondvaults",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bond_vault_row"
+    },
+    {
+      "name": "bondbackers",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bond_backer_row"
+    },
+    {
+      "name": "ammstate",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "amm_state_row"
+    },
+    {
+      "name": "ammlps",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "amm_lp_row"
+    },
+    {
+      "name": "jackpots",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "jackpot_tier_row"
+    },
+    {
+      "name": "revokedstick",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "revoked_stick_row"
+    },
+    {
+      "name": "guardrewards",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "guardian_reward_row"
+    },
+    {
+      "name": "ammrec",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "amm_reconcile_row"
+    },
+    {
+      "name": "promotkts",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "promo_ticket_row"
+    },
+    {
+      "name": "bpstakemeta",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "bp_stake_hold_row"
     }
   ],
   "ricardian_clauses": [],

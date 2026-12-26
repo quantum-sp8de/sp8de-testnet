@@ -10,7 +10,7 @@ the digest and compare — a mismatch means the beacon is not what the protocol 
 That is the whole point of a verifiable randomness beacon: you don't trust us, you recompute.
 
 Usage:
-    python -m infra.qrn_engine.qrng_beacon_verifier --rpc https://rpc.testnet.sp8de.com --beacon-id 3333
+    python -m infra.qrn_engine.qrng_beacon_verifier --rpc https://rpc-testnet.sp8de.com --beacon-id 3333
     python -m infra.qrn_engine.qrng_beacon_verifier --rpc ... --latest 10   (verify the N newest)
 """
 
@@ -107,7 +107,7 @@ def verify_beacon(rpc: str, beacon_id: Optional[int], ctx=None, verbose: bool = 
 def main() -> int:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rpc", default="https://rpc.testnet.sp8de.com")
+    ap.add_argument("--rpc", default="https://rpc-testnet.sp8de.com")
     ap.add_argument("--beacon-id", type=int, default=None)
     ap.add_argument("--latest", type=int, default=1)
     ap.add_argument("--json", action="store_true")
