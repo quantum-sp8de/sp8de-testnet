@@ -4547,6 +4547,7 @@ void qrandom_paradice_contract::ackticket(eosio::name guardian, uint64_t ticket_
     auto gm_it = gmeta.find(t_it->generator_account.value);
     const bool in_probation = (gm_it != gmeta.end() && gm_it->tier == 1U);
 
+    bool became_available = false;
     tickets.modify(t_it, eosio::same_payer, [&](auto& row) {
         row.acked_guardians.push_back(guardian);
         row.ack_count = static_cast<uint8_t>(row.ack_count + 1U);
@@ -4557,9 +4558,13 @@ void qrandom_paradice_contract::ackticket(eosio::name guardian, uint64_t ticket_
             } else {
                 row.status          = static_cast<uint8_t>(ticket_status_enum::AVAILABLE);
                 row.reveal_deadline = eosio::time_point_sec(now.sec_since_epoch() + TICKET_AVAILABLE_TTL_SEC);
+                became_available    = true;
             }
         }
     });
+    if (became_available) {
+        note_generator_ticket_activity(t_it->generator_account, now, true, false);
+    }
 }
 
 void qrandom_paradice_contract::revealticket(
@@ -4620,6 +4625,7 @@ void qrandom_paradice_contract::revealticket(
         row.revealed_ticket_32b = eosio::checksum256(ticket_arr);
         row.status              = static_cast<uint8_t>(ticket_status_enum::REVEALED);
     });
+    note_generator_ticket_activity(generator, now_sec(), false, true);
 
     generators_table gens(get_self(), get_self().value);
     auto g_it = gens.find(generator.value);
@@ -4742,6 +4748,9 @@ void qrandom_paradice_contract::revealticket2(
             gen_in_probation ? ticket_status_enum::PROBATION_VERIFIED : ticket_status_enum::REVEALED
         );
     });
+    if (!was_probation) {
+        note_generator_ticket_activity(generator, now, false, true);
+    }
 
     if (gm_it != gmeta.end()) {
         gmeta.modify(gm_it, eosio::same_payer, [&](auto& row) {
@@ -5151,11 +5160,84 @@ bool qrandom_paradice_contract::credit_generator_or_vault_qrc(eosio::name genera
     return true;
 }
 
+void qrandom_paradice_contract::note_generator_ticket_activity(
+    eosio::name           owner,
+    eosio::time_point_sec now,
+    bool                  became_available,
+    bool                  revealed
+) {
+    genactivity_table gact(get_self(), get_self().value);
+    auto ga_it = gact.find(owner.value);
+    if (ga_it == gact.end()) {
+        gact.emplace(get_self(), [&](auto& row) {
+            row.owner = owner;
+            if (became_available) {
+                row.last_available_at = now;
+                row.available_tickets = 1ULL;
+            }
+            if (revealed) {
+                row.last_revealed_at = now;
+                row.revealed_tickets = 1ULL;
+            }
+        });
+    } else {
+        gact.modify(ga_it, get_self(), [&](auto& row) {
+            if (became_available) {
+                row.last_available_at  = now;
+                row.available_tickets += 1ULL;
+            }
+            if (revealed) {
+                row.last_revealed_at  = now;
+                row.revealed_tickets += 1ULL;
+            }
+        });
+    }
+}
+
+namespace {
+
+size_t sample_unbiased_index_u64_local(
+    const std::array<uint8_t, 32>& seed_32b,
+    uint32_t                       step,
+    size_t                         modulus_m
+) {
+    eosio::check(modulus_m > 0U, "sample_unbiased_index_u64_local requires positive modulus");
+    if (modulus_m == 1U) {
+        return 0U;
+    }
+    const uint64_t m = static_cast<uint64_t>(modulus_m);
+    const uint64_t rem_2p64 = (UINT64_MAX - m + 1ULL) % m;
+    const uint64_t max_accept_inclusive = UINT64_MAX - rem_2p64;
+    for (uint32_t attempt = 0U; attempt < 256U; ++attempt) {
+        uint8_t buf[40U] = {0U};
+        std::memcpy(buf, seed_32b.data(), 32U);
+        buf[32U] = static_cast<uint8_t>(step & 0xFFU);
+        buf[33U] = static_cast<uint8_t>((step >> 8U) & 0xFFU);
+        buf[34U] = static_cast<uint8_t>((step >> 16U) & 0xFFU);
+        buf[35U] = static_cast<uint8_t>((step >> 24U) & 0xFFU);
+        buf[36U] = static_cast<uint8_t>(attempt & 0xFFU);
+        buf[37U] = static_cast<uint8_t>((attempt >> 8U) & 0xFFU);
+        buf[38U] = static_cast<uint8_t>((attempt >> 16U) & 0xFFU);
+        buf[39U] = static_cast<uint8_t>((attempt >> 24U) & 0xFFU);
+        const auto h = eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf)).extract_as_byte_array();
+        uint64_t r64 = 0ULL;
+        for (size_t b = 0U; b < 8U; ++b) {
+            r64 |= (static_cast<uint64_t>(h[b]) << (8U * b));
+        }
+        if (rem_2p64 == 0ULL || r64 <= max_accept_inclusive) {
+            return static_cast<size_t>(r64 % m);
+        }
+    }
+    eosio::check(false, "zero-bias La Fortuna rejection sampling exhausted 256 attempts");
+    return 0U;
+}
+
+} // namespace
+
 std::vector<uint64_t> qrandom_paradice_contract::select_lafortuna_tickets(
     const qrandom_config&     cfg,
-    const qrand_cfg2_row&     cfg2,
-    uint64_t                  context_id,
-    const eosio::checksum256& context_32b,
+    const eosio::checksum256& anchor_32b,
+    uint64_t                  assign_seq,
     size_t                    k_count,
     eosio::time_point_sec     now,
     std::vector<uint64_t>&    out_expired_zombies
@@ -5255,32 +5337,23 @@ std::vector<uint64_t> qrandom_paradice_contract::select_lafortuna_tickets(
         return a.ticket_id < b.ticket_id;
     });
 
-    // SHA256("SP8DE_LAFORTUNA_SEL_V1" (22B) || latest_beacon_digest_or_chain_id (32B) || le64(context_id) || context_32b (32B))
-    static constexpr char SEL_TAG[] = "SP8DE_LAFORTUNA_SEL_V1"; // 22 bytes
-    uint8_t seed_buf[22U + 32U + 8U + 32U] = {0U};
+    // Anti-steering La Fortuna selection seed (`62B` preimage, zero caller-chosen inputs):
+    //   SHA256("SP8DE_LAFORTUNA_SEL_V2" (22B) || anchor_32b (32B) || le64(assign_seq) (8B))
+    static constexpr char SEL_TAG[] = "SP8DE_LAFORTUNA_SEL_V2"; // 22 bytes
+    uint8_t seed_buf[22U + 32U + 8U] = {0U};
     std::memcpy(seed_buf, SEL_TAG, 22U);
-    const eosio::checksum256 anchor = (cfg2.latest_beacon_digest != eosio::checksum256{})
-        ? cfg2.latest_beacon_digest
+    const eosio::checksum256 anchor = (anchor_32b != eosio::checksum256{})
+        ? anchor_32b
         : cfg.chain_id;
     const auto anc_arr = anchor.extract_as_byte_array();
-    const auto ctx_arr = context_32b.extract_as_byte_array();
     std::memcpy(seed_buf + 22U, anc_arr.data(), 32U);
-    write_le64_local(seed_buf + 54U, context_id);
-    std::memcpy(seed_buf + 62U, ctx_arr.data(), 32U);
+    write_le64_local(seed_buf + 54U, assign_seq);
     const auto sel_seed = eosio::sha256(reinterpret_cast<const char*>(seed_buf), sizeof(seed_buf)).extract_as_byte_array();
 
     std::vector<uint64_t> selected;
     selected.reserve(k_count);
     for (uint32_t step = 0U; step < static_cast<uint32_t>(k_count); ++step) {
-        uint8_t step_buf[36U] = {0U};
-        std::memcpy(step_buf, sel_seed.data(), 32U);
-        write_le32_local(step_buf + 32U, step);
-        const auto h = eosio::sha256(reinterpret_cast<const char*>(step_buf), sizeof(step_buf)).extract_as_byte_array();
-        uint64_t r64 = 0ULL;
-        for (size_t b = 0U; b < 8U; ++b) {
-            r64 |= (static_cast<uint64_t>(h[b]) << (8U * b));
-        }
-        const size_t idx = static_cast<size_t>(r64 % static_cast<uint64_t>(buckets.size()));
+        const size_t idx = sample_unbiased_index_u64_local(sel_seed, step, buckets.size());
         selected.push_back(buckets[idx].ticket_id);
         buckets.erase(buckets.begin() + static_cast<std::ptrdiff_t>(idx));
     }
@@ -5326,9 +5399,18 @@ void qrandom_paradice_contract::assignbeacon(
         "assignbeacon requires at least 3 distinct generator tickets"
     );
 
+    lafortunasel_singleton sel_tbl(get_self(), get_self().value);
+    auto sel_state = sel_tbl.get_or_default(lafortuna_sel_state_row{});
+    const uint64_t assign_seq = sel_state.next_assign_seq++;
+    sel_tbl.set(sel_state, get_self());
+
+    const eosio::checksum256 sel_anchor = (cfg2.latest_beacon_digest != eosio::checksum256{})
+        ? cfg2.latest_beacon_digest
+        : cfg.chain_id;
+
     std::vector<uint64_t> expired_zombie_ids;
     const std::vector<uint64_t> lafortuna_tids = select_lafortuna_tickets(
-        cfg, cfg2, context_id, context_32b, k_target, now, expired_zombie_ids
+        cfg, sel_anchor, assign_seq, k_target, now, expired_zombie_ids
     );
 
     entropytickets_table tickets(get_self(), get_self().value);
@@ -5589,6 +5671,7 @@ void qrandom_paradice_contract::drawbeacon(
     cfg2.latest_beacon_digest = beacon_digest;
     cfg2_tbl.set(cfg2, get_self());
 
+    const eosio::time_point_sec drawn_now = now_sec();
     beacons_table beacons(get_self(), get_self().value);
     beacons.emplace(caller, [&](auto& row) {
         row.beacon_id          = bid;
@@ -5598,8 +5681,41 @@ void qrandom_paradice_contract::drawbeacon(
         row.generator_accounts = gen_owners;
         row.context_32b        = context_32b;
         row.beacon_digest      = beacon_digest;
-        row.drawn_at           = now_sec();
+        row.drawn_at           = drawn_now;
     });
+
+    // Latch scheduled jackpot anchors on the very first beacon finalized at or after `due_ts`,
+    // eliminating call-timing grinding even if `beacons` rows are subsequently pruned.
+    {
+        jackpots_table jps(get_self(), get_self().value);
+        jpanchors_table jpa(get_self(), get_self().value);
+        for (auto j_it = jps.begin(); j_it != jps.end(); ++j_it) {
+            if (j_it->pool_qrc_units <= 0LL || j_it->cadence_sec == 0U) {
+                continue;
+            }
+            const uint32_t due_ts = j_it->last_drawn_at.sec_since_epoch() + j_it->cadence_sec;
+            if (drawn_now.sec_since_epoch() < due_ts) {
+                continue;
+            }
+            auto a_it = jpa.find(static_cast<uint64_t>(j_it->tier_id));
+            if (a_it == jpa.end()) {
+                jpa.emplace(get_self(), [&](auto& row) {
+                    row.tier_id       = j_it->tier_id;
+                    row.draw_count    = j_it->draw_count;
+                    row.beacon_id     = bid;
+                    row.anchor_digest = beacon_digest;
+                    row.latched_at    = drawn_now;
+                });
+            } else if (a_it->draw_count != j_it->draw_count) {
+                jpa.modify(a_it, get_self(), [&](auto& row) {
+                    row.draw_count    = j_it->draw_count;
+                    row.beacon_id     = bid;
+                    row.anchor_digest = beacon_digest;
+                    row.latched_at    = drawn_now;
+                });
+            }
+        }
+    }
 
     evbeacon_action ev(get_self(), {get_self(), "active"_n});
     ev.send(bid, context_id, caller, valid_tids, gen_owners, beacon_digest);
@@ -6781,6 +6897,160 @@ void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_
     }
 }
 
+void qrandom_paradice_contract::reqbeacon(
+    eosio::name        caller,
+    uint64_t           context_id,
+    uint8_t            k_count,
+    eosio::checksum256 context_32b
+) {
+    require_auth(caller);
+    eosio::check(context_id > 0ULL, "beacon context_id must be positive");
+
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    auto cfg = cfg_tbl.get();
+    eosio::check(!cfg.paused, "qrandom_paradice is paused");
+
+    const size_t min_t = std::max<size_t>(MIN_BEACON_DISTINCT_TICKETS, static_cast<size_t>(cfg.threshold_t));
+    eosio::check(
+        static_cast<size_t>(k_count) >= min_t && static_cast<size_t>(k_count) <= MAX_BEACON_TICKETS,
+        "reqbeacon k_count must be in [3..MAX_BEACON_TICKETS]"
+    );
+
+    const eosio::time_point_sec now = now_sec();
+    pendbeacons_table pendbeacons(get_self(), caller.value);
+    auto existing_pb = pendbeacons.find(context_id);
+    if (existing_pb != pendbeacons.end()) {
+        const bool stale_pb =
+            existing_pb->drawn ||
+            (now.sec_since_epoch() >=
+             existing_pb->assigned_at.sec_since_epoch() + TICKET_AVAILABLE_TTL_SEC + BEACON_RETENTION_SEC);
+        eosio::check(stale_pb, "beacon context_id already assigned for caller");
+        pendbeacons.erase(existing_pb);
+    }
+
+    beaconreqs_table reqs(get_self(), caller.value);
+    auto existing_req = reqs.find(context_id);
+    eosio::check(existing_req == reqs.end(), "reqbeacon context_id already queued for caller");
+
+    const uint64_t needed = static_cast<uint64_t>(k_count);
+    const auto credit_split = debit_credits_and_accrue_fee(cfg, caller, needed);
+    const uint64_t future_beacon_id = cfg.next_beacon_id;
+    cfg_tbl.set(cfg, get_self());
+
+    const uint16_t paid_ratio_bps = static_cast<uint16_t>(
+        (static_cast<__uint128_t>(credit_split.paid_used) * 10000ULL) / static_cast<__uint128_t>(needed)
+    );
+    reqs.emplace(caller, [&](auto& row) {
+        row.context_id          = context_id;
+        row.caller              = caller;
+        row.k_count             = k_count;
+        row.context_32b         = context_32b;
+        row.min_after_beacon_id = future_beacon_id;
+        row.paid_ratio_bps      = paid_ratio_bps;
+        row.requested_at        = now;
+    });
+}
+
+void qrandom_paradice_contract::fulfillreq(
+    eosio::name caller,
+    eosio::name request_owner,
+    uint64_t    context_id
+) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(!cfg.paused, "qrandom_paradice is paused");
+
+    beaconreqs_table reqs(get_self(), request_owner.value);
+    auto r_it = reqs.find(context_id);
+    eosio::check(r_it != reqs.end(), "pending reqbeacon not found");
+
+    beacons_table beacons(get_self(), get_self().value);
+    auto b_it = beacons.find(r_it->min_after_beacon_id);
+    eosio::check(
+        b_it != beacons.end() && b_it->beacon_digest != eosio::checksum256{},
+        "fulfillreq requires post-request anchor beacon to be finalized first"
+    );
+
+    lafortunasel_singleton sel_tbl(get_self(), get_self().value);
+    auto sel_state = sel_tbl.get_or_default(lafortuna_sel_state_row{});
+    const uint64_t assign_seq = sel_state.next_assign_seq++;
+    sel_tbl.set(sel_state, get_self());
+
+    const eosio::time_point_sec now = now_sec();
+    std::vector<uint64_t> expired_zombie_ids;
+    const std::vector<uint64_t> ticket_ids = select_lafortuna_tickets(
+        cfg, b_it->beacon_digest, assign_seq, static_cast<size_t>(r_it->k_count), now, expired_zombie_ids
+    );
+
+    entropytickets_table tickets(get_self(), get_self().value);
+    for (uint64_t zid : expired_zombie_ids) {
+        auto z_it = tickets.find(zid);
+        if (z_it != tickets.end() &&
+            z_it->status == static_cast<uint8_t>(ticket_status_enum::AVAILABLE) &&
+            z_it->context_id == 0ULL &&
+            now.sec_since_epoch() > z_it->reveal_deadline.sec_since_epoch()) {
+            tickets.modify(z_it, eosio::same_payer, [&](auto& row) {
+                row.status = static_cast<uint8_t>(ticket_status_enum::EXPIRED);
+            });
+        }
+    }
+
+    promotkts_table ptks(get_self(), get_self().value);
+    if (r_it->paid_ratio_bps < 10000U) {
+        for (uint64_t tid : ticket_ids) {
+            auto pt_it = ptks.find(tid);
+            if (pt_it == ptks.end()) {
+                ptks.emplace(get_self(), [&](auto& row) {
+                    row.ticket_id      = tid;
+                    row.paid_ratio_bps = r_it->paid_ratio_bps;
+                });
+            } else {
+                ptks.modify(pt_it, eosio::same_payer, [&](auto& row) {
+                    row.paid_ratio_bps = r_it->paid_ratio_bps;
+                });
+            }
+        }
+    } else {
+        for (uint64_t tid : ticket_ids) {
+            auto pt_it = ptks.find(tid);
+            if (pt_it != ptks.end()) {
+                ptks.erase(pt_it);
+            }
+        }
+    }
+
+    ticketmeta_table tmeta(get_self(), get_self().value);
+    for (uint64_t tid : ticket_ids) {
+        auto t_it = tickets.find(tid);
+        auto tm_it = tmeta.find(tid);
+        const bool is_v4 = (tm_it != tmeta.end() && tm_it->ticket_format_ver == 4U) ||
+                           (!t_it->encrypted_shamir_shares.empty() &&
+                            t_it->encrypted_shamir_shares[0U].size() == V4_ENCRYPTED_SHARE_BYTES);
+        const uint32_t rev_win = is_v4 ? V4_TICKET_REVEAL_WINDOW_SEC : TICKET_AVAILABLE_TTL_SEC;
+        tickets.modify(t_it, eosio::same_payer, [&](auto& row) {
+            row.status          = static_cast<uint8_t>(ticket_status_enum::COMMITTED);
+            row.context_id      = context_id;
+            row.reveal_deadline = eosio::time_point_sec(now.sec_since_epoch() + rev_win);
+        });
+    }
+
+    const eosio::checksum256 saved_ctx = r_it->context_32b;
+    reqs.erase(r_it);
+
+    pendbeacons_table pendbeacons(get_self(), request_owner.value);
+    pendbeacons.emplace(get_self(), [&](auto& row) {
+        row.context_id  = context_id;
+        row.caller      = request_owner;
+        row.ticket_ids  = ticket_ids;
+        row.context_32b = saved_ctx;
+        row.assigned_at = now;
+        row.drawn       = false;
+    });
+}
+
 void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id) {
     require_auth(caller);
     eosio::check(tier_id <= 2U, "tier_id must be 0 (Hourly), 1 (Daily), or 2 (Weekly)");
@@ -6802,21 +7072,52 @@ void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id)
         "jackpot cadence window has not yet elapsed"
     );
 
+    const uint32_t window_start = (due_ts > j_it->cadence_sec) ? (due_ts - j_it->cadence_sec) : 0U;
     generators_table gens(get_self(), get_self().value);
+    genmeta_table gmeta(get_self(), get_self().value);
+    genactivity_table gact(get_self(), get_self().value);
+    const bool has_activity_table = (gact.begin() != gact.end());
+
     std::vector<eosio::name> cands;
+    std::vector<eosio::name> bootstrap_cands;
     for (const auto& g : gens) {
-        if (!g.quarantined && g.quality_eff_bps >= QUARANTINE_THRESHOLD_BPS) {
+        if (g.quarantined || g.quality_eff_bps < QUARANTINE_THRESHOLD_BPS) {
+            continue;
+        }
+        auto gm_it = gmeta.find(g.owner.value);
+        if (gm_it != gmeta.end() && gm_it->tier != 0U) {
+            continue;
+        }
+        bootstrap_cands.push_back(g.owner);
+        auto ga_it = gact.find(g.owner.value);
+        if (ga_it != gact.end() &&
+            (ga_it->last_available_at.sec_since_epoch() >= window_start ||
+             ga_it->last_revealed_at.sec_since_epoch() >= window_start)) {
             cands.push_back(g.owner);
         }
     }
-    eosio::check(!cands.empty(), "no eligible non-quarantined generators for La Fortuna jackpot draw");
+    if (cands.empty() && !has_activity_table) {
+        cands = std::move(bootstrap_cands);
+    }
+    eosio::check(
+        !cands.empty(),
+        "no eligible non-quarantined generators with active ticket readiness in jackpot window"
+    );
 
     qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
     const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
     eosio::checksum256 anchor = (cfg2.latest_beacon_digest != eosio::checksum256{})
         ? cfg2.latest_beacon_digest
         : cfg.chain_id;
-    {
+
+    jpanchors_table jpa(get_self(), get_self().value);
+    auto jpa_it = jpa.find(static_cast<uint64_t>(tier_id));
+    if (jpa_it != jpa.end() &&
+        jpa_it->draw_count == j_it->draw_count &&
+        jpa_it->anchor_digest != eosio::checksum256{}) {
+        anchor = jpa_it->anchor_digest;
+        jpa.erase(jpa_it);
+    } else {
         beacons_table beacons(get_self(), get_self().value);
         if (beacons.begin() != beacons.end()) {
             bool found_post_due_beacon = false;
@@ -6834,24 +7135,26 @@ void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id)
             );
         }
     }
+
     const auto anc_arr = anchor.extract_as_byte_array();
     uint8_t jp_buf[20U + 32U + 1U + 8U] = {0U};
-    static constexpr char JP_TAG[] = "SP8DE_JACKPOT_V1_SEL"; // 20 bytes
+    static constexpr char JP_TAG[] = "SP8DE_JACKPOT_V2_SEL"; // 20 bytes
     std::memcpy(jp_buf, JP_TAG, 20U);
     std::memcpy(jp_buf + 20U, anc_arr.data(), 32U);
     jp_buf[52U] = tier_id;
     write_le64_local(jp_buf + 53U, j_it->draw_count);
-    const auto h = eosio::sha256(reinterpret_cast<const char*>(jp_buf), sizeof(jp_buf)).extract_as_byte_array();
-    uint64_t r64 = 0ULL;
-    for (size_t b = 0U; b < 8U; ++b) {
-        r64 |= (static_cast<uint64_t>(h[b]) << (8U * b));
-    }
-    const eosio::name winner = cands[static_cast<size_t>(r64 % static_cast<uint64_t>(cands.size()))];
+    const auto jp_seed = eosio::sha256(reinterpret_cast<const char*>(jp_buf), sizeof(jp_buf)).extract_as_byte_array();
+    const eosio::name winner = cands[sample_unbiased_index_u64_local(jp_seed, 0U, cands.size())];
     const int64_t pot = j_it->pool_qrc_units;
+    const uint32_t elapsed_periods =
+        (now.sec_since_epoch() - j_it->last_drawn_at.sec_since_epoch()) / j_it->cadence_sec;
+    const eosio::time_point_sec aligned_drawn_at(
+        j_it->last_drawn_at.sec_since_epoch() + elapsed_periods * j_it->cadence_sec
+    );
 
     jps.modify(j_it, eosio::same_payer, [&](auto& row) {
         row.pool_qrc_units  = 0LL;
-        row.last_drawn_at   = now;
+        row.last_drawn_at   = aligned_drawn_at;
         row.last_winner     = winner;
         row.last_win_amount = eosio::asset(pot, QRC_SYMBOL);
         row.draw_count     += 1ULL;

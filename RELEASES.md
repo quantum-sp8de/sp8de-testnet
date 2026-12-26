@@ -13,13 +13,15 @@ This file tracks every live deployed contract WASM SHA-256 (`get_code_hash`) and
 
 | On-chain Account | Module | Live `code_hash` (`/v1/chain/get_code_hash`) | ABI (`act / tbl`) | Source Tree |
 |---|---|---|---|---|
-| `qrandom.para` | `qrandom_paradice` | `672d7de8889fc57d69cc6bdc1a94c1e02cd1359bc00f45f48c0dcb88f57785d2` | `76 / 38` | `contracts/qrandom_paradice/` |
+| `qrandom.para` | `qrandom_paradice` | `6c9f942e7e0118bdc4e0353743cb790ce9d6b268e54b5bd9129d5cedeadfef07` | `78 / 42` | `contracts/qrandom_paradice/` |
 | `spade.migr` | `spade_migr` | `b1766daf3c9ede03351c2626c37d2ea655bf7271a308a85c044baef88d45b386` | `10 / 4` | `contracts/spade_migr/` |
 
 ### Highlights (2026-12-26)
-- **`qrandom.para` (`672d7de8…`):** Full `4,SPAX` + `4,QRC` dual-token economy (`45/10/15/15/15` QRC fee waterfall, `QRC <-> SPAX` AMM `ammstate`, winner-take-all Hourly/Daily/Weekly `La Fortuna` jackpots, 80/20 Delegated Stick Bond Vaults `bondvaults`, BP+staker yield `bpstakers`/`stakerdivs`, skip-and-carry `credit_generator_or_vault_qrc`, and V4 `committkt4`/`revealtkt2` Tier-B auto-releasing soft probation).
+- **`qrandom.para` (`6c9f942e…`, superseding earlier `672d7de8…`):** Full `4,SPAX` + `4,QRC` dual-token economy (`45/10/15/15/15` QRC fee waterfall, `QRC <-> SPAX` AMM `ammstate`, winner-take-all Hourly/Daily/Weekly `La Fortuna` jackpots, 80/20 Delegated Stick Bond Vaults `bondvaults`, BP+staker yield `bpstakers`/`stakerdivs`, skip-and-carry `credit_generator_or_vault_qrc`, V4 `committkt4`/`revealtkt2` Tier-B auto-releasing soft probation), plus **unsteerable `La Fortuna` ticket & jackpot selection hardening**:
+  - `reqbeacon` + `fulfillreq` (`beaconreqs`, `lafortunasel`): monotonic selection counter `SP8DE_LAFORTUNA_SEL_V2` (`SHA256("SP8DE_LAFORTUNA_SEL_V2" || anchor_32b || LE64(assign_seq))`) with zero caller-supplied `context_32b` steering and pure 64-bit zero-bias rejection sampling;
+  - `jpanchors` + `genactivity`: `drawbeacon` auto-latches the first post-`due_ts` finalized beacon digest per due jackpot tier, and `drawjackpot` filters eligibility strictly by recent encrypted ticket availability/reveals (`genactivity`, zero `submitbatch*` coupling) with exact `cadence_sec` schedule advancement.
 - **`spade.migr` (`b1766daf…`):** Published for open pre-`init` audit (EIP-191 six-line domain-separated claim message, on-chain pure-C++ Keccak-256 + canonical EIP-2 low-S `secp256k1` recovery, sorted-pair Merkle proof verification, and `1:1 SPX -> SPAX` retirement).
-- **External Joiner Packets:** `generator-packet/` synced with `"enable_randpool": false` (encrypted-tickets-only, `0` pre-draw plaintext bits) and `"auto_claimreward": true` defaults; new `guardian-packet/` + `node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md` + `specs/SP8DE_MAINNET_GUARDIAN_COMMITTEE_ROADMAP.md`.
+- **External Joiner Packets:** `generator-packet/` synced with `"enable_randpool": false` (encrypted-tickets-only, `0` pre-draw plaintext bits) and `"auto_claimreward"` / `"auto_claimrewards"` dual-key config support; new `guardian-packet/` + `node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md` + `specs/SP8DE_MAINNET_GUARDIAN_COMMITTEE_ROADMAP.md`.
 
 ---
 
