@@ -23,10 +23,12 @@ namespace quantelope_system {
 static constexpr eosio::symbol SPAX_SYMBOL             = eosio::symbol("SPAX", 4);
 static constexpr eosio::symbol SPX_SYMBOL              = eosio::symbol("SPX", 4);
 static constexpr size_t        BLS_G1_AFFINE_BYTES     = 96U;
+static constexpr size_t        BLS_G2_AFFINE_BYTES     = 192U;
 static constexpr size_t        MLDSA65_PK_BYTES        = 1952U;
 static constexpr size_t        MLDSA65_SIG_BYTES       = 3309U;
 static constexpr size_t        MAX_FINALIZERS          = 7U;
 static constexpr uint32_t      MAX_BUYRAMBYTES_PER_TX  = 1048576U;
+static constexpr uint32_t      REFUND_DELAY_SEC        = 259200U; // 72 hours
 static constexpr int64_t       RAM_PRICE_UNITS_PER_KIB = 100LL; // 0.0100 SPAX / KiB
 static constexpr uint16_t      RAM_FEE_BP_POOL_BPS     = 8000U; // 80% of RAM fee -> qrandom.para ramfee_bp_pool
 
@@ -119,6 +121,18 @@ struct [[eosio::table("prodmeta")]] producer_meta_row {
 };
 using prodmeta_table = eosio::multi_index<"prodmeta"_n, producer_meta_row>;
 
+struct [[eosio::table("refunds")]] refund_request {
+    eosio::name           owner        = {};
+    eosio::time_point_sec request_time = {};
+    eosio::asset          net_amount   = eosio::asset(0LL, SPAX_SYMBOL);
+    eosio::asset          cpu_amount   = eosio::asset(0LL, SPAX_SYMBOL);
+
+    uint64_t primary_key() const noexcept { return owner.value; }
+
+    EOSLIB_SERIALIZE(refund_request, (owner)(request_time)(net_amount)(cpu_amount))
+};
+using refunds_table = eosio::multi_index<"refunds"_n, refund_request>;
+
 class [[eosio::contract("quantelope_system")]] quantelope_system_contract : public eosio::contract {
 public:
     using contract::contract;
@@ -154,6 +168,17 @@ public:
     );
 
     [[eosio::action]]
+    void undelegatebw(
+        eosio::name  from,
+        eosio::name  receiver,
+        eosio::asset unstake_net_quantity,
+        eosio::asset unstake_cpu_quantity
+    );
+
+    [[eosio::action]]
+    void refund(eosio::name owner);
+
+    [[eosio::action]]
     void regproducer(
         eosio::name       producer,
         eosio::public_key classical_key,
@@ -179,6 +204,15 @@ public:
     void regpqfinkey(
         eosio::name          producer,
         std::vector<uint8_t> finalizer_bls_96b,
+        std::vector<uint8_t> pq_raw_pk_1952b,
+        std::vector<uint8_t> pq_pop_sig_3309b
+    );
+
+    [[eosio::action]]
+    void regpqfinkey2(
+        eosio::name          producer,
+        std::vector<uint8_t> finalizer_bls_96b,
+        std::vector<uint8_t> bls_pop_192b,
         std::vector<uint8_t> pq_raw_pk_1952b,
         std::vector<uint8_t> pq_pop_sig_3309b
     );
@@ -218,6 +252,12 @@ public:
     void noop(eosio::name actor);
 
 private:
+    void regpqfinkey_apply(
+        eosio::name          producer,
+        std::vector<uint8_t> finalizer_bls_96b,
+        std::vector<uint8_t> pq_raw_pk_1952b,
+        std::vector<uint8_t> pq_pop_sig_3309b
+    );
     std::vector<producer_info> collect_scheduled_candidates(bool require_pq_finalizers) const;
     void push_schedules_internal(eosio::name ram_payer, bool require_pq_finalizers);
 };

@@ -55,6 +55,12 @@ STATUS = {
 }
 ACK_WINDOW_SEC = 10  # qrandom_paradice V2/V3 ack window after committicket/committkt3
 V4_ACK_WINDOW_SEC = 30  # qrandom.para V4 (committkt4) ack window
+# Speculative observer push -> WAN BP block inclusion -> observer table head round-trip
+# typically takes 1.0-4.8 s (median ~2.4 s). Hold a just-revealed ticket out of re-reveal
+# scans for 10.0 s (leaving 20 s of the 30 s V4 reveal window for automatic retry if a P2P
+# transaction ever genuinely dropped in transit).
+REVEAL_RECHECK_HOLD_SEC = 10.0
+RECENT_REVEALS_KEEP_SEC = 300.0
 
 
 @dataclasses.dataclass
@@ -222,6 +228,7 @@ class GeneratorTicketService:
         self._last_commit_wall = 0.0
         self._last_seed_prune_wall = 0.0
         self._pending_unrevealed_from_scan: Optional[int] = None
+        self._recent_reveals: Dict[int, Tuple[float, int]] = {}  # ticket_id -> (monotonic_ts, push_block_num)
         # randomized commit gate: co-deployed generators boot in lockstep and would
         # otherwise collide forever. secrets below (not random) — already imported,
         # and uniformity is all we need.
@@ -256,7 +263,21 @@ class GeneratorTicketService:
             return (STATUS["COMMITTED"], STATUS["PROBATION_COMMITTED"])
         return (STATUS["COMMITTED"],)
 
+    def _recently_revealed(self, ticket_id: int) -> bool:
+        rec = self._recent_reveals.get(int(ticket_id))
+        if rec is None:
+            return False
+        rev_ts, _bnum = rec
+        return (time.monotonic() - rev_ts) < REVEAL_RECHECK_HOLD_SEC
+
+    def _prune_recent_reveals(self) -> None:
+        now_m = time.monotonic()
+        stale = [tid for tid, (rev_ts, _bnum) in self._recent_reveals.items() if (now_m - rev_ts) > RECENT_REVEALS_KEEP_SEC]
+        for tid in stale:
+            del self._recent_reveals[tid]
+
     def process_reveals(self) -> List[int]:
+        self._prune_recent_reveals()
         revealed: List[int] = []
         unrevealed = 0
         now = self.backend.now_sec()
@@ -267,6 +288,9 @@ class GeneratorTicketService:
                 continue
             if int(row.get("status", -1)) not in reveal_statuses:
                 continue
+            tid = int(row.get("ticket_id", -1))
+            if self._recently_revealed(tid):
+                continue  # our reveal was accepted; table read is still catching up to produced block
             deadline = parse_deadline(row.get("reveal_deadline"))
             if deadline and now >= deadline:
                 log.warning("ticket %s past reveal_deadline without our reveal — recovery will slash us", row.get("ticket_id"))
@@ -279,7 +303,6 @@ class GeneratorTicketService:
                 unrevealed += 1
                 log.error("ticket %s COMMITTED but no seed record for hash %s — cannot reveal", row.get("ticket_id"), ch[:12])
                 continue
-            tid = int(row["ticket_id"])
             seed_v4_hex = str(rec.get("seed_qc51_96b_hex") or "").strip()
             if not seed_v4_hex and ticket_fmt == "v4":
                 cand = str(rec.get("seed_a0_le_hex") or "").strip()
@@ -291,8 +314,14 @@ class GeneratorTicketService:
                 seed_hex = seed_v4_hex or str(rec["seed_a0_le_hex"])
                 ok, info = self.backend.push_revealticket(self.cfg.generator_account, tid, seed_hex)
             if ok:
+                write_bnum = int(getattr(self.backend, "last_push_block_num", 0) or 0)
+                self._recent_reveals[tid] = (time.monotonic(), write_bnum)
                 revealed.append(tid)
                 log.info("revealed ticket %s", tid)
+            elif tid in self._recent_reveals and "must be COMMITTED" in str(info):
+                write_bnum = int(getattr(self.backend, "last_push_block_num", 0) or 0)
+                self._recent_reveals[tid] = (time.monotonic(), write_bnum)
+                log.info("ticket %s already revealed on-chain (stale read); not counted as pending", tid)
             else:
                 unrevealed += 1
                 log.error("reveal of ticket %s rejected: %s", tid, info[:200])
@@ -330,6 +359,7 @@ class GeneratorTicketService:
 
     def has_pending_reveal_obligations(self) -> bool:
         """Return True if any live COMMITTED or PROBATION_COMMITTED ticket owned by this generator awaits reveal."""
+        self._prune_recent_reveals()
         if self._pending_unrevealed_from_scan is not None:
             pending = self._pending_unrevealed_from_scan > 0
             self._pending_unrevealed_from_scan = None
@@ -340,6 +370,8 @@ class GeneratorTicketService:
             if str(row.get("generator_account", "")) != self.cfg.generator_account:
                 continue
             if int(row.get("status", -1)) not in reveal_statuses:
+                continue
+            if self._recently_revealed(int(row.get("ticket_id", -1))):
                 continue
             deadline = parse_deadline(row.get("reveal_deadline"))
             if not deadline or now < deadline:

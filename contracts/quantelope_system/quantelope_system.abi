@@ -162,6 +162,23 @@
       ]
     },
     {
+      "name": "undelegatebw",
+      "base": "",
+      "fields": [
+        { "name": "from", "type": "name" },
+        { "name": "receiver", "type": "name" },
+        { "name": "unstake_net_quantity", "type": "asset" },
+        { "name": "unstake_cpu_quantity", "type": "asset" }
+      ]
+    },
+    {
+      "name": "refund",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" }
+      ]
+    },
+    {
       "name": "regproducer",
       "base": "",
       "fields": [
@@ -202,6 +219,17 @@
       "fields": [
         { "name": "producer", "type": "name" },
         { "name": "finalizer_bls_96b", "type": "bytes" },
+        { "name": "pq_raw_pk_1952b", "type": "bytes" },
+        { "name": "pq_pop_sig_3309b", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "regpqfinkey2",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" },
+        { "name": "finalizer_bls_96b", "type": "bytes" },
+        { "name": "bls_pop_192b", "type": "bytes" },
         { "name": "pq_raw_pk_1952b", "type": "bytes" },
         { "name": "pq_pop_sig_3309b", "type": "bytes" }
       ]
@@ -298,6 +326,16 @@
       ]
     },
     {
+      "name": "refund_request",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "request_time", "type": "time_point_sec" },
+        { "name": "net_amount", "type": "asset" },
+        { "name": "cpu_amount", "type": "asset" }
+      ]
+    },
+    {
       "name": "setvalgate",
       "base": "",
       "fields": [
@@ -338,11 +376,14 @@
     { "name": "buyram", "type": "buyram", "ricardian_contract": "" },
     { "name": "migratesym", "type": "migratesym", "ricardian_contract": "" },
     { "name": "delegatebw", "type": "delegatebw", "ricardian_contract": "" },
+    { "name": "undelegatebw", "type": "undelegatebw", "ricardian_contract": "" },
+    { "name": "refund", "type": "refund", "ricardian_contract": "" },
     { "name": "regproducer", "type": "regproducer", "ricardian_contract": "" },
     { "name": "approveprod", "type": "approveprod", "ricardian_contract": "" },
     { "name": "rmvproducer", "type": "rmvproducer", "ricardian_contract": "" },
     { "name": "regfinkey", "type": "regfinkey", "ricardian_contract": "" },
     { "name": "regpqfinkey", "type": "regpqfinkey", "ricardian_contract": "" },
+    { "name": "regpqfinkey2", "type": "regpqfinkey2", "ricardian_contract": "" },
     { "name": "voteproducer", "type": "voteproducer", "ricardian_contract": "" },
     { "name": "switchtosvnn", "type": "switchtosvnn", "ricardian_contract": "" },
     { "name": "setvalgate", "type": "setvalgate", "ricardian_contract": "" },
@@ -356,7 +397,8 @@
     { "name": "voters", "index_type": "i64", "key_names": [], "key_types": [], "type": "voter_info" },
     { "name": "delband", "index_type": "i64", "key_names": [], "key_types": [], "type": "delegated_bandwidth" },
     { "name": "valgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "validator_gate_config" },
-    { "name": "prodmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "producer_meta_row" }
+    { "name": "prodmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "producer_meta_row" },
+    { "name": "refunds", "index_type": "i64", "key_names": [], "key_types": [], "type": "refund_request" }
   ],
   "ricardian_clauses": [],
   "variants": []

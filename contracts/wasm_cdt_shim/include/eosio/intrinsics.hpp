@@ -217,6 +217,25 @@ void env_assert_mldsa87(const char* pk, uint32_t pk_len, const char* msg, uint32
 SP8DE_WASM_ENV_IMPORT("assert_wots_sha256")
 void env_assert_wots_sha256(const char* pub_seed, uint32_t pub_seed_len, uint32_t leaf_index, const char* msg_digest, uint32_t msg_digest_len, const char* sig, uint32_t sig_len, const char* expected_pk, uint32_t expected_pk_len);
 
+// BLS12-381 Host Intrinsics (BLS_PRIMITIVES2)
+SP8DE_WASM_ENV_IMPORT("bls_g2_add")
+int32_t env_bls_g2_add(const char* op1, uint32_t op1_len, const char* op2, uint32_t op2_len, char* result, uint32_t result_len);
+
+SP8DE_WASM_ENV_IMPORT("bls_g1_weighted_sum")
+int32_t env_bls_g1_weighted_sum(const char* points, uint32_t points_len, const char* scalars, uint32_t scalars_len, uint32_t n, char* result, uint32_t result_len);
+
+SP8DE_WASM_ENV_IMPORT("bls_g2_weighted_sum")
+int32_t env_bls_g2_weighted_sum(const char* points, uint32_t points_len, const char* scalars, uint32_t scalars_len, uint32_t n, char* result, uint32_t result_len);
+
+SP8DE_WASM_ENV_IMPORT("bls_pairing")
+int32_t env_bls_pairing(const char* g1_points, uint32_t g1_len, const char* g2_points, uint32_t g2_len, uint32_t n, char* result, uint32_t result_len);
+
+SP8DE_WASM_ENV_IMPORT("bls_g2_map")
+int32_t env_bls_g2_map(const char* e, uint32_t e_len, char* result, uint32_t result_len);
+
+SP8DE_WASM_ENV_IMPORT("bls_fp_mod")
+int32_t env_bls_fp_mod(const char* s, uint32_t s_len, char* result, uint32_t result_len);
+
 // Privileged System Contract Host Intrinsics
 SP8DE_WASM_ENV_IMPORT("preactivate_feature")
 void env_preactivate_feature(const void* feature_digest);

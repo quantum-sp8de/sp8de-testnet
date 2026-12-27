@@ -216,6 +216,8 @@ class DirectRpcChainBackend:
         self.scan_pages = int(scan_pages)
         self.scan_page_size = int(scan_page_size)
         self._chain_id_cache: bytes = b""
+        self.last_push_block_num: int = 0
+        self.last_seen_head_block_num: int = 0
         # None means the fail-closed canonical-production default inside push_hybrid; an
         # explicit value is a deliberate devnet-validation act, never a config accident.
         self._allowed_chain_id = allowed_chain_id
@@ -314,6 +316,10 @@ class DirectRpcChainBackend:
                     ssl_context=self.ssl_context,
                     pq_signer=self._pq_signer,
                 )
+                if isinstance(res, dict):
+                    bnum = int((res.get("processed") or {}).get("block_num") or res.get("block_num") or 0)
+                    if bnum > self.last_push_block_num:
+                        self.last_push_block_num = bnum
                 return True, str(res.get("transaction_id", ""))
             # keosd custody mode: K1 signature from loopback keosd, ML-DSA co-signature
             # from the local seed — the key itself is never in this process.
@@ -327,6 +333,9 @@ class DirectRpcChainBackend:
                 [self._k1_pubkey], self._pq_signer, timeout=30.0, **kw,
             )
             if status in (200, 202) and isinstance(res, dict) and res.get("transaction_id"):
+                bnum = int((res.get("processed") or {}).get("block_num") or res.get("block_num") or 0)
+                if bnum > self.last_push_block_num:
+                    self.last_push_block_num = bnum
                 return True, str(res["transaction_id"])
             detail_msg = ""
             err_tag = ""
@@ -380,6 +389,9 @@ class DirectRpcChainBackend:
 
     def now_sec(self) -> int:
         info = self._post("/v1/chain/get_info", {}, timeout=10.0)
+        bnum = int(info.get("head_block_num") or 0)
+        if bnum > self.last_seen_head_block_num:
+            self.last_seen_head_block_num = bnum
         head_time = str(info.get("head_block_time", ""))
         from datetime import datetime, timezone
         try:

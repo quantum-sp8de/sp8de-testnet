@@ -64,12 +64,36 @@ inline uint32_t& mldsa65_calls() {
     return c;
 }
 
+inline bool& bls_g1_subgroup_should_fail() {
+    static bool f = false;
+    return f;
+}
+
+inline bool& bls_g2_subgroup_should_fail() {
+    static bool f = false;
+    return f;
+}
+
+inline bool& bls_pairing_should_fail() {
+    static bool f = false;
+    return f;
+}
+
+inline uint32_t& bls_pairing_calls() {
+    static uint32_t c = 0U;
+    return c;
+}
+
 inline void reset() {
     resource_limits().clear();
     pushed_finalizer_policies().clear();
     pushed_producer_schedules().clear();
     mldsa65_should_fail() = false;
     mldsa65_calls() = 0U;
+    bls_g1_subgroup_should_fail() = false;
+    bls_g2_subgroup_should_fail() = false;
+    bls_pairing_should_fail() = false;
+    bls_pairing_calls() = 0U;
 }
 
 } // namespace test_intrinsics_state
@@ -129,6 +153,115 @@ inline int64_t env_set_proposed_producers_ex(uint64_t, const char* packed_produc
         packed_producer_schedule, packed_producer_schedule + len
     );
     return 1LL;
+}
+
+inline int32_t env_bls_g1_weighted_sum(
+    const char* points,
+    uint32_t    points_len,
+    const char* scalars,
+    uint32_t    scalars_len,
+    uint32_t    n,
+    char*       result,
+    uint32_t    result_len
+) {
+    if (n == 0U || points == nullptr || scalars == nullptr || result == nullptr ||
+        points_len != n * 96U || scalars_len != n * 32U || result_len != 96U) {
+        return -1;
+    }
+    std::memset(result, 0, 96U);
+    if (test_intrinsics_state::bls_g1_subgroup_should_fail()) {
+        result[0] = 0x01; // non-identity => outside prime-order subgroup
+    }
+    return 0;
+}
+
+inline int32_t env_bls_g2_weighted_sum(
+    const char* points,
+    uint32_t    points_len,
+    const char* scalars,
+    uint32_t    scalars_len,
+    uint32_t    n,
+    char*       result,
+    uint32_t    result_len
+) {
+    if (n == 0U || points == nullptr || scalars == nullptr || result == nullptr ||
+        points_len != n * 192U || scalars_len != n * 32U || result_len != 192U) {
+        return -1;
+    }
+    std::memset(result, 0, 192U);
+    if (test_intrinsics_state::bls_g2_subgroup_should_fail()) {
+        result[0] = 0x01; // non-identity => outside prime-order subgroup
+    }
+    return 0;
+}
+
+inline int32_t env_bls_fp_mod(const char* s, uint32_t s_len, char* result, uint32_t result_len) {
+    if (s == nullptr || result == nullptr || s_len != 64U || result_len != 48U) {
+        return -1;
+    }
+    std::memcpy(result, s, 48U);
+    return 0;
+}
+
+inline int32_t env_bls_g2_map(const char* e, uint32_t e_len, char* result, uint32_t result_len) {
+    if (e == nullptr || result == nullptr || e_len != 96U || result_len != 192U) {
+        return -1;
+    }
+    std::memcpy(result, e, 96U);
+    std::memcpy(result + 96U, e, 96U);
+    return 0;
+}
+
+inline int32_t env_bls_g2_add(
+    const char* op1,
+    uint32_t    op1_len,
+    const char* op2,
+    uint32_t    op2_len,
+    char*       result,
+    uint32_t    result_len
+) {
+    if (op1 == nullptr || op2 == nullptr || result == nullptr ||
+        op1_len != 192U || op2_len != 192U || result_len != 192U) {
+        return -1;
+    }
+    for (uint32_t i = 0U; i < 192U; ++i) {
+        result[i] = static_cast<char>(static_cast<uint8_t>(op1[i]) ^ static_cast<uint8_t>(op2[i]));
+    }
+    return 0;
+}
+
+inline int32_t env_bls_pairing(
+    const char* g1_points,
+    uint32_t    g1_len,
+    const char* g2_points,
+    uint32_t    g2_len,
+    uint32_t    n,
+    char*       result,
+    uint32_t    result_len
+) {
+    ++test_intrinsics_state::bls_pairing_calls();
+    if (n == 0U || g1_points == nullptr || g2_points == nullptr || result == nullptr ||
+        g1_len != n * 96U || g2_len != n * 192U || result_len != 576U) {
+        return -1;
+    }
+    std::memset(result, 0, 576U);
+    // Deterministic host PoP stub: accept iff !bls_pairing_should_fail() AND sig_192b[0..95] == pk_96b[0..95] ^ hashed_g2[0..95]
+    if (test_intrinsics_state::bls_pairing_should_fail()) {
+        result[0] = 0x02;
+        return 0;
+    }
+    bool match = true;
+    for (uint32_t i = 0U; i < 96U; ++i) {
+        const uint8_t expected = static_cast<uint8_t>(
+            static_cast<uint8_t>(g1_points[96U + i]) ^ static_cast<uint8_t>(g2_points[192U + i])
+        );
+        if (static_cast<uint8_t>(g2_points[i]) != expected) {
+            match = false;
+            break;
+        }
+    }
+    result[0] = match ? 0x01 : 0x02;
+    return 0;
 }
 
 } // namespace intrinsics
@@ -251,6 +384,16 @@ void reset_chain_state() {
     finpol_hash_table fht(sys, sys.value);
     while (fht.begin() != fht.end()) {
         fht.erase(fht.begin());
+    }
+
+    valgate_singleton vg_sgt(sys, sys.value);
+    if (vg_sgt.exists()) {
+        vg_sgt.remove();
+    }
+
+    prodmeta_table pmeta(sys, sys.value);
+    while (pmeta.begin() != pmeta.end()) {
+        pmeta.erase(pmeta.begin());
     }
 }
 
@@ -919,6 +1062,306 @@ void test_wave1_validator_bond_group_cap_and_slashing() {
     }
 }
 
+std::vector<uint8_t> make_mock_valid_bls_pop_192b(const std::vector<uint8_t>& pk_96b) {
+    // Compute the exact `hashed_g2` produced by XMD:SHA-256 + host mock `env_bls_fp_mod/g2_map/g2_add`
+    static constexpr char   BLS_POP_DST[44] = "BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_";
+    static constexpr size_t BLS_POP_DST_LEN = 43U;
+    uint8_t b0_in[64U + BLS_G1_AFFINE_BYTES + 3U + BLS_POP_DST_LEN + 1U] = {0U};
+    std::memcpy(b0_in + 64U, pk_96b.data(), BLS_G1_AFFINE_BYTES);
+    b0_in[64U + BLS_G1_AFFINE_BYTES + 0U] = 0x01U;
+    std::memcpy(b0_in + 64U + BLS_G1_AFFINE_BYTES + 3U, BLS_POP_DST, BLS_POP_DST_LEN);
+    b0_in[64U + BLS_G1_AFFINE_BYTES + 3U + BLS_POP_DST_LEN] = static_cast<uint8_t>(BLS_POP_DST_LEN);
+    const eosio::checksum256 b0 = eosio::sha256(reinterpret_cast<const char*>(b0_in), static_cast<uint32_t>(sizeof(b0_in)));
+
+    uint8_t uniform_bytes[256] = {0U};
+    uint8_t prev_bi[32] = {0U};
+    for (unsigned i = 1U; i <= 8U; ++i) {
+        uint8_t bi_in[32U + 1U + BLS_POP_DST_LEN + 1U];
+        for (size_t j = 0U; j < 32U; ++j) {
+            bi_in[j] = static_cast<uint8_t>(b0.bytes[j] ^ prev_bi[j]);
+        }
+        bi_in[32U] = static_cast<uint8_t>(i);
+        std::memcpy(bi_in + 33U, BLS_POP_DST, BLS_POP_DST_LEN);
+        bi_in[33U + BLS_POP_DST_LEN] = static_cast<uint8_t>(BLS_POP_DST_LEN);
+        const eosio::checksum256 bi = eosio::sha256(reinterpret_cast<const char*>(bi_in), static_cast<uint32_t>(sizeof(bi_in)));
+        std::memcpy(prev_bi, bi.bytes.data(), 32U);
+        std::memcpy(uniform_bytes + (i - 1U) * 32U, bi.bytes.data(), 32U);
+    }
+
+    uint8_t fp_elems[4][48] = {};
+    for (size_t k = 0U; k < 4U; ++k) {
+        uint8_t le_64[64];
+        for (size_t j = 0U; j < 64U; ++j) {
+            le_64[j] = uniform_bytes[k * 64U + (63U - j)];
+        }
+        (void)eosio::intrinsics::env_bls_fp_mod(reinterpret_cast<const char*>(le_64), 64U, reinterpret_cast<char*>(fp_elems[k]), 48U);
+    }
+    uint8_t fp2_u0[96];
+    uint8_t fp2_u1[96];
+    std::memcpy(fp2_u0, fp_elems[0], 48U);
+    std::memcpy(fp2_u0 + 48U, fp_elems[1], 48U);
+    std::memcpy(fp2_u1, fp_elems[2], 48U);
+    std::memcpy(fp2_u1 + 48U, fp_elems[3], 48U);
+
+    uint8_t g2_p[BLS_G2_AFFINE_BYTES];
+    uint8_t g2_q[BLS_G2_AFFINE_BYTES];
+    uint8_t hashed_g2[BLS_G2_AFFINE_BYTES];
+    (void)eosio::intrinsics::env_bls_g2_map(reinterpret_cast<const char*>(fp2_u0), 96U, reinterpret_cast<char*>(g2_p), 192U);
+    (void)eosio::intrinsics::env_bls_g2_map(reinterpret_cast<const char*>(fp2_u1), 96U, reinterpret_cast<char*>(g2_q), 192U);
+    (void)eosio::intrinsics::env_bls_g2_add(reinterpret_cast<const char*>(g2_p), 192U, reinterpret_cast<const char*>(g2_q), 192U, reinterpret_cast<char*>(hashed_g2), 192U);
+
+    std::vector<uint8_t> sig(BLS_G2_AFFINE_BYTES, 0x55U);
+    for (size_t i = 0U; i < 96U; ++i) {
+        sig[i] = static_cast<uint8_t>(pk_96b[i] ^ hashed_g2[i]);
+    }
+    return sig;
+}
+
+// ----------------------------------------------------------------------------
+// Test 10: 72-hour `undelegatebw` + `refund`, vote weight decrement & `valgate` own-bond floor (#15 §4, #16)
+// ----------------------------------------------------------------------------
+void test_undelegatebw_72h_refund_and_valgate_floor() {
+    reset_chain_state();
+    eosio::test_env::mock_now_sec() = 1798000000U;
+
+    const eosio::name sys_acct = "eosio"_n;
+    const eosio::name bp1      = "spadebp11111"_n;
+    const eosio::name bp2      = "spadebp22222"_n;
+    const eosio::name bp3      = "spadebp33333"_n;
+    const eosio::name ext1     = "epaceval1111"_n;
+    const eosio::name ext2     = "epaceval2222"_n;
+    const eosio::name user1    = "unstaker1111"_n;
+
+    quantelope_system_contract sys_c(sys_acct, sys_acct);
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.init(0U, SPAX_SYMBOL);
+
+    register_full_pq_producer(sys_c, bp1, 1U);
+    register_full_pq_producer(sys_c, bp2, 2U);
+    register_full_pq_producer(sys_c, bp3, 3U);
+    register_full_pq_producer(sys_c, ext1, 4U);
+    register_full_pq_producer(sys_c, ext2, 5U);
+
+    for (const auto& ep : {ext1, ext2}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(ep);
+        sys_c.setprodgroup(ep, ep, "epace.group"_n);
+    }
+
+    // Bond bp1..3 + ext1 with exact 100,000.0000 SPAX, and ext2 with 200,050.0000 SPAX (live epaceval2222 case!)
+    for (const auto& p : {bp1, bp2, bp3, ext1}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(p);
+        sys_c.delegatebw(p, p, eosio::asset(500000000LL, SPAX_SYMBOL), eosio::asset(500000000LL, SPAX_SYMBOL), false);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext2);
+    sys_c.delegatebw(ext2, ext2, eosio::asset(1000100000LL, SPAX_SYMBOL), eosio::asset(1000400000LL, SPAX_SYMBOL), false);
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.setvalgate(true, 1000000000LL, true, 1U);
+    sys_c.approveprod(bp1, true);
+    sys_c.approveprod(bp2, true);
+    sys_c.approveprod(bp3, true);
+    sys_c.approveprod(ext1, true);
+    sys_c.approveprod(ext2, true);
+    sys_c.switchtosvnn();
+
+    // Active scheduled validator ext1 CANNOT unstake below 100,000.0000 SPAX own-bond!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext1);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.undelegatebw(ext1, ext1, eosio::asset(1LL, SPAX_SYMBOL), eosio::asset(0LL, SPAX_SYMBOL));
+    }, "own-bond"), "active scheduled validator must not unstake below 100,000 SPAX own-bond");
+
+    // Standby approved validator ext2 (200,050 SPAX) CAN unstake excess 100,000 SPAX -> 100,050 SPAX,
+    // but CANNOT drop below 100,000.0000 SPAX while approved!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext2);
+    sys_c.undelegatebw(ext2, ext2, eosio::asset(500000000LL, SPAX_SYMBOL), eosio::asset(500000000LL, SPAX_SYMBOL));
+    voters_table voters(sys_acct, sys_acct.value);
+    eosio::check(voters.get(ext2.value).staked == 1000500000LL, "ext2 remaining stake must be 100,050.0000 SPAX");
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.undelegatebw(ext2, ext2, eosio::asset(500001LL, SPAX_SYMBOL), eosio::asset(0LL, SPAX_SYMBOL));
+    }, "approved or slashed"), "approved standby validator must not unstake below 100,000 SPAX own-bond");
+
+    // Slashing ext1 flips ext1.approved = false and prodmeta[ext1].slashed = true (promoting ext2),
+    // and ext1 MUST STILL BE BLOCKED from unstaking its 100,000 SPAX bond while slashed!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.slashprod(ext1, true);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext1);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.undelegatebw(ext1, ext1, eosio::asset(1LL, SPAX_SYMBOL), eosio::asset(0LL, SPAX_SYMBOL));
+    }, "approved or slashed"), "slashed validator must not unstake below 100,000 SPAX own-bond");
+
+    // If ext2 is slashed while holding a matured pending refund, `refund(ext2)` is frozen until unslashed,
+    // and once unslashed + rmvproducer'd, full unbond succeeds cleanly!
+    eosio::test_env::mock_now_sec() += REFUND_DELAY_SEC + 10U;
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.slashprod(ext2, true);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext2);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.refund(ext2);
+    }, "frozen while slashed"), "slashed validator pending refund must be frozen");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.slashprod(ext2, false);
+    sys_c.rmvproducer(ext2);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext2);
+    sys_c.refund(ext2);
+    sys_c.undelegatebw(ext2, ext2, eosio::asset(500100000LL, SPAX_SYMBOL), eosio::asset(500400000LL, SPAX_SYMBOL));
+    eosio::check(voters.get(ext2.value).staked == 0LL, "deactivated unslashed validator must unbond to 0 after rmvproducer");
+
+    // Reset mock clock baseline for User1 72h timer accumulation checks
+    eosio::test_env::mock_now_sec() = 1798000000U;
+
+    // User1 stakes 1,000 SPAX, votes for bp1, partial-unstakes 400 SPAX, then unstakes remaining 600 SPAX (+100s later)
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(user1);
+    sys_c.delegatebw(user1, user1, eosio::asset(4000000LL, SPAX_SYMBOL), eosio::asset(6000000LL, SPAX_SYMBOL), false);
+    sys_c.voteproducer(user1, eosio::name(0ULL), {bp1});
+    producers_table prods(sys_acct, sys_acct.value);
+    eosio::check(prods.get(bp1.value).total_votes == 10000000ULL, "bp1 must have 1,000.0000 SPAX votes");
+
+    sys_c.undelegatebw(user1, user1, eosio::asset(1500000LL, SPAX_SYMBOL), eosio::asset(2500000LL, SPAX_SYMBOL));
+    eosio::check(prods.get(bp1.value).total_votes == 6000000ULL, "undelegatebw must immediately decrement bp1 votes to 600 SPAX");
+
+    // Early refund before 72h must throw
+    eosio::test_env::mock_now_sec() += 100U;
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.refund(user1);
+    }, "72h"), "early refund before 72h must revert");
+
+    // Second undelegatebw accumulates and resets 72h timer to new now_sec (1798000100) and erases empty delband row
+    sys_c.undelegatebw(user1, user1, eosio::asset(2500000LL, SPAX_SYMBOL), eosio::asset(3500000LL, SPAX_SYMBOL));
+    del_bandwidth_table del_u1(sys_acct, user1.value);
+    eosio::check(del_u1.find(user1.value) == del_u1.end(), "zeroed delband row must be erased");
+    eosio::check(prods.get(bp1.value).total_votes == 0ULL && voters.get(user1.value).staked == 0LL, "votes and staked must reach 0");
+
+    // At 1798000000 + 259200 (100s short of reset timer), refund must STILL revert!
+    eosio::test_env::mock_now_sec() = 1798000000U + REFUND_DELAY_SEC;
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.refund(user1);
+    }, "72h"), "accumulated undelegatebw must reset the 72h unbonding timer");
+
+    // At exact maturity (1798000100 + 259200), refund erases row and transfers exact 1,000.0000 SPAX from eosio.stake -> user1
+    eosio::test_env::mock_now_sec() = 1798000100U + REFUND_DELAY_SEC;
+    eosio::test_env::clear_dispatched_actions();
+    sys_c.refund(user1);
+
+    refunds_table ref_u1(sys_acct, user1.value);
+    eosio::check(ref_u1.find(user1.value) == ref_u1.end(), "refunds row must be erased before inline transfer");
+    eosio::check(eosio::test_env::dispatched_actions().size() == 1U, "refund must emit 1 inline transfer");
+    const auto& act = eosio::test_env::dispatched_actions()[0];
+    eosio::check(
+        act.account == "eosio.token"_n && act.act_name == "transfer"_n &&
+        act.perms.size() == 1U && act.perms[0].actor == "eosio.stake"_n && act.perms[0].permission == "active"_n,
+        "refund must transfer with eosio.stake@active authority"
+    );
+    const auto tr = eosio::unpack<unpacked_transfer>(act.packed_args);
+    eosio::check(
+        tr.from == "eosio.stake"_n && tr.to == user1 &&
+        tr.quantity == eosio::asset(10000000LL, SPAX_SYMBOL) && tr.memo == "unstake",
+        "refund transfer payload mismatch"
+    );
+
+    // Replay of refund must fail (`refund request not found`)
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.refund(user1);
+    }, "not found"), "double refund must revert");
+}
+
+// ----------------------------------------------------------------------------
+// Test 11: On-Chain BLS12-381 G2 Proof-of-Possession (`regpqfinkey2`) & Subgroup / Identity Guards (#15 §2.8)
+// ----------------------------------------------------------------------------
+void test_regpqfinkey2_bls_pop_and_subgroup_guards() {
+    reset_chain_state();
+
+    const eosio::name sys_acct = "eosio"_n;
+    const eosio::name bp1      = "spadebp11111"_n;
+    const eosio::name bp2      = "spadebp22222"_n;
+    const eosio::name bp3      = "spadebp33333"_n;
+    const eosio::name cand     = "newvalcand11"_n;
+
+    quantelope_system_contract sys_c(sys_acct, sys_acct);
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.init(0U, SPAX_SYMBOL);
+
+    register_full_pq_producer(sys_c, bp1, 1U);
+    register_full_pq_producer(sys_c, bp2, 2U);
+    register_full_pq_producer(sys_c, bp3, 3U);
+    for (const auto& p : {bp1, bp2, bp3}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(p);
+        sys_c.delegatebw(p, p, eosio::asset(500000000LL, SPAX_SYMBOL), eosio::asset(500000000LL, SPAX_SYMBOL), false);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.approveprod(bp1, true);
+    sys_c.approveprod(bp2, true);
+    sys_c.approveprod(bp3, true);
+    sys_c.switchtosvnn();
+    sys_c.setvalgate(true, 1000000000LL, true, 1U);
+
+    // Candidate registers block keys
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(cand);
+    sys_c.regproducer(cand, make_classical_key(77U), make_pq_block_key(77U), "https://cand.sp8de.test", 0U);
+
+    const auto bls_pk  = make_bls_pk(77U);
+    const auto bls_pop = make_mock_valid_bls_pop_192b(bls_pk);
+    const auto pq_pk   = make_mldsa_pk(77U);
+    const auto pq_pop  = make_mldsa_sig(77U);
+
+    // 1. Legacy 4-arg `regpqfinkey` without BLS PoP MUST be rejected once `valgate.enforce_validator_bond` is active!
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.regpqfinkey(cand, bls_pk, pq_pk, pq_pop);
+    }, "regpqfinkey2"), "4-arg regpqfinkey without BLS PoP must be blocked when enforce_validator_bond is active");
+
+    // 2. All-zero identity G1 pk or G2 sig MUST be rejected before pairing
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.regpqfinkey2(cand, std::vector<uint8_t>(BLS_G1_AFFINE_BYTES, 0U), bls_pop, pq_pk, pq_pop);
+    }, "identity"), "all-zero G1 identity key must be rejected");
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.regpqfinkey2(cand, bls_pk, std::vector<uint8_t>(BLS_G2_AFFINE_BYTES, 0U), pq_pk, pq_pop);
+    }, "identity"), "all-zero G2 identity PoP must be rejected");
+
+    // 3. Non-subgroup torsion G1 or G2 points ([r]P != O) MUST be rejected
+    eosio::test_intrinsics_state::bls_g1_subgroup_should_fail() = true;
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.regpqfinkey2(cand, bls_pk, bls_pop, pq_pk, pq_pop);
+    }, "subgroup"), "non-subgroup G1 point must be rejected");
+    eosio::test_intrinsics_state::bls_g1_subgroup_should_fail() = false;
+
+    eosio::test_intrinsics_state::bls_g2_subgroup_should_fail() = true;
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.regpqfinkey2(cand, bls_pk, bls_pop, pq_pk, pq_pop);
+    }, "subgroup"), "non-subgroup G2 point must be rejected");
+    eosio::test_intrinsics_state::bls_g2_subgroup_should_fail() = false;
+
+    // 4. Forged / 1-bit flipped BLS PoP MUST fail pairing check
+    auto forged_pop = bls_pop;
+    forged_pop[0] ^= 0x01U;
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.regpqfinkey2(cand, bls_pk, forged_pop, pq_pk, pq_pop);
+    }, "pairing"), "forged BLS PoP must fail pairing verification");
+
+    // 5. Valid 192B BLS PoP + 3309B ML-DSA-65 PoP succeeds!
+    const uint32_t pair_before = eosio::test_intrinsics_state::bls_pairing_calls();
+    sys_c.regpqfinkey2(cand, bls_pk, bls_pop, pq_pk, pq_pop);
+    eosio::check(eosio::test_intrinsics_state::bls_pairing_calls() == pair_before + 1U, "bls_pairing must execute");
+    producers_table prods(sys_acct, sys_acct.value);
+    const auto& row = prods.get(cand.value);
+    eosio::check(row.has_pq_finkey && row.finalizer_bls_96b == bls_pk && row.pq_raw_pk_1952b == pq_pk,
+                 "regpqfinkey2 must persist verified BLS + ML-DSA-65 finalizer keys");
+}
+
 } // namespace
 
 int main() {
@@ -940,6 +1383,10 @@ int main() {
     std::cout << "[PASS] test_high01_delegatebw_vote_sync_and_med06_regfinkey_pq_gate\n";
     test_wave1_validator_bond_group_cap_and_slashing();
     std::cout << "[PASS] test_wave1_validator_bond_group_cap_and_slashing\n";
-    std::cout << "ALL 9 quantelope_system HOST TESTS PASSED.\n";
+    test_undelegatebw_72h_refund_and_valgate_floor();
+    std::cout << "[PASS] test_undelegatebw_72h_refund_and_valgate_floor\n";
+    test_regpqfinkey2_bls_pop_and_subgroup_guards();
+    std::cout << "[PASS] test_regpqfinkey2_bls_pop_and_subgroup_guards\n";
+    std::cout << "ALL 11 quantelope_system HOST TESTS PASSED.\n";
     return 0;
 }

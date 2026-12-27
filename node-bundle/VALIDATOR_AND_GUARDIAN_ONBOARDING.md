@@ -11,84 +11,98 @@ and guardianship to a **multi-operator external validator and threshold-guardian
 
 ## Track A — External Block Producer (Validator) Onboarding
 
-### 1. Prerequisites & Validator Account Provisioning
+### 1. Prerequisites, P2P Connectivity & `100,000.0000 SPAX` Own-Bond
 - Linux x86_64 host (4+ vCPU, 4+ GB RAM, 40+ GB NVMe/SSD) with Docker Compose v2.
-- Synced `quantelope-node:v1.2.2-pqc` observer node (see `./README.md`) at
-  `head_block_num` within `<= 3` blocks of `https://rpc-testnet.sp8de.com/v1/chain/get_info`.
-  - **Public P2P Mesh (`p2p-testnet.sp8de.com` via Cloudflare Tunnel TCP):** External nodes without a private mesh share can connect over TLS via `cloudflared access tcp --hostname p2p-testnet.sp8de.com --url 127.0.0.1:19876` and set `p2p-peer-address = 127.0.0.1:19876` in `config.ini` (both `p2p-testnet.sp8de.com` and the Tailscale seed run with `--vote-threads` enabled so Dual-QC finalizer votes propagate bi-directionally; if you place your own local non-producing relay/observer node in front of a validator, pass `--vote-threads=2` on that relay too because `nodeos` defaults `vote-threads` to `0` on non-producer nodes and drops P2P finalizer votes otherwise).
+- Synced `quantelope-node:v1.2.2-pqc` node at `head_block_num` within `<= 3` blocks of
+  `https://rpc-testnet.sp8de.com/v1/chain/get_info`.
+  - **Public P2P Mesh (`p2p-testnet.sp8de.com` via Cloudflare Tunnel TCP):**
+    Run `cloudflared access tcp --hostname p2p-testnet.sp8de.com --url 127.0.0.1:19876`.
+    - **Docker Bridge vs Host Networking Note:** If your `quantelope-node` container runs
+      with `--network host`, set `p2p-peer-address = 127.0.0.1:19876`. If your container
+      runs on Docker's default bridge network (`172.17.0.0/16`), `127.0.0.1` inside the
+      container refers to the container itself — bind `cloudflared` to the Docker bridge
+      gateway (`--url 172.17.0.1:19876`, allowing `ufw allow in on docker0 to any port 19876 proto tcp`)
+      and set `p2p-peer-address = 172.17.0.1:19876` (or run `cloudflared` as a sidecar
+      service in the same `docker-compose.yml` network).
+    - **Local Relay Vote Propagation (`--vote-threads`):** Both SP8DE public relays run
+      with `--vote-threads` enabled so Dual-QC finalizer votes propagate bi-directionally.
+      If you place your own non-producing relay/observer node in front of your validator,
+      pass `--vote-threads=2` on that relay (`nodeos` defaults `vote-threads = 0` on
+      non-producers and drops P2P finalizer votes otherwise).
 - **Hybrid threshold-2 (`K1 + ML-DSA-65`) validator account (`12` chars `[a-z1-5]{12}`) + `100,000.0000 SPAX` Validator Own-Bond (`valgate`):**
-  - Per `R-09` Faucet Sybil hardening, unauthenticated Faucet calls cap grants at the
-    `player` tier (`5,000.0000 SPAX` + `50.0000 SPAX` delegated CPU/NET).
-  - Live `eosio::valgate` and `qrandom.para::bpgate` enforce **`>= 100,000.0000 SPAX`** validator own-bond (`eosio::voters[producer].staked + qrandom.para::stakerdivs(producer)[producer].staked_spax >= 1,000,000,000`) and `max_validators_per_group = 1` per `operator_group_id`. Create your hybrid threshold-2 account via Faucet (`regproducer` + `regpqfinkey` + `setprodgroup` work immediately with `50.0000 SPAX` bandwidth), and request operator testnet bond delegation (`100,000.0000 SPAX`) or self-stake `>= 100,000.0000 SPAX` prior to `eosio::approveprod`.
+  - Live `eosio::valgate` and `qrandom.para::bpgate` enforce **`>= 100,000.0000 SPAX`**
+    validator own-bond (`eosio::voters[producer].staked + qrandom.para::stakerdivs(producer)[producer].staked_spax >= 1,000,000,000`)
+    and `max_validators_per_group = 1` per `operator_group_id`.
+  - **72-Hour Unstaking (`eosio::undelegatebw` + `eosio::refund`):** Excess CPU/NET stake
+    above `100,000.0000 SPAX` (or full stake on unapproved, unslashed accounts) can be
+    unstaked at any time via `eosio::undelegatebw(from, receiver, unstake_net_quantity, unstake_cpu_quantity)`
+    and claimed after `72 hours` (`259,200 s`) via `eosio::refund(owner)`. Any **approved
+    or slashed** validator (`producers.approved` or `prodmeta.slashed`) cannot unbond
+    below the `100,000.0000 SPAX` `valgate` floor (and pending `refund` payouts are frozen
+    while `slashed`); full unbonding below `100,000.0000 SPAX` requires `eosio::rmvproducer`
+    (or `approveprod(producer, false)` while unslashed) followed by the `72-hour` refund delay
+    *(keep `>= 1.0000 SPAX` CPU/NET staked when self-paying transaction bandwidth so your
+    account retains NET/CPU quota for `undelegatebw` and the subsequent `eosio::refund` call)*.
 
-### 2. Generate Local Hybrid Block-Signing & Catalysis PQ-Finalizer Keys
-Generate all keys **locally on your validator host** (`--network none`). Live `eosio`
-(`contracts/quantelope_system/`, `code_hash = 82bac867…`) requires:
-1. **Classical K1 block-signing key** (`PUB_K1_...` / `EOS...`)
-2. **ML-DSA-65 post-quantum block-signing key** (`PUB_MLDSA65_...`, curve tag `3`, 32-byte seed `0600`)
-3. **BLS12-381 Catalysis finalizer key** (`96-byte` raw G1 affine public key + PoP)
-4. **ML-DSA-65 Catalysis PQ-finalizer key + on-chain FIPS-204 PoP** (`1,952-byte` raw pk + `3,309-byte` `pq_pop_sig_3309b`)
+### 2. One-Shot Offline Validator Key Generation (`sp8de_validator_keygen.py`)
+Generate all 4 validator keys locally (`--network none`) in a single command with zero
+private keys printed to stdout (`HR-01`):
+1. **Classical K1 block-signing key** (`bp_block_k1.wif`, `0600`)
+2. **ML-DSA-65 post-quantum block-signing seed** (`bp_block_pq.seed`, `0600`)
+3. **BLS12-381 Catalysis finalizer key + G2 PoP** (`bp_finalizer_bls.key`, `0600` -> `96B` `finalizer_bls_96b` + `192B` `bls_pop_192b`)
+4. **ML-DSA-65 Catalysis PQ-finalizer seed + FIPS-204 PoP** (`pq_finalizer.seed`, `0600` -> `1,952B` `pq_raw_pk_1952b` + `3,309B` `pq_pop_sig_3309b`)
 
 ```bash
-# 1. Classical K1 block-signing keypair
-docker run --rm --network none --entrypoint cleos quantelope-node:v1.2.2-pqc create key --to-console
-
-# 2. ML-DSA-65 block-signing seed (0600) + PUB_MLDSA65_... public key
-python3 ../consumer/infra/testnet/hybrid_pq_signing.py --create-seed ./bp_block_pq.seed
-
-# 3. Catalysis 1.0s BLS12-381 finalizer keypair (extract 96-byte raw G1 affine pubkey hex)
-docker run --rm --network none --entrypoint spring-util quantelope-node:v1.2.2-pqc bls create key --to-console
-
-# 4. Catalysis ML-DSA-65 PQ-finalizer key + 3309-byte PoP bound to your 64-bit Antelope account integer:
-#    Preimage verified by eosio::regpqfinkey (quantelope_system.cpp:546-567):
-#      SHA256("QUANTELOPE_PQFIN_POP_V1" || LE64(producer.value) || pq_raw_pk_1952b)
-#      with FIPS-204 context "sp8de.qc.pop:v1"
-PRODUCER_U64=$(python3 -c '
-from infra.testnet.antelope_tx_signer import pack_name
-import struct
-print(struct.unpack("<Q", pack_name("yourbpacct11"))[0])
-')
-docker run --rm --network none -v "$PWD:/keys" --entrypoint quantelope-pqc \
-  quantelope-node:v1.2.2-pqc pqc create-key \
-  --seal-file /keys/pq_finalizer.seed \
-  --finalizer-u64 "$PRODUCER_U64"
+python3 ./sp8de_validator_keygen.py \
+  --producer yourbpacct11 \
+  --operator-group yourop.grp \
+  --url https://validator.example.org \
+  --out-dir ./bp-keys
 ```
 
-Configure both block-signing providers and finalizer providers in your local `config.ini`
-(`0600` files, never `eosio::producer_api_plugin`, never `enable-stale-production = true`):
-```ini
-producer-name = yourbpacct11
-signature-provider = <PUB_K1_...>=KEY:<5K_WIF...>
-signature-provider = <PUB_MLDSA65_...>=FILE:/run/quantelope-bp-keys/bp_block_pq.seed
-signature-provider = <PUB_BLS_...>=KEY:<PVT_BLS_...>
-pq-finalizer-provider = <PUB_BLS_...>=FILE:/run/quantelope-bp-keys/pq_finalizer.seed
-```
+This creates:
+- `./bp-keys/validator_registration.json` (`0644`, **public-only** ready-to-push JSON payloads for `eosio::regproducer`, `eosio::setprodgroup`, and `eosio::regpqfinkey2`), and
+- `./bp-keys/validator_producer.ini` (`0600`, containing your 4 `signature-provider` / `pq-finalizer-provider` lines).
 
-### 3. Register Producer, Operator Group & PQ Finalizer On-Chain (`eosio` `82bac867…`)
-Push actions signed with your validator account's hybrid `K1 + ML-DSA-65` `@active` authority:
+> **CRITICAL — Antelope Appbase `--config` Replacement Semantics:**
+> Never pass `--config=/keys/validator_producer.ini` to `nodeos`! In Antelope `appbase`,
+> `--config=<file>` **replaces** `config.ini` rather than merging an overlay (causing
+> `nodeos` to miss `chain_plugin`, P2P peers, and features). Always **append**
+> `validator_producer.ini` into your node's main `data/config.ini` (`chmod 600 data/config.ini`)
+> and mount `./bp-keys:/run/quantelope-bp-keys:ro` into the container:
+> ```ini
+> producer-name = yourbpacct11
+> signature-provider = <PUB_K1_...>=KEY:<5K_WIF...>
+> signature-provider = <PUB_MLDSA65_...>=FILE:/run/quantelope-bp-keys/bp_block_pq.seed
+> signature-provider = <PUB_BLS_...>=KEY:<PVT_BLS_...>
+> pq-finalizer-provider = <PUB_BLS_...>=FILE:/run/quantelope-bp-keys/pq_finalizer.seed
+> ```
+> *(Never enable `eosio::producer_api_plugin` or `enable-stale-production = true`.)*
 
-| Step | Contract :: Action | Exact ABI Fields (`contracts/quantelope_system/quantelope_system.abi`) |
+### 3. Register Producer, Operator Group & Dual-PoP Finalizer Keys On-Chain (`eosio`)
+Push the actions generated in `./bp-keys/validator_registration.json` signed with your
+validator account's hybrid `K1 + ML-DSA-65` `@active` authority:
+
+| Step | Contract :: Action | Exact ABI Fields (`quantelope_system.abi`) |
 |---|---|---|
-| **1** | `eosio::regproducer` | `{ "producer": "yourbpacct11", "classical_key": "PUB_K1_...", "pq_block_key": "PUB_MLDSA65_...", "url": "https://...", "location": 0 }` |
-| **2** | `eosio::setprodgroup` | `{ "caller": "yourbpacct11", "producer": "yourbpacct11", "operator_group_id": "yourop.grp" }` *(tags single-host/operator correlation group before approval; `valgate` caps active finalizers to `max_validators_per_group = 1` so one host reboot never stalls network finality)* |
-| **3** | `eosio::regpqfinkey` | `{ "producer": "yourbpacct11", "finalizer_bls_96b": "<192-hex>", "pq_raw_pk_1952b": "<3904-hex>", "pq_pop_sig_3309b": "<6618-hex>" }` *(Note: `regfinkey` is legacy pre-Catalysis only and rejects once PQ finalizers are active; `regprod2` and `actfinkey` do not exist.)* |
-| **4** | `qrandom.para::setbpcomm` | `{ "bp_account": "yourbpacct11", "commission_bps": 2000 }` *(optional; `0..5000` bps on `bp_stake:<bp>` backers. Both `eosio::voters[bp].staked` and self-staked `bp_stake:<yourbpacct11>` count toward the `100,000.0000 SPAX` own-bond, and `claimbprew(yourbpacct11, yourbpacct11)` in `qrandom.para` `6566baa0…` atomically settles and claims **both** `commission_bps` and any self-staked dividend)* |
-| **5** | `eosio::approveprod` *(Operator)* | Submit your account name and public registration txids to testnet operators. Once sync health and `>= 100,000.0000 SPAX` own-bond are confirmed, `eosio::approveprod(yourbpacct11, true)` **automatically invokes `push_schedules_internal`** (`set_finalizers` + `set_proposed_producers_ex`) in the same transaction. |
-
-### 4. Finality Quorum, Correlated-Host Safety & Rewards
-- **Catalysis Dual-QC BFT Safety:** Finality requires `> 2/3` finalizer weight (`threshold = floor(2 * sum_w / 3) + 1` for `N >= 4`). Two conflicting finalized chains are impossible unless `> 1/3` of finalizer weight equivocates. If a network partition or correlated host outage drops `>= 1/3` of active finalizers simultaneously, block production continues speculatively while `last_irreversible_block_num` pauses cleanly until quorum reconnects. **When onboarding multiple VMs running on a single physical host, coordinate phased admission (`1` VM first, then weighted/multi-host expansion) so a single host reboot cannot stall network finality.**
-- **Rewards (`45%` BP + `SPAX` Staker Pool):** Settled automatically every **6 hours** via `sp8de-tokenomics-epoch.timer` (`syncbpstats2` weighting blocks produced + Dual-QC finality participation, `qc_weight_bps = 5000`, + `distribute`). Claim via `qrandom.para::claimbprew(yourbpacct11, yourbpacct11)`.
+| **1** | `eosio::regproducer` | `{ "producer": "yourbpacct11", "classical_key": "EOS...", "pq_block_key": "PUB_MLDSA65_...", "url": "https://...", "location": 0 }` |
+| **2** | `eosio::setprodgroup` | `{ "caller": "yourbpacct11", "producer": "yourbpacct11", "operator_group_id": "yourop.grp" }` *(tags single-host/operator correlation group before approval; `valgate` caps active finalizers to `max_validators_per_group = 1`)* |
+| **3** | `eosio::regpqfinkey2` | `{ "producer": "yourbpacct11", "finalizer_bls_96b": "<192-hex>", "bls_pop_192b": "<384-hex>", "pq_raw_pk_1952b": "<3904-hex>", "pq_pop_sig_3309b": "<6618-hex>" }` *(verifies **both** BLS12-381 G2 Proof-of-Possession via `bls_pairing` under `BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_` **and** FIPS-204 `ML-DSA-65` PoP via `assert_mldsa65` on-chain!)* |
+| **4** | `qrandom.para::setbpcomm` | `{ "bp_account": "yourbpacct11", "commission_bps": 2000 }` *(optional; `0..5000` bps on `bp_stake:<bp>` backers)* |
+| **5** | `eosio::approveprod` *(Operator)* | Submit your account name and public registration txids to testnet operators. Once sync health and `>= 100,000.0000 SPAX` own-bond are confirmed, `eosio::approveprod(yourbpacct11, true)` atomically updates the active producer schedule and Dual-QC finalizer policy. |
 
 ---
 
 ## Track B — External Threshold Guardian Onboarding (`ML-KEM-768` & `50,000 SPAX` Bond)
 
-### 1. Prerequisites & `50,000.0000 SPAX` Guardian Bond (`spaxgate`)
-- Always-on Linux host (`x86_64` or `ARM64`, 2+ GB RAM) with distinct `operator_group_id`.
-- Hybrid threshold-2 (`K1 + ML-DSA-65`) guardian account.
-- **`50,000.0000 SPAX` Bond Gate:** Both `spade.l1g` (`contracts/l1guardian/`, `code_hash = 7aeb68c1…`) and `qrandom.para::spaxgate` (`enforce_guardian_spax_bond = 1`, `min_guardian_spax_units = 500,000,000`) require **`>= 50,000.0000 SPAX`** bonded in `spade.l1g::guardians` (`status == ACTIVE`) before `qrandom.para::ackticket` or `guardrewards` payouts are accepted.
-
-### 2. Live Per-Ticket `(n = 5, t = 3)` `La Fortuna` Committees & Auto-Liveness Exclusion (`qrandom.para` `6566baa0…`, `Issue #12`)
-- Live `qrandom.para::guardcfg` (`enable_rotating_committees = 1, committee_size_n = 5, ack_quorum = 5, max_per_operator_group = 2, miss_exclude_threshold = 3, exclusion_cooldown_sec = 300`) selects a race-free deterministic `n = 5` committee per ticket via `SP8DE_GUARD_COMM_V1` (`t = 3` recovery threshold), recording each ticket's committee in `qrandom.para::tktcommittee`.
-- Expired `PENDING_VERIFY` tickets (`30 s` V4 ack window) are swept automatically on `committkt3`/`committkt4` (or `sweepguardlv`), auto-excluding any guardian after `3` consecutive missed acks (`guardhb(guardian)` clears exclusion immediately upon recovery), while epoch `10%` `guardrewards` distribute pro-rata by `guardmeta.epoch_acks`.
-- External guardians can now enroll directly (`qrandom.para::regvalidator` + `setvalkey` + `setguardgrp`) without turning `5/5` into a `6/6` single-point-of-failure quorum.
+1. **Bond Gate (`50,000.0000 SPAX`):** Both `spade.l1g` and `qrandom.para::spaxgate`
+   require `>= 50,000.0000 SPAX` bonded in `spade.l1g::guardians` (`status == ACTIVE`).
+2. **Guardian Daemon Enrollment & `ackticket` Loop (`guardian-packet`):**
+   - Configure `guardian_config.json` with `"account_key_file": "/path/to/account_k1.wif"`
+     (file-based `0600` K1 custody — no `keosd` required) and `"pq_seed_file": "/path/to/account_pq.seed"`.
+   - Generate your sealed `ML-KEM-768` keypair (`0600`), register `qrandom.para::setvalkey(validator, 1, ek_1184b)`,
+     and start `guardian_ack_service.py`.
+   - Live `qrandom.para::guardcfg` (`committee_size_n = 5, ack_quorum = 5, max_per_operator_group = 2`)
+     rotates enrolled guardians deterministically per ticket via `SP8DE_GUARD_COMM_V1`
+     into `qrandom.para::tktcommittee`, distributing the `10%` `QRC` guardian waterfall
+     pro-rata by `guardmeta.epoch_acks`.

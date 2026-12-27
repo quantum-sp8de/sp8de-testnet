@@ -136,6 +136,196 @@ int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
     return total;
 }
 
+// BLS12-381 prime subgroup order r = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001 (32B LE)
+static constexpr uint8_t BLS_SCALAR_R_LE_32B[32] = {
+    0x01U, 0x00U, 0x00U, 0x00U, 0xFFU, 0xFFU, 0xFFU, 0xFFU,
+    0xFEU, 0x5BU, 0xFEU, 0xFFU, 0x02U, 0xA4U, 0xBDU, 0x53U,
+    0x05U, 0xD8U, 0xA1U, 0x09U, 0x08U, 0xD8U, 0x39U, 0x33U,
+    0x48U, 0x7DU, 0x9DU, 0x29U, 0x53U, 0xA7U, 0xEDU, 0x73U
+};
+
+// -G1 = g1::one().negate().toAffineBytesLE(from_mont::yes) (96B LE: x_G || (p - y_G))
+static constexpr uint8_t NEG_G1_ONE_AFFINE_LE[96] = {
+    0xBBU, 0xC6U, 0x22U, 0xDBU, 0x0AU, 0xF0U, 0x3AU, 0xFBU,
+    0xEFU, 0x1AU, 0x7AU, 0xF9U, 0x3FU, 0xE8U, 0x55U, 0x6CU,
+    0x58U, 0xACU, 0x1BU, 0x17U, 0x3FU, 0x3AU, 0x4EU, 0xA1U,
+    0x05U, 0xB9U, 0x74U, 0x97U, 0x4FU, 0x8CU, 0x68U, 0xC3U,
+    0x0FU, 0xACU, 0xA9U, 0x4FU, 0x8CU, 0x63U, 0x95U, 0x26U,
+    0x94U, 0xD7U, 0x97U, 0x31U, 0xA7U, 0xD3U, 0xF1U, 0x17U,
+    0xCAU, 0xC2U, 0x39U, 0xB9U, 0xD6U, 0xDCU, 0x54U, 0xADU,
+    0x1BU, 0x75U, 0xCBU, 0x0EU, 0xBAU, 0x38U, 0x6FU, 0x4EU,
+    0x36U, 0x42U, 0xACU, 0xCAU, 0xD5U, 0xB9U, 0x55U, 0x66U,
+    0xC9U, 0x07U, 0xB5U, 0x1DU, 0xEFU, 0x6AU, 0x81U, 0x67U,
+    0xF2U, 0x21U, 0x2EU, 0xCFU, 0xC8U, 0x76U, 0x7DU, 0xAAU,
+    0xA8U, 0x45U, 0xD5U, 0x55U, 0x68U, 0x1DU, 0x4DU, 0x11U
+};
+
+bool is_all_zero(const uint8_t* ptr, size_t len) noexcept {
+    uint8_t acc = 0U;
+    for (size_t i = 0U; i < len; ++i) {
+        acc |= ptr[i];
+    }
+    return acc == 0U;
+}
+
+// Verifies Antelope Spring `bls12_381::pop_verify` (`spring-util bls create key` / `create pop`)
+// on-chain using `BLS_PRIMITIVES2` WASM32 host intrinsics:
+//   1. Non-identity check on G1 `finalizer_bls_96b` and G2 `bls_pop_192b`
+//   2. On-curve & prime-order r-subgroup check: `[r]pk == O_G1` and `[r]sig == O_G2`
+//   3. Hash-to-G2 (`BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_`, `msg = finalizer_bls_96b`)
+//   4. Pairing check: `e(-G1, sig) * e(pk, H_pop(pk)) == 1_GT`
+void verify_bls_pop_onchain(
+    const std::vector<uint8_t>& finalizer_bls_96b,
+    const std::vector<uint8_t>& bls_pop_192b
+) {
+    eosio::check(finalizer_bls_96b.size() == BLS_G1_AFFINE_BYTES, "finalizer BLS key must be 96 bytes");
+    eosio::check(bls_pop_192b.size() == BLS_G2_AFFINE_BYTES, "BLS PoP signature must be 192 bytes");
+    eosio::check(!is_all_zero(finalizer_bls_96b.data(), BLS_G1_AFFINE_BYTES),
+                 "BLS finalizer key cannot be identity point");
+    eosio::check(!is_all_zero(bls_pop_192b.data(), BLS_G2_AFFINE_BYTES),
+                 "BLS PoP signature cannot be identity point");
+
+    // 1. Validate on-curve and prime-order subgroup membership ([r]P == O)
+    uint8_t sub_g1[BLS_G1_AFFINE_BYTES] = {0U};
+    const int32_t rc_sub_g1 = eosio::intrinsics::env_bls_g1_weighted_sum(
+        reinterpret_cast<const char*>(finalizer_bls_96b.data()),
+        static_cast<uint32_t>(BLS_G1_AFFINE_BYTES),
+        reinterpret_cast<const char*>(BLS_SCALAR_R_LE_32B),
+        32U,
+        1U,
+        reinterpret_cast<char*>(sub_g1),
+        static_cast<uint32_t>(BLS_G1_AFFINE_BYTES)
+    );
+    eosio::check(
+        rc_sub_g1 == 0 && is_all_zero(sub_g1, BLS_G1_AFFINE_BYTES),
+        "BLS finalizer key failed on-curve or prime-order subgroup check"
+    );
+
+    uint8_t sub_g2[BLS_G2_AFFINE_BYTES] = {0U};
+    const int32_t rc_sub_g2 = eosio::intrinsics::env_bls_g2_weighted_sum(
+        reinterpret_cast<const char*>(bls_pop_192b.data()),
+        static_cast<uint32_t>(BLS_G2_AFFINE_BYTES),
+        reinterpret_cast<const char*>(BLS_SCALAR_R_LE_32B),
+        32U,
+        1U,
+        reinterpret_cast<char*>(sub_g2),
+        static_cast<uint32_t>(BLS_G2_AFFINE_BYTES)
+    );
+    eosio::check(
+        rc_sub_g2 == 0 && is_all_zero(sub_g2, BLS_G2_AFFINE_BYTES),
+        "BLS PoP signature failed on-curve or prime-order subgroup check"
+    );
+
+    // 2. RFC 9380 expand_message_xmd(SHA-256, msg = finalizer_bls_96b, DST = POP_CIPHERSUITE_ID, 256)
+    static constexpr char   BLS_POP_DST[44] = "BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_";
+    static constexpr size_t BLS_POP_DST_LEN = 43U;
+
+    uint8_t b0_in[64U + BLS_G1_AFFINE_BYTES + 3U + BLS_POP_DST_LEN + 1U] = {0U};
+    std::memcpy(b0_in + 64U, finalizer_bls_96b.data(), BLS_G1_AFFINE_BYTES);
+    b0_in[64U + BLS_G1_AFFINE_BYTES + 0U] = 0x01U; // 256 >> 8
+    b0_in[64U + BLS_G1_AFFINE_BYTES + 1U] = 0x00U; // 256 & 0xFF
+    b0_in[64U + BLS_G1_AFFINE_BYTES + 2U] = 0x00U;
+    std::memcpy(b0_in + 64U + BLS_G1_AFFINE_BYTES + 3U, BLS_POP_DST, BLS_POP_DST_LEN);
+    b0_in[64U + BLS_G1_AFFINE_BYTES + 3U + BLS_POP_DST_LEN] = static_cast<uint8_t>(BLS_POP_DST_LEN);
+
+    const eosio::checksum256 b0 = eosio::sha256(
+        reinterpret_cast<const char*>(b0_in),
+        static_cast<uint32_t>(sizeof(b0_in))
+    );
+
+    uint8_t uniform_bytes[256] = {0U};
+    uint8_t prev_bi[32]        = {0U};
+    for (unsigned i = 1U; i <= 8U; ++i) {
+        uint8_t bi_in[32U + 1U + BLS_POP_DST_LEN + 1U];
+        for (size_t j = 0U; j < 32U; ++j) {
+            bi_in[j] = static_cast<uint8_t>(b0.bytes[j] ^ prev_bi[j]);
+        }
+        bi_in[32U] = static_cast<uint8_t>(i);
+        std::memcpy(bi_in + 33U, BLS_POP_DST, BLS_POP_DST_LEN);
+        bi_in[33U + BLS_POP_DST_LEN] = static_cast<uint8_t>(BLS_POP_DST_LEN);
+
+        const eosio::checksum256 bi = eosio::sha256(
+            reinterpret_cast<const char*>(bi_in),
+            static_cast<uint32_t>(sizeof(bi_in))
+        );
+        std::memcpy(prev_bi, bi.bytes.data(), 32U);
+        std::memcpy(uniform_bytes + (i - 1U) * 32U, bi.bytes.data(), 32U);
+    }
+
+    // 3. Reduce 4x 64B big-endian chunks mod p via `bls_fp_mod` (which consumes 64B little-endian)
+    uint8_t fp_elems[4][48] = {};
+    for (size_t k = 0U; k < 4U; ++k) {
+        uint8_t le_64[64];
+        for (size_t j = 0U; j < 64U; ++j) {
+            le_64[j] = uniform_bytes[k * 64U + (63U - j)];
+        }
+        const int32_t rc_mod = eosio::intrinsics::env_bls_fp_mod(
+            reinterpret_cast<const char*>(le_64),
+            64U,
+            reinterpret_cast<char*>(fp_elems[k]),
+            48U
+        );
+        eosio::check(rc_mod == 0, "bls_fp_mod failed during BLS PoP hash-to-field");
+    }
+
+    // 4. Map u0 = (fp0, fp1) and u1 = (fp2, fp3) to G2 and add: H(msg) = map(u0) + map(u1)
+    uint8_t fp2_u0[96];
+    uint8_t fp2_u1[96];
+    std::memcpy(fp2_u0, fp_elems[0], 48U);
+    std::memcpy(fp2_u0 + 48U, fp_elems[1], 48U);
+    std::memcpy(fp2_u1, fp_elems[2], 48U);
+    std::memcpy(fp2_u1 + 48U, fp_elems[3], 48U);
+
+    uint8_t g2_p[BLS_G2_AFFINE_BYTES];
+    uint8_t g2_q[BLS_G2_AFFINE_BYTES];
+    uint8_t hashed_g2[BLS_G2_AFFINE_BYTES];
+    eosio::check(
+        eosio::intrinsics::env_bls_g2_map(
+            reinterpret_cast<const char*>(fp2_u0), 96U,
+            reinterpret_cast<char*>(g2_p), static_cast<uint32_t>(BLS_G2_AFFINE_BYTES)
+        ) == 0,
+        "bls_g2_map(u0) failed"
+    );
+    eosio::check(
+        eosio::intrinsics::env_bls_g2_map(
+            reinterpret_cast<const char*>(fp2_u1), 96U,
+            reinterpret_cast<char*>(g2_q), static_cast<uint32_t>(BLS_G2_AFFINE_BYTES)
+        ) == 0,
+        "bls_g2_map(u1) failed"
+    );
+    eosio::check(
+        eosio::intrinsics::env_bls_g2_add(
+            reinterpret_cast<const char*>(g2_p), static_cast<uint32_t>(BLS_G2_AFFINE_BYTES),
+            reinterpret_cast<const char*>(g2_q), static_cast<uint32_t>(BLS_G2_AFFINE_BYTES),
+            reinterpret_cast<char*>(hashed_g2), static_cast<uint32_t>(BLS_G2_AFFINE_BYTES)
+        ) == 0,
+        "bls_g2_add failed"
+    );
+
+    // 5. Multi-pairing check: e(-G1, sig) * e(pk, hashed_g2) == 1_GT
+    uint8_t g1_pairs[2U * BLS_G1_AFFINE_BYTES];
+    uint8_t g2_pairs[2U * BLS_G2_AFFINE_BYTES];
+    std::memcpy(g1_pairs, NEG_G1_ONE_AFFINE_LE, BLS_G1_AFFINE_BYTES);
+    std::memcpy(g1_pairs + BLS_G1_AFFINE_BYTES, finalizer_bls_96b.data(), BLS_G1_AFFINE_BYTES);
+    std::memcpy(g2_pairs, bls_pop_192b.data(), BLS_G2_AFFINE_BYTES);
+    std::memcpy(g2_pairs + BLS_G2_AFFINE_BYTES, hashed_g2, BLS_G2_AFFINE_BYTES);
+
+    uint8_t gt_out[576] = {0U};
+    const int32_t rc_pair = eosio::intrinsics::env_bls_pairing(
+        reinterpret_cast<const char*>(g1_pairs),
+        static_cast<uint32_t>(sizeof(g1_pairs)),
+        reinterpret_cast<const char*>(g2_pairs),
+        static_cast<uint32_t>(sizeof(g2_pairs)),
+        2U,
+        reinterpret_cast<char*>(gt_out),
+        576U
+    );
+    eosio::check(
+        rc_pair == 0 && gt_out[0] == 1U && is_all_zero(gt_out + 1U, 575U),
+        "BLS12-381 Proof-of-Possession pairing verification failed"
+    );
+}
+
 } // namespace
 
 void quantelope_system_contract::activate(eosio::checksum256 feature_digest) {
@@ -422,6 +612,199 @@ void quantelope_system_contract::delegatebw(
     }
 }
 
+void quantelope_system_contract::undelegatebw(
+    eosio::name  from,
+    eosio::name  receiver,
+    eosio::asset unstake_net_quantity,
+    eosio::asset unstake_cpu_quantity
+) {
+    eosio::require_auth(from);
+    eosio::check(from != get_self(), "eosio system account cannot undelegatebw");
+    eosio::check(eosio::is_account(receiver), "receiver account does not exist");
+
+    global_state_singleton g_sgt(get_self(), get_self().value);
+    const eosio::symbol active_sym = g_sgt.exists() ? g_sgt.get().core_symbol : SPAX_SYMBOL;
+    eosio::check(
+        unstake_net_quantity.is_valid() && unstake_cpu_quantity.is_valid(),
+        "invalid unstake asset"
+    );
+    eosio::check(
+        unstake_net_quantity.symbol == active_sym && unstake_cpu_quantity.symbol == active_sym,
+        "unstake quantity symbol mismatch with core_symbol"
+    );
+    eosio::check(
+        unstake_net_quantity.amount >= 0LL && unstake_cpu_quantity.amount >= 0LL,
+        "cannot unstake negative amount"
+    );
+    eosio::check(
+        unstake_net_quantity.amount <= eosio::asset::max_amount - unstake_cpu_quantity.amount,
+        "unstake amount overflow"
+    );
+    const int64_t total_unstake = unstake_net_quantity.amount + unstake_cpu_quantity.amount;
+    eosio::check(total_unstake > 0LL, "must unstake a positive amount");
+
+    del_bandwidth_table del_tbl(get_self(), from.value);
+    auto dit = del_tbl.find(receiver.value);
+    eosio::check(dit != del_tbl.end(), "no delegated bandwidth found from caller to receiver");
+    eosio::check(
+        dit->net_weight.symbol == active_sym && dit->cpu_weight.symbol == active_sym,
+        "delegated bandwidth symbol mismatch"
+    );
+    eosio::check(unstake_net_quantity.amount <= dit->net_weight.amount, "cannot unstake more NET than delegated");
+    eosio::check(unstake_cpu_quantity.amount <= dit->cpu_weight.amount, "cannot unstake more CPU than delegated");
+
+    voters_table voters(get_self(), get_self().value);
+    auto vit = voters.find(from.value);
+    eosio::check(vit != voters.end() && vit->staked >= total_unstake, "voter staked balance underflow");
+
+    // Enforce validator own-bond floor (`valgate.min_validator_spax_units`) BEFORE any mutation
+    // on any producer that is approved (`producers.approved`) OR slashed (`prodmeta.slashed`).
+    // Full exit below the 100k SPAX floor requires `rmvproducer` / `approveprod(p, false)` while unslashed + 72h `refund`.
+    valgate_singleton vg_sgt(get_self(), get_self().value);
+    const auto vg = vg_sgt.get_or_default(validator_gate_config{});
+    if (vg.enforce_validator_bond && vg.min_validator_spax_units > 0LL) {
+        producers_table prods_chk(get_self(), get_self().value);
+        prodmeta_table  pmeta_chk(get_self(), get_self().value);
+        const auto pit_chk = prods_chk.find(from.value);
+        const auto mit_chk = pmeta_chk.find(from.value);
+        const bool is_approved_prod = (pit_chk != prods_chk.end() && pit_chk->approved);
+        const bool is_slashed_prod  = (mit_chk != pmeta_chk.end() && mit_chk->slashed);
+        if (is_approved_prod || is_slashed_prod) {
+            const int64_t cur_own_bond = get_producer_own_bond_units(get_self(), from);
+            eosio::check(
+                cur_own_bond >= total_unstake && (cur_own_bond - total_unstake) >= vg.min_validator_spax_units,
+                "approved or slashed validator cannot unstake below min_validator_spax_units own-bond"
+            );
+        }
+    }
+
+    // Pre-check `refunds` accumulation bounds so `refund()` can never overflow `asset::max_amount`
+    refunds_table refunds_tbl(get_self(), from.value);
+    auto rit = refunds_tbl.find(from.value);
+    if (rit != refunds_tbl.end()) {
+        eosio::check(
+            rit->net_amount.symbol == active_sym && rit->cpu_amount.symbol == active_sym,
+            "existing refund request symbol mismatch"
+        );
+        eosio::check(
+            rit->net_amount.amount <= eosio::asset::max_amount - unstake_net_quantity.amount &&
+            rit->cpu_amount.amount <= eosio::asset::max_amount - unstake_cpu_quantity.amount,
+            "refund request accumulation overflow"
+        );
+        const int64_t next_ref_net = rit->net_amount.amount + unstake_net_quantity.amount;
+        const int64_t next_ref_cpu = rit->cpu_amount.amount + unstake_cpu_quantity.amount;
+        eosio::check(
+            next_ref_net <= eosio::asset::max_amount - next_ref_cpu,
+            "refund total amount exceeds asset::max_amount"
+        );
+    }
+
+    // Mutate `delband`
+    const int64_t rem_net = dit->net_weight.amount - unstake_net_quantity.amount;
+    const int64_t rem_cpu = dit->cpu_weight.amount - unstake_cpu_quantity.amount;
+    if (rem_net == 0LL && rem_cpu == 0LL) {
+        del_tbl.erase(dit);
+    } else {
+        del_tbl.modify(dit, eosio::same_payer, [&](auto& r) {
+            r.net_weight.amount = rem_net;
+            r.cpu_weight.amount = rem_cpu;
+        });
+    }
+
+    // Mutate `voters` and propagate reduced vote weight
+    const std::vector<eosio::name> active_voted_prods = vit->producers;
+    voters.modify(vit, eosio::same_payer, [&](auto& v) {
+        v.staked -= total_unstake;
+    });
+
+    if (!active_voted_prods.empty()) {
+        producers_table prods(get_self(), get_self().value);
+        const uint64_t delta_votes = static_cast<uint64_t>(total_unstake);
+        for (const auto& prod : active_voted_prods) {
+            auto pit = prods.find(prod.value);
+            if (pit != prods.end()) {
+                prods.modify(pit, eosio::same_payer, [&](auto& p) {
+                    p.total_votes = (p.total_votes >= delta_votes) ? (p.total_votes - delta_votes) : 0ULL;
+                });
+            }
+        }
+        if (g_sgt.exists() && g_sgt.get().savanna_active &&
+            collect_scheduled_candidates(true).size() >= 3U) {
+            push_schedules_internal(from, true);
+        }
+    }
+
+    // Update receiver resource limits
+    int64_t ram_bytes = -1LL;
+    int64_t net_w     = -1LL;
+    int64_t cpu_w     = -1LL;
+    eosio::intrinsics::env_get_resource_limits(receiver.value, &ram_bytes, &net_w, &cpu_w);
+    const int64_t next_net = (net_w < 0LL)
+        ? net_w
+        : ((net_w > unstake_net_quantity.amount) ? (net_w - unstake_net_quantity.amount) : 0LL);
+    const int64_t next_cpu = (cpu_w < 0LL)
+        ? cpu_w
+        : ((cpu_w > unstake_cpu_quantity.amount) ? (cpu_w - unstake_cpu_quantity.amount) : 0LL);
+    eosio::intrinsics::env_set_resource_limits(receiver.value, ram_bytes, next_net, next_cpu);
+
+    // Record / reset 72-hour delayed refund request
+    const eosio::time_point_sec now_sec(eosio::current_time_point());
+    if (rit == refunds_tbl.end()) {
+        refunds_tbl.emplace(from, [&](auto& req) {
+            req.owner        = from;
+            req.request_time = now_sec;
+            req.net_amount   = unstake_net_quantity;
+            req.cpu_amount   = unstake_cpu_quantity;
+        });
+    } else {
+        refunds_tbl.modify(rit, eosio::same_payer, [&](auto& req) {
+            req.request_time = now_sec;
+            req.net_amount  += unstake_net_quantity;
+            req.cpu_amount  += unstake_cpu_quantity;
+        });
+    }
+}
+
+void quantelope_system_contract::refund(eosio::name owner) {
+    eosio::require_auth(owner);
+    prodmeta_table pmeta(get_self(), get_self().value);
+    const auto mit = pmeta.find(owner.value);
+    eosio::check(
+        mit == pmeta.end() || !mit->slashed,
+        "slashed validator refund is frozen while slashed"
+    );
+    refunds_table refunds_tbl(get_self(), owner.value);
+    auto rit = refunds_tbl.find(owner.value);
+    eosio::check(rit != refunds_tbl.end(), "refund request not found");
+
+    const uint64_t now_sec    = static_cast<uint64_t>(eosio::current_time_point().sec_since_epoch());
+    const uint64_t mature_sec = static_cast<uint64_t>(rit->request_time.sec_since_epoch()) +
+                                static_cast<uint64_t>(REFUND_DELAY_SEC);
+    eosio::check(now_sec >= mature_sec, "refund is not available yet (72h unbonding delay)");
+
+    eosio::check(
+        rit->net_amount.is_valid() && rit->cpu_amount.is_valid() &&
+        rit->net_amount.symbol == rit->cpu_amount.symbol &&
+        rit->net_amount.amount >= 0LL && rit->cpu_amount.amount >= 0LL &&
+        rit->net_amount.amount <= eosio::asset::max_amount - rit->cpu_amount.amount,
+        "invalid refund asset state"
+    );
+    const eosio::asset total_refund(rit->net_amount.amount + rit->cpu_amount.amount, rit->net_amount.symbol);
+    eosio::check(total_refund.amount > 0LL, "refund amount must be positive");
+
+    // CEI: erase refund row before privileged inline transfer from `eosio.stake`
+    refunds_tbl.erase(rit);
+
+    if (owner != get_self() && eosio::is_account("eosio.stake"_n) && eosio::is_account("eosio.token"_n)) {
+        eosio::action(
+            eosio::permission_level{"eosio.stake"_n, "active"_n},
+            "eosio.token"_n,
+            "transfer"_n,
+            std::make_tuple("eosio.stake"_n, owner, total_refund, std::string("unstake"))
+        ).send();
+    }
+}
+
 void quantelope_system_contract::regproducer(
     eosio::name       producer,
     eosio::public_key classical_key,
@@ -571,6 +954,12 @@ void quantelope_system_contract::regfinkey(
         "use regpqfinkey once PQ finalizer keys are active"
     );
 
+    valgate_singleton vg_sgt(get_self(), get_self().value);
+    const auto vg = vg_sgt.get_or_default(validator_gate_config{});
+    if (vg.enforce_validator_bond || bls_pop_sig.size() == BLS_G2_AFFINE_BYTES) {
+        verify_bls_pop_onchain(finalizer_bls_96b, bls_pop_sig);
+    }
+
     for (auto it = prods.begin(); it != prods.end(); ++it) {
         if (it->owner != producer && it->finalizer_bls_96b == finalizer_bls_96b) {
             eosio::check(false, "duplicate BLS finalizer key across producers");
@@ -595,6 +984,45 @@ void quantelope_system_contract::regpqfinkey(
     std::vector<uint8_t> pq_pop_sig_3309b
 ) {
     eosio::require_auth(producer);
+    valgate_singleton vg_sgt(get_self(), get_self().value);
+    const auto vg = vg_sgt.get_or_default(validator_gate_config{});
+    if (vg.enforce_validator_bond && !eosio::has_auth(get_self())) {
+        eosio::check(
+            false,
+            "regpqfinkey without BLS PoP disabled while enforce_validator_bond is active; call regpqfinkey2"
+        );
+    }
+    regpqfinkey_apply(
+        producer,
+        std::move(finalizer_bls_96b),
+        std::move(pq_raw_pk_1952b),
+        std::move(pq_pop_sig_3309b)
+    );
+}
+
+void quantelope_system_contract::regpqfinkey2(
+    eosio::name          producer,
+    std::vector<uint8_t> finalizer_bls_96b,
+    std::vector<uint8_t> bls_pop_192b,
+    std::vector<uint8_t> pq_raw_pk_1952b,
+    std::vector<uint8_t> pq_pop_sig_3309b
+) {
+    eosio::require_auth(producer);
+    verify_bls_pop_onchain(finalizer_bls_96b, bls_pop_192b);
+    regpqfinkey_apply(
+        producer,
+        std::move(finalizer_bls_96b),
+        std::move(pq_raw_pk_1952b),
+        std::move(pq_pop_sig_3309b)
+    );
+}
+
+void quantelope_system_contract::regpqfinkey_apply(
+    eosio::name          producer,
+    std::vector<uint8_t> finalizer_bls_96b,
+    std::vector<uint8_t> pq_raw_pk_1952b,
+    std::vector<uint8_t> pq_pop_sig_3309b
+) {
     eosio::check(finalizer_bls_96b.size() == BLS_G1_AFFINE_BYTES, "finalizer BLS key must be 96 bytes");
     eosio::check(pq_raw_pk_1952b.size() == MLDSA65_PK_BYTES, "ML-DSA-65 finalizer key must be 1952 bytes");
     eosio::check(pq_pop_sig_3309b.size() == MLDSA65_SIG_BYTES, "ML-DSA-65 PoP signature must be 3309 bytes");
