@@ -1258,6 +1258,13 @@
       ]
     },
     {
+      "name": "syncrake",
+      "base": "",
+      "fields": [
+        {"name": "admin", "type": "name"}
+      ]
+    },
+    {
       "name": "setautorefil",
       "base": "",
       "fields": [
@@ -1303,6 +1310,11 @@
     {
       "name": "claimrake",
       "type": "claimrake",
+      "ricardian_contract": ""
+    },
+    {
+      "name": "syncrake",
+      "type": "syncrake",
       "ricardian_contract": ""
     },
     {

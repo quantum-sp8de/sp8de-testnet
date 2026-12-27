@@ -25,10 +25,12 @@ Every SP8DE-compiled contract below builds deterministically from `contracts/` v
 | `spade.htlc` | `contracts/sp8de_htlc/` | `15 / 4` | `6db469ecf5439da936732fcd5fcc1672a8255812c0d59f6c630af9f3c12a6426` |
 | `spade.roul` | `contracts/sp8de_roulette/` | `20 / 8` | `1cec3af085fdfa9c0df640382dc508f8d2fade12cea8bd75b7c16cc23e6ba619` |
 | `spade.bj21` | `contracts/sp8de_blackjack/` | `29 / 8` | `7e51f1fb93bf51a8ce53b5172625587a2662194033e40eda0d066e120a9ce5b8` |
-| `spade.arcade` | `contracts/sp8de_arcade/` | `29 / 9` | `7513d74b33bc3b819249f38f7faac62d602f36f65a12740c588f2781e9403f36` |
+| `spade.arcade` | `contracts/sp8de_arcade/` | `30 / 11` | `1372fa30e9c5145c8ae878b153e9d5931c9f0f2147a4298e0cc9c360010a3a44` |
 | `spade.chess` | `contracts/sp8de_chess/` | `21 / 7` | `4bc30cb7bfe80d87cd9ed07bc0e19f1d0af0af60e78e58f058a089e92bff56b9` |
 
-### What Shipped in Wave 1 (`eosio` `82bac867…`, `qrandom.para` `6566baa0…`, `spade.migr` `c645361f…`)
+### What Shipped in Wave 1 & Post-Audit Solvency Sync (`eosio` `82bac867…`, `qrandom.para` `6566baa0…`, `spade.migr` `c645361f…`, `spade.arcade` `1372fa30…`)
+0. **`spade.arcade` Rake-Surplus Reconciliation & Solvency Guard (`1372fa30…`):**
+   - Adds `syncrake(admin)` and an explicit `claimrake` obligation-surplus check (`onchain_token_balance >= balances + table_vaults + pending_wagers + sweep`) so player balances and LP vaults are strictly prioritized and `accrued_rake_spx` reconciles cleanly to `0` conservation diff.
 1. **Symmetric Validator `100,000.0000 SPAX` Own-Bond, Operator Diversity & `claimbprew` Self-Stake Fix (`eosio` + `qrandom.para`):**
    - `eosio` (`valgate` singleton + `prodmeta` table; `setvalgate`, `setprodgroup`, `slashprod`): Enforces `>= 100,000.0000 SPAX` validator own-bond (`eosio::voters[bp].staked + qrandom.para::stakerdivs(bp)[bp].staked_spax`), `max_validators_per_group = 1` active finalizer diversity per `operator_group_id`, and `>= 3` active finalizers safety floor.
    - `qrandom.para` (`bpgate` singleton + `bpqcstats` table; `setbpgate`, `syncbpstats2`, `claimbprew`): Weights the `45%` BP + staker pool by blocks produced and Catalysis Dual-QC finality participation (`qc_weight_bps = 5000`), excludes under-bonded or slashed BPs, and fixes `claimbprew(bp_account, bp_account)` so a self-staked BP atomically settles and claims **both** its `commission_bps` share and its own `stakerdivs[bp_account]` dividend.

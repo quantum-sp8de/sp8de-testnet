@@ -448,6 +448,37 @@ void test_arcade_2step_plinko_and_ristretto255_vss_crash() {
     eosio::test_env::set_auth(host_acct);
     arc.revealcrash(host_acct, 7ULL, coeffs5[0U], d_r7);
     eosio::check(cbets.begin() == cbets.end(), "[MED-01] all 128 Crash bets must settle and erase cleanly");
+
+    // 7. syncrake solvency guard: reconciles overstated historical accrued_rake_spx to exact token surplus
+    const auto trow_end = tbls.get(1ULL);
+    const int64_t end_obligations =
+        trow_end.vault_balance_spx + bals.get(alice_acct.value).balance_spx + bals.get(bob_acct.value).balance_spx;
+    cfg_tbl.set([&]() {
+        auto c = cfg_tbl.get();
+        c.accrued_rake_spx = 64900000LL;
+        return c;
+    }(), arc_acct);
+
+    external::arcade_token_accounts_table tok_tbl(cfg_tbl.get().spx_token_contract, arc_acct.value);
+    tok_tbl.emplace(arc_acct, [&](auto& r) {
+        r.balance = eosio::asset(end_obligations + 34900000LL, SPX_SYMBOL);
+    });
+
+    // Non-admin syncrake must revert, and raw claimrake before syncrake must revert on solvency check!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(alice_acct);
+    eosio::check(expect_throws([&]() {
+        arc.syncrake(alice_acct);
+    }), "non-admin syncrake must revert");
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth("spade.admin"_n);
+    eosio::check(expect_throws([&]() {
+        arc.claimrake("spade.admin"_n);
+    }), "claimrake exceeding token surplus above obligations must revert before syncrake");
+
+    arc.syncrake("spade.admin"_n);
+    eosio::check(cfg_tbl.get().accrued_rake_spx == 34900000LL, "syncrake must reconcile accrued_rake_spx to exact 3,490.0000 surplus");
 }
 
 } // namespace

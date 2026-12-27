@@ -35,6 +35,19 @@
 #include <paradice/ristretto255_dleq.hpp>
 #endif
 
+namespace external {
+
+struct arcade_token_account_view {
+    eosio::asset balance;
+
+    uint64_t primary_key() const { return balance.symbol.code().raw(); }
+
+    EOSLIB_SERIALIZE(arcade_token_account_view, (balance))
+};
+using arcade_token_accounts_table = eosio::multi_index<"accounts"_n, arcade_token_account_view>;
+
+} // namespace external
+
 namespace sp8de_arcade {
 
 static constexpr eosio::symbol SPX_SYMBOL                         = eosio::symbol("SPX", 4);
@@ -736,6 +749,9 @@ public:
 
     [[eosio::action]]
     void claimrake(eosio::name admin);
+
+    [[eosio::action]]
+    void syncrake(eosio::name admin);
 
     [[eosio::action]]
     void evplinko(plinko_drop_event payload);

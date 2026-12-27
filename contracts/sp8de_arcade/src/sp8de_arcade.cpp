@@ -16,6 +16,35 @@ namespace sp8de_arcade {
 
 namespace {
 
+inline int64_t compute_arcade_non_rake_obligations(eosio::name self) {
+    int64_t total = 0LL;
+    arcade_balances_table bals(self, self.value);
+    for (auto it = bals.begin(); it != bals.end(); ++it) {
+        if (it->balance_spx > 0LL) {
+            total = sp8de_game_sdk::checked_add_i64(total, it->balance_spx, "arcade balances sum overflow");
+        }
+    }
+    arcade_tables_table tbls(self, self.value);
+    for (auto it = tbls.begin(); it != tbls.end(); ++it) {
+        if (it->vault_balance_spx > 0LL) {
+            total = sp8de_game_sdk::checked_add_i64(total, it->vault_balance_spx, "arcade vaults sum overflow");
+        }
+    }
+    pending_plinkos_table ppl(self, self.value);
+    for (auto it = ppl.begin(); it != ppl.end(); ++it) {
+        if (it->wager_spx > 0LL) {
+            total = sp8de_game_sdk::checked_add_i64(total, it->wager_spx, "arcade pendplinkos sum overflow");
+        }
+    }
+    crash_bets_table cbets(self, self.value);
+    for (auto it = cbets.begin(); it != cbets.end(); ++it) {
+        if (it->wager_spx > 0LL) {
+            total = sp8de_game_sdk::checked_add_i64(total, it->wager_spx, "arcade crashbets sum overflow");
+        }
+    }
+    return total;
+}
+
 inline eosio::time_point_sec now_sec_arc() {
     return eosio::time_point_sec(eosio::current_time_point().sec_since_epoch());
 }
@@ -1305,12 +1334,22 @@ void sp8de_arcade_contract::claimrake(eosio::name admin) {
     eosio::check(cfg.accrued_rake_spx > 0LL, "zero accrued rake");
 
     const int64_t sweep = cfg.accrued_rake_spx;
-    cfg.accrued_rake_spx = 0LL;
-    cfg_tbl.set(cfg, get_self());
-
     symcfg2_singleton sc_tbl(get_self(), get_self().value);
     const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
     const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+
+    external::arcade_token_accounts_table tok_accts(cfg.spx_token_contract, get_self().value);
+    auto tk_it = tok_accts.find(core_sym.code().raw());
+    if (tk_it != tok_accts.end()) {
+        const int64_t obligations = compute_arcade_non_rake_obligations(get_self());
+        eosio::check(
+            tk_it->balance.amount >= sp8de_game_sdk::checked_add_i64(obligations, sweep, "claimrake solvency overflow"),
+            "claimrake exceeds token surplus above player and LP vault obligations; run syncrake first"
+        );
+    }
+
+    cfg.accrued_rake_spx = 0LL;
+    cfg_tbl.set(cfg, get_self());
 
     eosio::action(
         eosio::permission_level{get_self(), "active"_n},
@@ -1318,6 +1357,30 @@ void sp8de_arcade_contract::claimrake(eosio::name admin) {
         "transfer"_n,
         std::make_tuple(get_self(), cfg.treasury_account, eosio::asset(sweep, core_sym), std::string("arcade protocol rake"))
     ).send();
+}
+
+void sp8de_arcade_contract::syncrake(eosio::name admin) {
+    eosio::require_auth(eosio::permission_level{admin, "active"_n});
+    arcade_config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "sp8de_arcade not initialized");
+    auto cfg = cfg_tbl.get();
+    eosio::check(admin == cfg.admin_account, "only admin can reconcile accrued treasury rake");
+
+    symcfg2_singleton sc_tbl(get_self(), get_self().value);
+    const auto sc = sc_tbl.get_or_default(sym_cfg2_row{});
+    const eosio::symbol core_sym = sc.migrated_to_spax ? SPAX_SYMBOL : SPX_SYMBOL;
+
+    external::arcade_token_accounts_table tok_accts(cfg.spx_token_contract, get_self().value);
+    auto tk_it = tok_accts.find(core_sym.code().raw());
+    const int64_t onchain_bal = (tk_it != tok_accts.end()) ? tk_it->balance.amount : 0LL;
+    const int64_t obligations = compute_arcade_non_rake_obligations(get_self());
+    eosio::check(onchain_bal >= obligations, "arcade token balance below player and LP vault obligations");
+
+    const int64_t backing_surplus = onchain_bal - obligations;
+    if (cfg.accrued_rake_spx != backing_surplus) {
+        cfg.accrued_rake_spx = backing_surplus;
+        cfg_tbl.set(cfg, get_self());
+    }
 }
 
 void sp8de_arcade_contract::evplinko(plinko_drop_event /*payload*/) {
