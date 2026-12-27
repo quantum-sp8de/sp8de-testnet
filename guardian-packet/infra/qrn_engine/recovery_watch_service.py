@@ -216,10 +216,13 @@ class RecoveryWatchService:
         for v in self._validators_order():
             seed_path = seed_dir / f"{v}.mlkem.seed"
             if not seed_path.exists():
-                raise RuntimeError(f"guardian ML-KEM seed missing in custody: {seed_path.name}")
+                log.warning("guardian ML-KEM seed not in local custody (external federated guardian): %s", seed_path.name)
+                continue
             seed = seed_path.read_bytes()
             keys[v] = mlkem768_keypair_from_seed(seed)
             del seed
+        if len(keys) < int(self.cfg.threshold_t):
+            raise RuntimeError(f"insufficient guardian ML-KEM seeds in local custody ({len(keys)} < threshold_t={self.cfg.threshold_t})")
         self._gk = keys
         return keys
 
@@ -260,6 +263,13 @@ class RecoveryWatchService:
             return False
         first_len = len(bytes.fromhex(shares_raw[0])) if isinstance(shares_raw[0], str) else len(bytes(shares_raw[0]))
         ticket_meta = self._get_ticketmeta(tid)
+        vals_for_ticket = self._validators_order()
+        if len(shares_raw) != len(vals_for_ticket):
+            get_comm_fn = getattr(self.backend, "get_ticket_committee", None)
+            if callable(get_comm_fn):
+                comm = get_comm_fn(tid)
+                if comm and len(comm) == len(shares_raw):
+                    vals_for_ticket = list(comm)
 
         from infra.qrn_engine.threshold_recovery_v3 import (
             assemble_recovery_shares_v3,
@@ -277,7 +287,7 @@ class RecoveryWatchService:
             try:
                 blobs, seed_qc51_96b = assemble_recovery_shares_v4(
                     ticket_row=row,
-                    validators_ordered=self._validators_order(),
+                    validators_ordered=vals_for_ticket,
                     guardian_mlkem_keys=self._guardian_keys(),
                     threshold_t=self.cfg.threshold_t,
                 )
@@ -306,7 +316,7 @@ class RecoveryWatchService:
             try:
                 blobs, a0 = assemble_recovery_shares_v3(
                     ticket_row=row,
-                    validators_ordered=self._validators_order(),
+                    validators_ordered=vals_for_ticket,
                     guardian_mlkem_keys=self._guardian_keys(),
                     threshold_t=self.cfg.threshold_t,
                 )

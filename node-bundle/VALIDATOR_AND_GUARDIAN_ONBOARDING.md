@@ -15,18 +15,15 @@ and guardianship to a **multi-operator external validator and threshold-guardian
 - Linux x86_64 host (4+ vCPU, 4+ GB RAM, 40+ GB NVMe/SSD) with Docker Compose v2.
 - Synced `quantelope-node:v1.2.2-pqc` observer node (see `./README.md`) at
   `head_block_num` within `<= 3` blocks of `https://rpc-testnet.sp8de.com/v1/chain/get_info`.
-- **Hybrid threshold-2 (`K1 + ML-DSA-65`) validator account (`12` chars `[a-z1-5]{12}`):**
+  - **Public P2P Mesh (`p2p-testnet.sp8de.com` via Cloudflare Tunnel TCP):** External nodes without a private mesh share can connect over TLS via `cloudflared access tcp --hostname p2p-testnet.sp8de.com --url 127.0.0.1:19876` and set `p2p-peer-address = 127.0.0.1:19876` in `config.ini` (once the `p2p-testnet.sp8de.com` CNAME is active in DNS; existing peer addresses continue working unchanged).
+- **Hybrid threshold-2 (`K1 + ML-DSA-65`) validator account (`12` chars `[a-z1-5]{12}`) + `100,000.0000 SPAX` Validator Own-Bond (`valgate`):**
   - Per `R-09` Faucet Sybil hardening, unauthenticated Faucet calls cap grants at the
     `player` tier (`5,000.0000 SPAX` + `50.0000 SPAX` delegated CPU/NET).
-  - You can **either** create a hybrid threshold-2 account permissionlessly via
-    `https://faucet-testnet.sp8de.com/` (`player` role — already receives `5,000.0000 SPAX`
-    + `50.0000 SPAX` staked bandwidth, which is sufficient for `regproducer` + `regpqfinkey`),
-    **or** submit your desired 12-char account name + **public** `PUB_K1_` and `PUB_MLDSA65_`
-    owner/active keys to the testnet operators (`quantum-sp8de`) for operator-sponsored creation.
+  - Live `eosio::valgate` and `qrandom.para::bpgate` enforce **`>= 100,000.0000 SPAX`** validator own-bond (`eosio::voters[producer].staked + qrandom.para::stakerdivs(producer)[producer].staked_spax >= 1,000,000,000`) and `max_validators_per_group = 1` per `operator_group_id`. Create your hybrid threshold-2 account via Faucet (`regproducer` + `regpqfinkey` + `setprodgroup` work immediately with `50.0000 SPAX` bandwidth), and request operator testnet bond delegation (`100,000.0000 SPAX`) or self-stake `>= 100,000.0000 SPAX` prior to `eosio::approveprod`.
 
 ### 2. Generate Local Hybrid Block-Signing & Catalysis PQ-Finalizer Keys
 Generate all keys **locally on your validator host** (`--network none`). Live `eosio`
-(`contracts/quantelope_system/`, `code_hash = 8e1c5ace…`) requires:
+(`contracts/quantelope_system/`, `code_hash = 82bac867…`) requires:
 1. **Classical K1 block-signing key** (`PUB_K1_...` / `EOS...`)
 2. **ML-DSA-65 post-quantum block-signing key** (`PUB_MLDSA65_...`, curve tag `3`, 32-byte seed `0600`)
 3. **BLS12-381 Catalysis finalizer key** (`96-byte` raw G1 affine public key + PoP)
@@ -67,19 +64,20 @@ bls-finalizer-provider = <PUB_BLS_...>=KEY:<PVT_BLS_...>
 pq-finalizer-provider = <PUB_BLS_...>=FILE:/run/quantelope-bp-keys/pq_finalizer.seed
 ```
 
-### 3. Register Producer & PQ Finalizer On-Chain (`eosio` `8e1c5ace…`)
+### 3. Register Producer, Operator Group & PQ Finalizer On-Chain (`eosio` `82bac867…`)
 Push actions signed with your validator account's hybrid `K1 + ML-DSA-65` `@active` authority:
 
 | Step | Contract :: Action | Exact ABI Fields (`contracts/quantelope_system/quantelope_system.abi`) |
 |---|---|---|
 | **1** | `eosio::regproducer` | `{ "producer": "yourbpacct11", "classical_key": "PUB_K1_...", "pq_block_key": "PUB_MLDSA65_...", "url": "https://...", "location": 0 }` |
-| **2** | `eosio::regpqfinkey` | `{ "producer": "yourbpacct11", "finalizer_bls_96b": "<192-hex>", "pq_raw_pk_1952b": "<3904-hex>", "pq_pop_sig_3309b": "<6618-hex>" }` *(Note: `regfinkey` is legacy pre-Catalysis only and rejects once PQ finalizers are active; `regprod2` and `actfinkey` do not exist.)* |
-| **3** | `qrandom.para::setbpcomm` | `{ "bp_account": "yourbpacct11", "commission_bps": 2000 }` *(optional; `0..5000` bps on third-party `bp_stake:<bp>` backers; **do not** send `bp_stake:<yourbpacct11>` from your own BP account — when `total_staked_spax == 0`, the BP receives `100%` directly via `claimbprew`)* |
-| **4** | `eosio::approveprod` *(Operator)* | Submit your account name and public registration txids to testnet operators. Once sync health is confirmed, `eosio::approveprod(yourbpacct11, true)` **automatically invokes `push_schedules_internal`** (`set_finalizers` + `set_proposed_producers_ex`) in the same transaction. |
+| **2** | `eosio::setprodgroup` | `{ "caller": "yourbpacct11", "producer": "yourbpacct11", "operator_group_id": "yourop.grp" }` *(tags single-host/operator correlation group before approval; `valgate` caps active finalizers to `max_validators_per_group = 1` so one host reboot never stalls network finality)* |
+| **3** | `eosio::regpqfinkey` | `{ "producer": "yourbpacct11", "finalizer_bls_96b": "<192-hex>", "pq_raw_pk_1952b": "<3904-hex>", "pq_pop_sig_3309b": "<6618-hex>" }` *(Note: `regfinkey` is legacy pre-Catalysis only and rejects once PQ finalizers are active; `regprod2` and `actfinkey` do not exist.)* |
+| **4** | `qrandom.para::setbpcomm` | `{ "bp_account": "yourbpacct11", "commission_bps": 2000 }` *(optional; `0..5000` bps on `bp_stake:<bp>` backers. Both `eosio::voters[bp].staked` and self-staked `bp_stake:<yourbpacct11>` count toward the `100,000.0000 SPAX` own-bond, and `claimbprew(yourbpacct11, yourbpacct11)` in `qrandom.para` `6566baa0…` atomically settles and claims **both** `commission_bps` and any self-staked dividend)* |
+| **5** | `eosio::approveprod` *(Operator)* | Submit your account name and public registration txids to testnet operators. Once sync health and `>= 100,000.0000 SPAX` own-bond are confirmed, `eosio::approveprod(yourbpacct11, true)` **automatically invokes `push_schedules_internal`** (`set_finalizers` + `set_proposed_producers_ex`) in the same transaction. |
 
 ### 4. Finality Quorum, Correlated-Host Safety & Rewards
 - **Catalysis Dual-QC BFT Safety:** Finality requires `> 2/3` finalizer weight (`threshold = floor(2 * sum_w / 3) + 1` for `N >= 4`). Two conflicting finalized chains are impossible unless `> 1/3` of finalizer weight equivocates. If a network partition or correlated host outage drops `>= 1/3` of active finalizers simultaneously, block production continues speculatively while `last_irreversible_block_num` pauses cleanly until quorum reconnects. **When onboarding multiple VMs running on a single physical host, coordinate phased admission (`1` VM first, then weighted/multi-host expansion) so a single host reboot cannot stall network finality.**
-- **Rewards (`45%` BP + `SPAX` Staker Pool):** Settled automatically every **6 hours** via `sp8de-tokenomics-epoch.timer` (`syncbpstats` + `distribute`). Claim via `qrandom.para::claimbprew(yourbpacct11, yourbpacct11)`.
+- **Rewards (`45%` BP + `SPAX` Staker Pool):** Settled automatically every **6 hours** via `sp8de-tokenomics-epoch.timer` (`syncbpstats2` weighting blocks produced + Dual-QC finality participation, `qc_weight_bps = 5000`, + `distribute`). Claim via `qrandom.para::claimbprew(yourbpacct11, yourbpacct11)`.
 
 ---
 
@@ -90,6 +88,7 @@ Push actions signed with your validator account's hybrid `K1 + ML-DSA-65` `@acti
 - Hybrid threshold-2 (`K1 + ML-DSA-65`) guardian account.
 - **`50,000.0000 SPAX` Bond Gate:** Both `spade.l1g` (`contracts/l1guardian/`, `code_hash = 7aeb68c1…`) and `qrandom.para::spaxgate` (`enforce_guardian_spax_bond = 1`, `min_guardian_spax_units = 500,000,000`) require **`>= 50,000.0000 SPAX`** bonded in `spade.l1g::guardians` (`status == ACTIVE`) before `qrandom.para::ackticket` or `guardrewards` payouts are accepted.
 
-### 2. Liveness Policy & Per-Ticket Committee Rollout (`Issue #12`)
-- Under the initial `T-0` fixed `5/5` set (`qntvalguard1..5`), adding a 6th mandatory guardian before per-ticket committee selection is active would turn `5/5` into `6/6` (reducing network availability).
-- Therefore, **external guardians onboard directly into the Wave-1 Per-Ticket `(n = 5, t = 3)` Committee + Liveness-Exclusion upgrade** (`TICKET_PENDING_TTL_SEC = 30 s` for V4 tickets; automatic committee exclusion after `N` missed acks in `M` minutes with automatic re-inclusion on next healthy ack), ensuring no single unreachable guardian can ever halt network beacon generation.
+### 2. Live Per-Ticket `(n = 5, t = 3)` `La Fortuna` Committees & Auto-Liveness Exclusion (`qrandom.para` `6566baa0…`, `Issue #12`)
+- Live `qrandom.para::guardcfg` (`enable_rotating_committees = 1, committee_size_n = 5, ack_quorum = 5, max_per_operator_group = 2, miss_exclude_threshold = 3, exclusion_cooldown_sec = 300`) selects a race-free deterministic `n = 5` committee per ticket via `SP8DE_GUARD_COMM_V1` (`t = 3` recovery threshold), recording each ticket's committee in `qrandom.para::tktcommittee`.
+- Expired `PENDING_VERIFY` tickets (`30 s` V4 ack window) are swept automatically on `committkt3`/`committkt4` (or `sweepguardlv`), auto-excluding any guardian after `3` consecutive missed acks (`guardhb(guardian)` clears exclusion immediately upon recovery), while epoch `10%` `guardrewards` distribute pro-rata by `guardmeta.epoch_acks`.
+- External guardians can now enroll directly (`qrandom.para::regvalidator` + `setvalkey` + `setguardgrp`) without turning `5/5` into a `6/6` single-point-of-failure quorum.

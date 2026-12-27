@@ -2679,6 +2679,122 @@
     {"name": "caller", "type": "name"},
     {"name": "tier_id", "type": "uint8"}
    ]
+  },
+  {
+   "name": "bp_bond_gate_row",
+   "base": "",
+   "fields": [
+    {"name": "enforce_bp_own_bond", "type": "bool"},
+    {"name": "min_bp_own_spax_units", "type": "int64"},
+    {"name": "qc_weight_bps", "type": "uint16"},
+    {"name": "min_qc_participation_bps", "type": "uint16"}
+   ]
+  },
+  {
+   "name": "bp_qc_stats_row",
+   "base": "",
+   "fields": [
+    {"name": "bp_account", "type": "name"},
+    {"name": "qcs_signed_in_epoch", "type": "uint32"},
+    {"name": "expected_qcs_in_epoch", "type": "uint32"},
+    {"name": "slashed", "type": "bool"},
+    {"name": "updated_at", "type": "time_point_sec"}
+   ]
+  },
+  {
+   "name": "guardian_committee_cfg_row",
+   "base": "",
+   "fields": [
+    {"name": "enable_rotating_committees", "type": "bool"},
+    {"name": "committee_size_n", "type": "uint8"},
+    {"name": "ack_quorum", "type": "uint8"},
+    {"name": "max_per_operator_group", "type": "uint8"},
+    {"name": "miss_exclude_threshold", "type": "uint8"},
+    {"name": "exclusion_cooldown_sec", "type": "uint32"}
+   ]
+  },
+  {
+   "name": "guardian_meta_row",
+   "base": "",
+   "fields": [
+    {"name": "guardian", "type": "name"},
+    {"name": "operator_group_id", "type": "name"},
+    {"name": "active", "type": "bool"},
+    {"name": "auto_excluded", "type": "bool"},
+    {"name": "consecutive_missed_acks", "type": "uint8"},
+    {"name": "epoch_acks", "type": "uint32"},
+    {"name": "total_acks", "type": "uint64"},
+    {"name": "last_ack_at", "type": "time_point_sec"},
+    {"name": "excluded_until", "type": "time_point_sec"}
+   ]
+  },
+  {
+   "name": "ticket_committee_row",
+   "base": "",
+   "fields": [
+    {"name": "ticket_id", "type": "uint64"},
+    {"name": "committee", "type": "name[]"},
+    {"name": "ack_quorum", "type": "uint8"},
+    {"name": "misses_tallied", "type": "bool"}
+   ]
+  },
+  {
+   "name": "setbpgate",
+   "base": "",
+   "fields": [
+    {"name": "enforce_bp_own_bond", "type": "bool"},
+    {"name": "min_bp_own_spax_units", "type": "int64"},
+    {"name": "qc_weight_bps", "type": "uint16"},
+    {"name": "min_qc_participation_bps", "type": "uint16"}
+   ]
+  },
+  {
+   "name": "syncbpstats2",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "bp_account", "type": "name"},
+    {"name": "blocks_in_epoch", "type": "uint32"},
+    {"name": "qcs_signed_in_epoch", "type": "uint32"},
+    {"name": "expected_qcs_in_epoch", "type": "uint32"}
+   ]
+  },
+  {
+   "name": "setguardcfg",
+   "base": "",
+   "fields": [
+    {"name": "enable_rotating_committees", "type": "bool"},
+    {"name": "committee_size_n", "type": "uint8"},
+    {"name": "ack_quorum", "type": "uint8"},
+    {"name": "max_per_operator_group", "type": "uint8"},
+    {"name": "miss_exclude_threshold", "type": "uint8"},
+    {"name": "exclusion_cooldown_sec", "type": "uint32"}
+   ]
+  },
+  {
+   "name": "setguardgrp",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "guardian", "type": "name"},
+    {"name": "operator_group_id", "type": "name"},
+    {"name": "active", "type": "bool"}
+   ]
+  },
+  {
+   "name": "guardhb",
+   "base": "",
+   "fields": [
+    {"name": "guardian", "type": "name"}
+   ]
+  },
+  {
+   "name": "sweepguardlv",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "max_tickets", "type": "uint32"}
+   ]
   }
  ],
  "actions": [
@@ -2986,7 +3102,13 @@
   {"name": "fulfillreq", "type": "fulfillreq", "ricardian_contract": ""},
   {"name": "cancelreq", "type": "cancelreq", "ricardian_contract": ""},
   {"name": "setspaxgate", "type": "setspaxgate", "ricardian_contract": ""},
-  {"name": "prunebpstkr", "type": "prunebpstkr", "ricardian_contract": ""}
+  {"name": "prunebpstkr", "type": "prunebpstkr", "ricardian_contract": ""},
+  {"name": "setbpgate", "type": "setbpgate", "ricardian_contract": ""},
+  {"name": "syncbpstats2", "type": "syncbpstats2", "ricardian_contract": ""},
+  {"name": "setguardcfg", "type": "setguardcfg", "ricardian_contract": ""},
+  {"name": "setguardgrp", "type": "setguardgrp", "ricardian_contract": ""},
+  {"name": "guardhb", "type": "guardhb", "ricardian_contract": ""},
+  {"name": "sweepguardlv", "type": "sweepguardlv", "ricardian_contract": ""}
  ],
  "tables": [
   {
@@ -3165,7 +3287,12 @@
   {"name": "jpanchors", "index_type": "i64", "key_names": [], "key_types": [], "type": "jackpot_anchor_row"},
   {"name": "beaconmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "beacon_meta_row"},
   {"name": "jpcands", "index_type": "i64", "key_names": [], "key_types": [], "type": "jackpot_candidates_row"},
-  {"name": "spaxgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "spax_stake_gate_row"}
+  {"name": "spaxgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "spax_stake_gate_row"},
+  {"name": "bpgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_bond_gate_row"},
+  {"name": "bpqcstats", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_qc_stats_row"},
+  {"name": "guardcfg", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_committee_cfg_row"},
+  {"name": "guardmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_meta_row"},
+  {"name": "tktcommittee", "index_type": "i64", "key_names": [], "key_types": [], "type": "ticket_committee_row"}
  ],
  "ricardian_clauses": [],
  "error_messages": [],

@@ -137,6 +137,74 @@
       "fields": [
         { "name": "owner", "type": "name" }
       ]
+    },
+    {
+      "name": "burn_oracle_config",
+      "base": "",
+      "fields": [
+        { "name": "threshold", "type": "uint8" },
+        { "name": "oracles", "type": "name[]" }
+      ]
+    },
+    {
+      "name": "burn_attest_row",
+      "base": "",
+      "fields": [
+        { "name": "id", "type": "uint64" },
+        { "name": "receipt_hash", "type": "checksum256" },
+        { "name": "eth_tx_hash", "type": "checksum256" },
+        { "name": "log_index", "type": "uint32" },
+        { "name": "eth_block_num", "type": "uint64" },
+        { "name": "eth_holder", "type": "checksum160" },
+        { "name": "burned_spx_units", "type": "int64" },
+        { "name": "attestors", "type": "name[]" },
+        { "name": "finalized", "type": "bool" }
+      ]
+    },
+    {
+      "name": "holder_burn_row",
+      "base": "",
+      "fields": [
+        { "name": "id", "type": "uint64" },
+        { "name": "eth_holder", "type": "checksum160" },
+        { "name": "attested_burned_units", "type": "int64" },
+        { "name": "cumulative_claimed_units", "type": "int64" },
+        { "name": "next_nonce", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "setburncfg",
+      "base": "",
+      "fields": [
+        { "name": "require_burn_signal", "type": "bool" },
+        { "name": "threshold", "type": "uint8" },
+        { "name": "oracles", "type": "name[]" }
+      ]
+    },
+    {
+      "name": "attestburn",
+      "base": "",
+      "fields": [
+        { "name": "oracle", "type": "name" },
+        { "name": "eth_tx_hash", "type": "checksum256" },
+        { "name": "log_index", "type": "uint32" },
+        { "name": "eth_block_num", "type": "uint64" },
+        { "name": "eth_holder", "type": "checksum160" },
+        { "name": "burned_amount", "type": "asset" }
+      ]
+    },
+    {
+      "name": "claimtranche",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "eth_holder", "type": "checksum160" },
+        { "name": "merkle_allocation", "type": "asset" },
+        { "name": "tranche_amount", "type": "asset" },
+        { "name": "expected_nonce", "type": "uint64" },
+        { "name": "merkle_proof", "type": "checksum256[]" },
+        { "name": "eth_sig", "type": "signature" }
+      ]
     }
   ],
   "actions": [
@@ -146,6 +214,9 @@
     { "name": "pause", "type": "pause", "ricardian_contract": "" },
     { "name": "setpause", "type": "setpause", "ricardian_contract": "" },
     { "name": "claim", "type": "claim", "ricardian_contract": "" },
+    { "name": "setburncfg", "type": "setburncfg", "ricardian_contract": "" },
+    { "name": "attestburn", "type": "attestburn", "ricardian_contract": "" },
+    { "name": "claimtranche", "type": "claimtranche", "ricardian_contract": "" },
     { "name": "convertspx", "type": "convertspx", "ricardian_contract": "" },
     { "name": "withdrawspx", "type": "withdrawspx", "ricardian_contract": "" },
     { "name": "evclaimed", "type": "evclaimed", "ricardian_contract": "" },
@@ -179,6 +250,27 @@
       "key_names": [],
       "key_types": [],
       "type": "migr_deposit_meta_row"
+    },
+    {
+      "name": "burnoracles",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "burn_oracle_config"
+    },
+    {
+      "name": "burnvotes",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "burn_attest_row"
+    },
+    {
+      "name": "holderburns",
+      "index_type": "i64",
+      "key_names": [],
+      "key_types": [],
+      "type": "holder_burn_row"
     }
   ],
   "ricardian_clauses": [],

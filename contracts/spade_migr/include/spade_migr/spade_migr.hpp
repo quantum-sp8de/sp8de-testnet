@@ -103,6 +103,55 @@ public:
         EOSLIB_SERIALIZE(migr_deposit_meta_row, (total_pending_spx))
     };
 
+    struct [[eosio::table("burnoracles")]] burn_oracle_config {
+        uint8_t                  threshold = 3U;
+        std::vector<eosio::name> oracles   = {};
+
+        EOSLIB_SERIALIZE(burn_oracle_config, (threshold)(oracles))
+    };
+
+    struct [[eosio::table("burnvotes")]] burn_attest_row {
+        uint64_t                 id               = 0ULL;
+        eosio::checksum256       receipt_hash     = {};
+        eosio::checksum256       eth_tx_hash      = {};
+        uint32_t                 log_index        = 0U;
+        uint64_t                 eth_block_num    = 0ULL;
+        eosio::checksum160       eth_holder       = {};
+        int64_t                  burned_spx_units = 0LL;
+        std::vector<eosio::name> attestors        = {};
+        bool                     finalized        = false;
+
+        uint64_t primary_key() const { return id; }
+        eosio::checksum256 by_receipt() const { return receipt_hash; }
+
+        EOSLIB_SERIALIZE(
+            burn_attest_row,
+            (id)(receipt_hash)(eth_tx_hash)(log_index)(eth_block_num)
+            (eth_holder)(burned_spx_units)(attestors)(finalized)
+        )
+    };
+
+    struct [[eosio::table("holderburns")]] holder_burn_row {
+        uint64_t           id                       = 0ULL;
+        eosio::checksum160 eth_holder               = {};
+        int64_t            attested_burned_units    = 0LL;
+        int64_t            cumulative_claimed_units = 0LL;
+        uint64_t           next_nonce               = 0ULL;
+
+        uint64_t primary_key() const { return id; }
+        eosio::checksum256 by_eth_holder() const {
+            std::array<uint8_t, 32> key_bytes = {0};
+            auto raw = eth_holder.extract_as_byte_array();
+            std::memcpy(key_bytes.data(), raw.data(), 20);
+            return eosio::checksum256(key_bytes);
+        }
+
+        EOSLIB_SERIALIZE(
+            holder_burn_row,
+            (id)(eth_holder)(attested_burned_units)(cumulative_claimed_units)(next_nonce)
+        )
+    };
+
     using config_singleton = eosio::singleton<"config"_n, migration_config>;
     using claims_table = eosio::multi_index<
         "claims"_n,
@@ -114,6 +163,23 @@ public:
     >;
     using spxdeposits_table     = eosio::multi_index<"spxdeposits"_n, spx_deposit_row>;
     using migrdepmeta_singleton = eosio::singleton<"migrdepmeta"_n, migr_deposit_meta_row>;
+    using burnoracles_singleton = eosio::singleton<"burnoracles"_n, burn_oracle_config>;
+    using burnvotes_table       = eosio::multi_index<
+        "burnvotes"_n,
+        burn_attest_row,
+        eosio::indexed_by<
+            "byreceipt"_n,
+            eosio::const_mem_fun<burn_attest_row, eosio::checksum256, &burn_attest_row::by_receipt>
+        >
+    >;
+    using holderburns_table     = eosio::multi_index<
+        "holderburns"_n,
+        holder_burn_row,
+        eosio::indexed_by<
+            "byholder"_n,
+            eosio::const_mem_fun<holder_burn_row, eosio::checksum256, &holder_burn_row::by_eth_holder>
+        >
+    >;
 
     [[eosio::on_notify("*::transfer")]]
     void on_transfer(
@@ -158,6 +224,34 @@ public:
         eosio::name                     account,
         eosio::checksum160              eth_holder,
         eosio::asset                    balance,
+        std::vector<eosio::checksum256> merkle_proof,
+        eosio::signature                eth_sig
+    );
+
+    [[eosio::action]]
+    void setburncfg(
+        bool                     require_burn_signal,
+        uint8_t                  threshold,
+        std::vector<eosio::name> oracles
+    );
+
+    [[eosio::action]]
+    void attestburn(
+        eosio::name        oracle,
+        eosio::checksum256 eth_tx_hash,
+        uint32_t           log_index,
+        uint64_t           eth_block_num,
+        eosio::checksum160 eth_holder,
+        eosio::asset       burned_amount
+    );
+
+    [[eosio::action]]
+    void claimtranche(
+        eosio::name                     account,
+        eosio::checksum160              eth_holder,
+        eosio::asset                    merkle_allocation,
+        eosio::asset                    tranche_amount,
+        uint64_t                        expected_nonce,
         std::vector<eosio::checksum256> merkle_proof,
         eosio::signature                eth_sig
     );

@@ -374,7 +374,11 @@ class GeneratorTicketService:
         ticket_fmt = str(getattr(self.cfg, "ticket_format", "v2")).lower()
         v4_mode = ticket_fmt == "v4"
         v3_mode = ticket_fmt == "v3"
-        validators_ordered = self.backend.list_validators()
+        sel_comm_fn = getattr(self.backend, "select_ticket_committee_for_commit", None)
+        if (v4_mode or v3_mode) and callable(sel_comm_fn):
+            validators_ordered = sel_comm_fn(self.cfg.generator_account, self.cfg.chip_id, seq)
+        else:
+            validators_ordered = self.backend.list_validators()
 
         if v4_mode:
             from infra.qrn_engine.ticket_commit_builder_v3 import build_ticket_commit_v4, derive_backup_key

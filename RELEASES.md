@@ -9,15 +9,15 @@ Every SP8DE-compiled contract below builds deterministically from `contracts/` v
 
 ---
 
-## 0. Current Live `14/14` Contract Release (`2026-12-26` `SPAX` Gate & 2-Step `reqbeacon` Cutover)
+## 0. Current Live `14/14` Contract Release (`2026-12-27` Wave 1 Multi-Operator Protocol Core Cutover)
 
 | On-Chain Account | Source Tree (`contracts/`) | ABI (`act / tbl`) | Live `code_hash` (`/v1/chain/get_code_hash`) |
 |---|---|---|---|
-| `eosio` | `contracts/quantelope_system/` | `20 / 5` | `8e1c5ace816dcddae92120f3b17963d1f5044d8f01dedcbeb9e79df8835f66e4` |
-| `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `5 / 2` | `1131248e7654a98bc7eb1c58d74bc53fb49d0d6522e73b6992c3e91502967f82` |
-| `qrandom.para` | `contracts/qrandom_paradice/` | `81 / 44` | `d8301a5ca9e67870d6af5ff21b358768ff729589a673d44c671aadc7ca4fd596` |
+| `eosio` | `contracts/quantelope_system/` | `23 / 6` | `82bac8678272f7452f8d2926bb21a8cd2551607a678179b98b6bd6e4f96fa729` |
+| `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `5 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
+| `qrandom.para` | `contracts/qrandom_paradice/` | `87 / 50` | `6566baa0b3ff0dfe8e3b0e71d941bec8b7a30ccb8bcac4f378cbf8e8ab6fb1cc` |
 | `paradice.app` | `contracts/paradice/` | `109 / 30` | `aa3a165537df50898c987e9da20962f448fe5a005ecd63dfde558c06f8bb6a13` |
-| `spade.migr` | `contracts/spade_migr/` | `10 / 4` | `b1766daf3c9ede03351c2626c37d2ea655bf7271a308a85c044baef88d45b386` |
+| `spade.migr` | `contracts/spade_migr/` | `13 / 7` | `c645361f679e5747dd1890ab77cbf7731c011a1737e243bc634165ec745676de` |
 | `spade.cert` | `contracts/spade_cert/` | `19 / 7` | `9c6c5b1dde65f48b323df259ae44cda1e035f0c71eb951bdd50dc0dd36658f9d` |
 | `spade.gov` | `contracts/spadegov/` | `21 / 9` | `212c4f25efeba828baae1d41a1a50b232b895a1008318d14e3fd70f71db63247` |
 | `spade.guard` | `contracts/agentguard/` | `14 / 5` | `eb2dcf857300965aea1a82a295b1e8d75bf342c544049370cb9362bccdb5ddd9` |
@@ -28,7 +28,16 @@ Every SP8DE-compiled contract below builds deterministically from `contracts/` v
 | `spade.arcade` | `contracts/sp8de_arcade/` | `29 / 9` | `7513d74b33bc3b819249f38f7faac62d602f36f65a12740c588f2781e9403f36` |
 | `spade.chess` | `contracts/sp8de_chess/` | `21 / 7` | `4bc30cb7bfe80d87cd9ed07bc0e19f1d0af0af60e78e58f058a089e92bff56b9` |
 
-### What Shipped in `qrandom.para` (`d8301a5c…`) + Game SDK (`1cec3af0…` / `7513d74b…` / `7e51f1fb…` / `4bc30cb7…`)
+### What Shipped in Wave 1 (`eosio` `82bac867…`, `qrandom.para` `6566baa0…`, `spade.migr` `c645361f…`)
+1. **Symmetric Validator `100,000.0000 SPAX` Own-Bond, Operator Diversity & `claimbprew` Self-Stake Fix (`eosio` + `qrandom.para`):**
+   - `eosio` (`valgate` singleton + `prodmeta` table; `setvalgate`, `setprodgroup`, `slashprod`): Enforces `>= 100,000.0000 SPAX` validator own-bond (`eosio::voters[bp].staked + qrandom.para::stakerdivs(bp)[bp].staked_spax`), `max_validators_per_group = 1` active finalizer diversity per `operator_group_id`, and `>= 3` active finalizers safety floor.
+   - `qrandom.para` (`bpgate` singleton + `bpqcstats` table; `setbpgate`, `syncbpstats2`, `claimbprew`): Weights the `45%` BP + staker pool by blocks produced and Catalysis Dual-QC finality participation (`qc_weight_bps = 5000`), excludes under-bonded or slashed BPs, and fixes `claimbprew(bp_account, bp_account)` so a self-staked BP atomically settles and claims **both** its `commission_bps` share and its own `stakerdivs[bp_account]` dividend.
+2. **Per-Ticket `(n = 5, t = 3)` `La Fortuna` Guardian Committees & `30 s` Auto-Liveness Exclusion (`qrandom.para`):**
+   - `guardcfg` singleton + `guardmeta` & `tktcommittee` tables (`setguardcfg`, `setguardgrp`, `guardhb`, `sweepguardlv`): Selects a race-free deterministic `n = 5` committee per ticket (`SP8DE_GUARD_COMM_V1`, `max_per_operator_group = 2 < threshold_t = 3`), automatically sweeps expired `30 s` `PENDING_VERIFY` tickets to exclude unresponsive guardians (`guardhb` clears exclusion immediately on recovery), and weights epoch `10%` `guardrewards` pro-rata by `guardmeta.epoch_acks`.
+3. **Burn-Attested Tranche Migration (`spade.migr` Option B — Published Pre-Lock for Review):**
+   - `burnoracles` singleton + `burnvotes` & `holderburns` tables (`setburncfg`, `attestburn`, `claimtranche`): Adds `3-of-5` threshold Ethereum/Sepolia burn-or-lock receipt attestation (`SP8DE_ETH_BURN_V1` indexed `byreceipt`) and cumulative EIP-191 tranche claims with monotonic per-holder `expected_nonce` (`spade.migr::config` intentionally left uninitialized pending external review before `initroot` / `lockroot`).
+
+### Previously Shipped (`2026-12-26` `SPAX` Gate & 2-Step `reqbeacon`)
 1. **Protocol-Wide `SPAX` Staking & Bond Gate (`spaxgate` singleton, `setspaxgate`):**
    - **Guardian `50,000.0000 SPAX` Bond Gate (`enforce_guardian_spax_bond = 1`):** Cross-reads `spade.l1g::guardians` so only active bonded guardians (`>= 50,000.0000 SPAX`) can call `ackticket` or accrue `10%` `guardrewards`.
    - **Consumer `>= 1.0000 SPAX` Stake Gate (`enforce_consumer_spax_stake = 1`):** Requires `>= 1.0000 SPAX` staked across `eosio::voters`, `spade.gov::govstakes`, `qrandom.para::bondbackers`, or `spade.l1g::guardians` before purchasing or consuming randomness (`buycred`, `reqbeacon`, `draw5`, etc.). Faucet-created accounts automatically receive `50.0000 SPAX` staked (`10` NET + `40` CPU via `eosio::delegatebw` with `transfer=true`).

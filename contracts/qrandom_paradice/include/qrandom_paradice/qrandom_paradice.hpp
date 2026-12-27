@@ -1468,6 +1468,83 @@ public:
         )
     };
 
+    struct [[eosio::table("bpgate")]] bp_bond_gate_row {
+        bool     enforce_bp_own_bond      = false;
+        int64_t  min_bp_own_spax_units    = 1000000000LL; // 100,000.0000 SPAX
+        uint16_t qc_weight_bps            = 5000U;        // 50% blocks + 50% Catalysis Dual-QC finality
+        uint16_t min_qc_participation_bps = 5000U;        // >= 50% expected QCs required
+
+        EOSLIB_SERIALIZE(
+            bp_bond_gate_row,
+            (enforce_bp_own_bond)(min_bp_own_spax_units)(qc_weight_bps)(min_qc_participation_bps)
+        )
+    };
+
+    struct [[eosio::table("bpqcstats")]] bp_qc_stats_row {
+        eosio::name           bp_account            = {};
+        uint32_t              qcs_signed_in_epoch   = 0U;
+        uint32_t              expected_qcs_in_epoch = 0U;
+        bool                  slashed               = false;
+        eosio::time_point_sec updated_at            = {};
+
+        uint64_t primary_key() const { return bp_account.value; }
+
+        EOSLIB_SERIALIZE(
+            bp_qc_stats_row,
+            (bp_account)(qcs_signed_in_epoch)(expected_qcs_in_epoch)(slashed)(updated_at)
+        )
+    };
+
+    struct [[eosio::table("guardcfg")]] guardian_committee_cfg_row {
+        bool     enable_rotating_committees = false;
+        uint8_t  committee_size_n           = 5U;
+        uint8_t  ack_quorum                 = 5U;
+        uint8_t  max_per_operator_group     = 2U;
+        uint8_t  miss_exclude_threshold     = 3U;
+        uint32_t exclusion_cooldown_sec     = 300U;
+
+        EOSLIB_SERIALIZE(
+            guardian_committee_cfg_row,
+            (enable_rotating_committees)(committee_size_n)(ack_quorum)
+            (max_per_operator_group)(miss_exclude_threshold)(exclusion_cooldown_sec)
+        )
+    };
+
+    struct [[eosio::table("guardmeta")]] guardian_meta_row {
+        eosio::name           guardian                = {};
+        eosio::name           operator_group_id       = {};
+        bool                  active                  = true;
+        bool                  auto_excluded           = false;
+        uint8_t               consecutive_missed_acks = 0U;
+        uint32_t              epoch_acks              = 0U;
+        uint64_t              total_acks              = 0ULL;
+        eosio::time_point_sec last_ack_at             = {};
+        eosio::time_point_sec excluded_until          = {};
+
+        uint64_t primary_key() const { return guardian.value; }
+
+        EOSLIB_SERIALIZE(
+            guardian_meta_row,
+            (guardian)(operator_group_id)(active)(auto_excluded)
+            (consecutive_missed_acks)(epoch_acks)(total_acks)
+            (last_ack_at)(excluded_until)
+        )
+    };
+
+    struct [[eosio::table("tktcommittee")]] ticket_committee_row {
+        uint64_t                 ticket_id      = 0ULL;
+        std::vector<eosio::name> committee      = {};
+        uint8_t                  ack_quorum     = 5U;
+        bool                     misses_tallied = false;
+
+        uint64_t primary_key() const { return ticket_id; }
+
+        EOSLIB_SERIALIZE(
+            ticket_committee_row,
+            (ticket_id)(committee)(ack_quorum)(misses_tallied)
+        )
+    };
+
     using config_singleton      = eosio::singleton<"config"_n, qrandom_config>;
     using pricecfg_singleton    = eosio::singleton<"pricecfg"_n, price_config>;
     using spxpricecfg_singleton = eosio::singleton<"spxpricecfg"_n, spx_price_config>;
@@ -1531,6 +1608,11 @@ public:
     using beaconmeta_table      = eosio::multi_index<"beaconmeta"_n, beacon_meta_row>;
     using jpcands_table         = eosio::multi_index<"jpcands"_n, jackpot_candidates_row>;
     using spaxgate_singleton    = eosio::singleton<"spaxgate"_n, spax_stake_gate_row>;
+    using bpgate_singleton      = eosio::singleton<"bpgate"_n, bp_bond_gate_row>;
+    using bpqcstats_table       = eosio::multi_index<"bpqcstats"_n, bp_qc_stats_row>;
+    using guardcfg_singleton    = eosio::singleton<"guardcfg"_n, guardian_committee_cfg_row>;
+    using guardmeta_table       = eosio::multi_index<"guardmeta"_n, guardian_meta_row>;
+    using tktcommittee_table    = eosio::multi_index<"tktcommittee"_n, ticket_committee_row>;
 
     [[eosio::on_notify("*::transfer")]]
     void on_spx_transfer(
@@ -2036,6 +2118,47 @@ public:
     void prunebpstkr(eosio::name bp_account);
 
     [[eosio::action]]
+    void setbpgate(
+        bool     enforce_bp_own_bond,
+        int64_t  min_bp_own_spax_units,
+        uint16_t qc_weight_bps,
+        uint16_t min_qc_participation_bps
+    );
+
+    [[eosio::action]]
+    void syncbpstats2(
+        eosio::name caller,
+        eosio::name bp_account,
+        uint32_t    blocks_in_epoch,
+        uint32_t    qcs_signed_in_epoch,
+        uint32_t    expected_qcs_in_epoch
+    );
+
+    [[eosio::action]]
+    void setguardcfg(
+        bool     enable_rotating_committees,
+        uint8_t  committee_size_n,
+        uint8_t  ack_quorum,
+        uint8_t  max_per_operator_group,
+        uint8_t  miss_exclude_threshold,
+        uint32_t exclusion_cooldown_sec
+    );
+
+    [[eosio::action]]
+    void setguardgrp(
+        eosio::name caller,
+        eosio::name guardian,
+        eosio::name operator_group_id,
+        bool        active
+    );
+
+    [[eosio::action]]
+    void guardhb(eosio::name guardian);
+
+    [[eosio::action]]
+    void sweepguardlv(eosio::name caller, uint32_t max_tickets);
+
+    [[eosio::action]]
     void evdraw5(
         eosio::name           consumer,
         uint64_t              context_id,
@@ -2165,8 +2288,32 @@ private:
         bool                  became_available,
         bool                  revealed
     );
+    bool is_bonded_guardian(const qrandom_config& cfg, eosio::name guardian) const;
     void require_bonded_guardian(const qrandom_config& cfg, eosio::name guardian) const;
     void require_consumer_spax_stake(const qrandom_config& cfg, eosio::name acct) const;
+    int64_t get_bp_own_bond_units(eosio::name bp_account) const;
+    uint32_t tally_expired_pending_committees_internal(
+        const qrandom_config& cfg,
+        eosio::time_point_sec now,
+        uint32_t              max_tickets
+    );
+    std::vector<eosio::name> select_ticket_committee(
+        const qrandom_config& cfg,
+        eosio::name           generator,
+        uint64_t              chip_id,
+        uint64_t              seq_num,
+        eosio::time_point_sec now
+    ) const;
+    void record_ticket_committee_internal(
+        const qrandom_config& cfg,
+        eosio::name           payer,
+        uint64_t              ticket_id,
+        eosio::name           generator,
+        uint64_t              chip_id,
+        uint64_t              seq_num,
+        size_t                share_count,
+        eosio::time_point_sec now
+    );
     std::vector<uint64_t> select_lafortuna_tickets(
         const qrandom_config&     cfg,
         const eosio::checksum256& anchor_32b,

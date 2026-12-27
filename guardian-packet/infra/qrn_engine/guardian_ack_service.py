@@ -107,12 +107,40 @@ class GuardianIdentity:
     _ristretto_sk: int = dataclasses.field(repr=False)
 
     def save_sealed(self, path: pathlib.Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({
+        import secrets as _sec
+
+        existed = path.parent.exists()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "posix" and not existed:
+            try:
+                os.chmod(path.parent, 0o700)
+            except OSError:
+                pass
+        raw = json.dumps({
             "validator_account": self.validator_account,
             "ristretto_pk_32b": self.ristretto_pk_32b.hex(),
             "ristretto_sk_scalar_le": scalar_to_bytes(self._ristretto_sk).hex(),
-        }))
+        }).encode("utf-8")
+        tmp = path.parent / f".{path.name}.{_sec.token_hex(6)}.tmp"
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
+        fd = os.open(str(tmp), flags, 0o600)
+        try:
+            os.write(fd, raw)
+            os.fsync(fd)
+        except Exception:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
+        os.close(fd)
+        os.replace(tmp, path)
         try:
             path.chmod(0o600)
         except OSError:
@@ -263,14 +291,24 @@ class GuardianAckService:
         if committed_at and now > committed_at + TICKET_PENDING_TTL_SEC:
             return AckOutcome(tid, AckResult.EXPIRED, f"past {TICKET_PENDING_TTL_SEC}s ack window", committed_at_sec=committed_at)
 
+        shares_raw = ticket.get("encrypted_shamir_shares") or []
         idx = self._index_override.get(tid)
         if idx is None:
-            ordinal = self.validator_ordinal_index(validators)
+            eff_committee: Sequence[str] = validators
+            inline_comm = ticket.get("committee")
+            if isinstance(inline_comm, (list, tuple)) and inline_comm:
+                eff_committee = [str(g) for g in inline_comm]
+            elif len(shares_raw) != len(validators):
+                get_comm_fn = getattr(self.backend, "get_ticket_committee", None)
+                if callable(get_comm_fn):
+                    fetched_comm = get_comm_fn(tid)
+                    if fetched_comm:
+                        eff_committee = fetched_comm
+            ordinal = self.validator_ordinal_index(eff_committee)
             if ordinal is None:
-                return AckOutcome(tid, AckResult.NOT_IN_COMMITTEE, "validator not registered", committed_at_sec=committed_at)
+                return AckOutcome(tid, AckResult.NOT_IN_COMMITTEE, "validator not in ticket committee", committed_at_sec=committed_at)
             idx = ordinal
 
-        shares_raw = ticket.get("encrypted_shamir_shares") or []
         if not (1 <= idx <= len(shares_raw)):
             return AckOutcome(
                 tid, AckResult.NOT_IN_COMMITTEE,

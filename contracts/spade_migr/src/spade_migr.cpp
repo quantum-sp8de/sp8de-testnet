@@ -38,6 +38,91 @@ eosio::checksum256 pad_eth_holder_key(const eosio::checksum160& holder) {
     return eosio::checksum256(key_bytes);
 }
 
+eosio::checksum256 compute_burn_receipt_hash(
+    const eosio::checksum256& eth_tx_hash,
+    uint32_t                  log_index
+) {
+    static constexpr char TAG[] = "SP8DE_ETH_BURN_V1"; // 17 bytes
+    uint8_t buf[17U + 32U + 4U] = {0};
+    std::memcpy(buf, TAG, 17U);
+    const auto tx_arr = eth_tx_hash.extract_as_byte_array();
+    std::memcpy(buf + 17U, tx_arr.data(), 32U);
+    buf[49U] = static_cast<uint8_t>(log_index & 0xFFU);
+    buf[50U] = static_cast<uint8_t>((log_index >> 8U) & 0xFFU);
+    buf[51U] = static_cast<uint8_t>((log_index >> 16U) & 0xFFU);
+    buf[52U] = static_cast<uint8_t>((log_index >> 24U) & 0xFFU);
+    return eosio::sha256(reinterpret_cast<const char*>(buf), sizeof(buf));
+}
+
+void verify_eth_sig_and_merkle_proof(
+    const std::string&                     msg,
+    const std::array<uint8_t, 20>&         holder_bytes,
+    uint64_t                               merkle_amt_u64,
+    const std::vector<eosio::checksum256>& merkle_proof,
+    const eosio::checksum256&              expected_merkle_root,
+    const eosio::signature&                eth_sig
+) {
+    const std::string eip191_payload =
+        std::string("\x19" "Ethereum Signed Message:\n") + std::to_string(msg.size()) + msg;
+
+    const eosio::checksum256 eip191_digest = crypto::keccak256(
+        reinterpret_cast<const uint8_t*>(eip191_payload.data()),
+        eip191_payload.size()
+    );
+
+    const std::vector<char> packed_sig = eosio::pack(eth_sig);
+    eosio::check(
+        packed_sig.size() == 66 && static_cast<uint8_t>(packed_sig[0]) == 0x00U,
+        "expected K1 signature"
+    );
+    crypto::check_canonical_eip2_k1_sig(reinterpret_cast<const uint8_t*>(packed_sig.data() + 1));
+
+    const eosio::public_key recovered_pub = eosio::recover_key(eip191_digest, eth_sig);
+    const std::vector<char> packed_pub = eosio::pack(recovered_pub);
+    eosio::check(
+        packed_pub.size() == 34 && static_cast<uint8_t>(packed_pub[0]) == 0x00U,
+        "expected K1 public key"
+    );
+
+    const std::array<uint8_t, 64> uncompressed_xy = crypto::decompress_secp256k1_pubkey(
+        reinterpret_cast<const uint8_t*>(packed_pub.data() + 1)
+    );
+    const std::array<uint8_t, 32> pub_hash = crypto::keccak256_bytes(
+        uncompressed_xy.data(),
+        uncompressed_xy.size()
+    );
+    eosio::check(
+        std::memcmp(pub_hash.data() + 12, holder_bytes.data(), 20) == 0,
+        "ETH signature does not match eth_holder"
+    );
+
+    uint8_t leaf_packed[52] = {0};
+    std::memcpy(leaf_packed, holder_bytes.data(), 20);
+    for (int i = 0; i < 8; ++i) {
+        leaf_packed[44 + i] = static_cast<uint8_t>((merkle_amt_u64 >> ((7 - i) * 8)) & 0xFFULL);
+    }
+
+    std::array<uint8_t, 32> node = crypto::keccak256_bytes(leaf_packed, sizeof(leaf_packed));
+    uint8_t pair_buf[64];
+    for (const auto& sib_chk : merkle_proof) {
+        const auto sib = sib_chk.extract_as_byte_array();
+        if (std::memcmp(node.data(), sib.data(), 32) <= 0) {
+            std::memcpy(pair_buf, node.data(), 32);
+            std::memcpy(pair_buf + 32, sib.data(), 32);
+        } else {
+            std::memcpy(pair_buf, sib.data(), 32);
+            std::memcpy(pair_buf + 32, node.data(), 32);
+        }
+        node = crypto::keccak256_bytes(pair_buf, sizeof(pair_buf));
+    }
+
+    const auto expected_root = expected_merkle_root.extract_as_byte_array();
+    eosio::check(
+        std::memcmp(node.data(), expected_root.data(), 32) == 0,
+        "invalid merkle proof"
+    );
+}
+
 eosio::checksum256 compute_trx_context_hash(
     eosio::name account,
     const std::array<uint8_t, 20>& holder_bytes,
@@ -325,6 +410,7 @@ void spade_migr_contract::claim(
     eosio::check(config_tbl.exists(), "migration not active");
     auto cfg = config_tbl.get();
     eosio::check(cfg.root_locked && !cfg.paused, "migration not active");
+    eosio::check(!cfg.require_burn_signal, "require_burn_signal active: use claimtranche with attested burn");
     eosio::check(eosio::is_account(account), "destination account does not exist");
     eosio::check(account != get_self(), "cannot claim back into migration escrow");
     eosio::check(
@@ -341,6 +427,14 @@ void spade_migr_contract::claim(
     const eosio::checksum256 lookup_key = pad_eth_holder_key(eth_holder);
     eosio::check(holder_idx.find(lookup_key) == holder_idx.end(), "eth_holder has already claimed");
 
+    holderburns_table hburns(get_self(), get_self().value);
+    auto hb_idx = hburns.get_index<"byholder"_n>();
+    auto hb_it = hb_idx.find(lookup_key);
+    eosio::check(
+        hb_it == hb_idx.end() || hb_it->cumulative_claimed_units == 0LL,
+        "eth_holder already initiated tranche claiming"
+    );
+
     const auto chain_bytes = cfg.chain_id.extract_as_byte_array();
     const std::string msg =
         "SP8DE SPAX Migration Claim\n"
@@ -351,65 +445,13 @@ void spade_migr_contract::claim(
         "SP8DE Account: " + account.to_string() + "\n"
         "Amount: " + balance.to_string();
 
-    const std::string eip191_payload =
-        std::string("\x19" "Ethereum Signed Message:\n") + std::to_string(msg.size()) + msg;
-
-    const eosio::checksum256 eip191_digest = crypto::keccak256(
-        reinterpret_cast<const uint8_t*>(eip191_payload.data()),
-        eip191_payload.size()
-    );
-
-    const std::vector<char> packed_sig = eosio::pack(eth_sig);
-    eosio::check(
-        packed_sig.size() == 66 && static_cast<uint8_t>(packed_sig[0]) == 0x00U,
-        "expected K1 signature"
-    );
-    crypto::check_canonical_eip2_k1_sig(reinterpret_cast<const uint8_t*>(packed_sig.data() + 1));
-
-    const eosio::public_key recovered_pub = eosio::recover_key(eip191_digest, eth_sig);
-    const std::vector<char> packed_pub = eosio::pack(recovered_pub);
-    eosio::check(
-        packed_pub.size() == 34 && static_cast<uint8_t>(packed_pub[0]) == 0x00U,
-        "expected K1 public key"
-    );
-
-    const std::array<uint8_t, 64> uncompressed_xy = crypto::decompress_secp256k1_pubkey(
-        reinterpret_cast<const uint8_t*>(packed_pub.data() + 1)
-    );
-    const std::array<uint8_t, 32> pub_hash = crypto::keccak256_bytes(
-        uncompressed_xy.data(),
-        uncompressed_xy.size()
-    );
-    eosio::check(
-        std::memcmp(pub_hash.data() + 12, holder_bytes.data(), 20) == 0,
-        "ETH signature does not match eth_holder"
-    );
-
-    uint8_t leaf_packed[52] = {0};
-    std::memcpy(leaf_packed, holder_bytes.data(), 20);
-    const uint64_t amt_u64 = static_cast<uint64_t>(balance.amount);
-    for (int i = 0; i < 8; ++i) {
-        leaf_packed[44 + i] = static_cast<uint8_t>((amt_u64 >> ((7 - i) * 8)) & 0xFFULL);
-    }
-
-    std::array<uint8_t, 32> node = crypto::keccak256_bytes(leaf_packed, sizeof(leaf_packed));
-    uint8_t pair_buf[64];
-    for (const auto& sib_chk : merkle_proof) {
-        const auto sib = sib_chk.extract_as_byte_array();
-        if (std::memcmp(node.data(), sib.data(), 32) <= 0) {
-            std::memcpy(pair_buf, node.data(), 32);
-            std::memcpy(pair_buf + 32, sib.data(), 32);
-        } else {
-            std::memcpy(pair_buf, sib.data(), 32);
-            std::memcpy(pair_buf + 32, node.data(), 32);
-        }
-        node = crypto::keccak256_bytes(pair_buf, sizeof(pair_buf));
-    }
-
-    const auto expected_root = cfg.merkle_root.extract_as_byte_array();
-    eosio::check(
-        std::memcmp(node.data(), expected_root.data(), 32) == 0,
-        "invalid merkle proof"
+    verify_eth_sig_and_merkle_proof(
+        msg,
+        holder_bytes,
+        static_cast<uint64_t>(balance.amount),
+        merkle_proof,
+        cfg.merkle_root,
+        eth_sig
     );
 
     eosio::check(cfg.claimed_count < cfg.total_leaf_count, "leaf count cap reached");
@@ -447,6 +489,278 @@ void spade_migr_contract::claim(
 
     evclaimed_action ev(get_self(), {get_self(), "active"_n});
     ev.send(account, eth_holder, balance, cfg.claimed_supply, claim_id);
+}
+
+void spade_migr_contract::setburncfg(
+    bool                     require_burn_signal,
+    uint8_t                  threshold,
+    std::vector<eosio::name> oracles
+) {
+    config_singleton config_tbl(get_self(), get_self().value);
+    auto cfg = config_tbl.get_or_default(migration_config{});
+    require_auth(cfg.admin_account);
+
+    if (cfg.root_locked && cfg.require_burn_signal) {
+        eosio::check(require_burn_signal, "cannot disable require_burn_signal once root is locked");
+    }
+    if (require_burn_signal || !oracles.empty()) {
+        eosio::check(!oracles.empty() && oracles.size() <= 21U, "oracles count must be in [1..21]");
+        eosio::check(threshold >= 1U && threshold <= static_cast<uint8_t>(oracles.size()), "invalid oracle threshold");
+        for (size_t i = 0U; i < oracles.size(); ++i) {
+            eosio::check(oracles[i] != eosio::name{} && eosio::is_account(oracles[i]), "invalid burn oracle account");
+            if (i > 0U) {
+                eosio::check(oracles[i - 1U] < oracles[i], "oracles must be strictly sorted and unique");
+            }
+        }
+    }
+
+    cfg.require_burn_signal = require_burn_signal;
+    config_tbl.set(cfg, get_self());
+
+    burnoracles_singleton bo_tbl(get_self(), get_self().value);
+    burn_oracle_config boc{};
+    boc.threshold = threshold;
+    boc.oracles   = std::move(oracles);
+    bo_tbl.set(boc, get_self());
+}
+
+void spade_migr_contract::attestburn(
+    eosio::name        oracle,
+    eosio::checksum256 eth_tx_hash,
+    uint32_t           log_index,
+    uint64_t           eth_block_num,
+    eosio::checksum160 eth_holder,
+    eosio::asset       burned_amount
+) {
+    require_auth(oracle);
+
+    config_singleton config_tbl(get_self(), get_self().value);
+    const auto cfg = config_tbl.get_or_default(migration_config{});
+    eosio::check(!cfg.paused, "migration contract is paused");
+
+    burnoracles_singleton bo_tbl(get_self(), get_self().value);
+    eosio::check(bo_tbl.exists(), "burn oracles not configured");
+    const auto boc = bo_tbl.get();
+    eosio::check(boc.threshold >= 1U && !boc.oracles.empty(), "burn oracles empty");
+
+    bool authorized = false;
+    for (const auto& o : boc.oracles) {
+        if (o == oracle) {
+            authorized = true;
+            break;
+        }
+    }
+    eosio::check(authorized, "caller is not an authorized burn oracle");
+
+    const auto tx_bytes = eth_tx_hash.extract_as_byte_array();
+    const auto holder_bytes = eth_holder.extract_as_byte_array();
+    eosio::check(!is_all_zero(tx_bytes.data(), 32), "eth_tx_hash cannot be zero");
+    eosio::check(!is_all_zero(holder_bytes.data(), 20), "eth_holder cannot be zero");
+    eosio::check(eth_block_num > 0ULL, "eth_block_num must be positive");
+    eosio::check(
+        burned_amount.is_valid() &&
+        (burned_amount.symbol == SPAX_SYMBOL || burned_amount.symbol == SPX_SYMBOL) &&
+        burned_amount.amount > 0LL &&
+        burned_amount.amount <= MAX_SPAX_ATOMIC_UNITS,
+        "invalid burned_amount"
+    );
+
+    const eosio::checksum256 receipt_key = compute_burn_receipt_hash(eth_tx_hash, log_index);
+    burnvotes_table bvotes(get_self(), get_self().value);
+    auto r_idx = bvotes.get_index<"byreceipt"_n>();
+    auto v_it = r_idx.find(receipt_key);
+
+    bool newly_finalized = false;
+    if (v_it == r_idx.end()) {
+        newly_finalized = (boc.threshold == 1U);
+        bvotes.emplace(get_self(), [&](auto& row) {
+            row.id               = bvotes.available_primary_key();
+            row.receipt_hash     = receipt_key;
+            row.eth_tx_hash      = eth_tx_hash;
+            row.log_index        = log_index;
+            row.eth_block_num    = eth_block_num;
+            row.eth_holder       = eth_holder;
+            row.burned_spx_units = burned_amount.amount;
+            row.attestors        = {oracle};
+            row.finalized        = newly_finalized;
+        });
+    } else {
+        eosio::check(
+            v_it->eth_tx_hash == eth_tx_hash &&
+            v_it->log_index == log_index &&
+            v_it->eth_block_num == eth_block_num &&
+            v_it->eth_holder == eth_holder &&
+            v_it->burned_spx_units == burned_amount.amount,
+            "conflicting burn receipt parameters for (eth_tx_hash, log_index)"
+        );
+        for (const auto& prev : v_it->attestors) {
+            eosio::check(prev != oracle, "duplicate oracle attestation on burn receipt");
+        }
+        const size_t next_cnt = v_it->attestors.size() + 1U;
+        newly_finalized = (!v_it->finalized && next_cnt >= static_cast<size_t>(boc.threshold));
+        r_idx.modify(v_it, eosio::same_payer, [&](auto& row) {
+            row.attestors.push_back(oracle);
+            if (newly_finalized) {
+                row.finalized = true;
+            }
+        });
+    }
+
+    if (newly_finalized) {
+        holderburns_table hburns(get_self(), get_self().value);
+        auto hb_idx = hburns.get_index<"byholder"_n>();
+        const eosio::checksum256 hkey = pad_eth_holder_key(eth_holder);
+        auto hb_it = hb_idx.find(hkey);
+        if (hb_it == hb_idx.end()) {
+            hburns.emplace(get_self(), [&](auto& row) {
+                row.id                    = hburns.available_primary_key();
+                row.eth_holder            = eth_holder;
+                row.attested_burned_units = burned_amount.amount;
+            });
+        } else {
+            eosio::check(
+                hb_it->attested_burned_units <= MAX_SPAX_ATOMIC_UNITS - burned_amount.amount,
+                "attested_burned_units overflow"
+            );
+            hb_idx.modify(hb_it, eosio::same_payer, [&](auto& row) {
+                row.attested_burned_units += burned_amount.amount;
+            });
+        }
+    }
+}
+
+void spade_migr_contract::claimtranche(
+    eosio::name                     account,
+    eosio::checksum160              eth_holder,
+    eosio::asset                    merkle_allocation,
+    eosio::asset                    tranche_amount,
+    uint64_t                        expected_nonce,
+    std::vector<eosio::checksum256> merkle_proof,
+    eosio::signature                eth_sig
+) {
+    config_singleton config_tbl(get_self(), get_self().value);
+    eosio::check(config_tbl.exists(), "migration not active");
+    auto cfg = config_tbl.get();
+    eosio::check(cfg.root_locked && !cfg.paused, "migration not active");
+    eosio::check(eosio::is_account(account), "destination account does not exist");
+    eosio::check(account != get_self(), "cannot claim back into migration escrow");
+    eosio::check(
+        merkle_allocation.is_valid() && merkle_allocation.symbol == SPAX_SYMBOL &&
+        merkle_allocation.amount > 0LL && merkle_allocation.amount <= MAX_SPAX_ATOMIC_UNITS,
+        "invalid merkle_allocation"
+    );
+    eosio::check(
+        tranche_amount.is_valid() && tranche_amount.symbol == SPAX_SYMBOL &&
+        tranche_amount.amount > 0LL && tranche_amount.amount <= merkle_allocation.amount,
+        "invalid tranche_amount"
+    );
+    eosio::check(merkle_proof.size() <= MAX_MERKLE_PROOF_DEPTH, "proof exceeds max depth");
+
+    const auto holder_bytes = eth_holder.extract_as_byte_array();
+    eosio::check(!is_all_zero(holder_bytes.data(), 20), "invalid zero eth_holder");
+
+    const eosio::checksum256 lookup_key = pad_eth_holder_key(eth_holder);
+    claims_table claims(get_self(), get_self().value);
+    holderburns_table hburns(get_self(), get_self().value);
+    auto hb_idx = hburns.get_index<"byholder"_n>();
+    auto hb_it = hb_idx.find(lookup_key);
+
+    const int64_t prev_claimed = (hb_it != hb_idx.end()) ? hb_it->cumulative_claimed_units : 0LL;
+    const uint64_t cur_nonce   = (hb_it != hb_idx.end()) ? hb_it->next_nonce : 0ULL;
+    const int64_t attested_burn = (hb_it != hb_idx.end()) ? hb_it->attested_burned_units : 0LL;
+
+    if (cur_nonce == 0ULL && prev_claimed == 0LL) {
+        auto holder_idx = claims.get_index<"byholder"_n>();
+        eosio::check(holder_idx.find(lookup_key) == holder_idx.end(), "eth_holder already completed full claim");
+    }
+    eosio::check(cur_nonce == expected_nonce, "claimtranche nonce mismatch");
+    eosio::check(
+        tranche_amount.amount <= merkle_allocation.amount - prev_claimed,
+        "tranche exceeds remaining merkle_allocation"
+    );
+    if (cfg.require_burn_signal) {
+        eosio::check(
+            prev_claimed <= attested_burn &&
+            tranche_amount.amount <= attested_burn - prev_claimed,
+            "tranche exceeds finalized attested Ethereum SPX burn balance"
+        );
+    }
+
+    const auto chain_bytes = cfg.chain_id.extract_as_byte_array();
+    const std::string msg =
+        "SP8DE SPAX Migration Tranche Claim\n"
+        "Chain ID: " + bytes_to_lower_hex(chain_bytes.data(), 32) + "\n"
+        "Contract: " + get_self().to_string() + "\n"
+        "Snapshot Block: " + std::to_string(cfg.eth_snapshot_block) + "\n"
+        "ETH Holder: 0x" + bytes_to_lower_hex(holder_bytes.data(), 20) + "\n"
+        "SP8DE Account: " + account.to_string() + "\n"
+        "Tranche Amount: " + tranche_amount.to_string() + "\n"
+        "Claim Nonce: " + std::to_string(expected_nonce);
+
+    verify_eth_sig_and_merkle_proof(
+        msg,
+        holder_bytes,
+        static_cast<uint64_t>(merkle_allocation.amount),
+        merkle_proof,
+        cfg.merkle_root,
+        eth_sig
+    );
+
+    if (expected_nonce == 0ULL) {
+        eosio::check(cfg.claimed_count < cfg.total_leaf_count, "leaf count cap reached");
+    }
+    eosio::check(
+        tranche_amount.amount <= MAX_SPX_ATOMIC_UNITS - cfg.claimed_supply.amount,
+        "supply invariant violation"
+    );
+    const eosio::asset new_claimed_supply = cfg.claimed_supply + tranche_amount;
+    eosio::check(
+        new_claimed_supply <= cfg.merkle_total_supply &&
+        new_claimed_supply.amount <= MAX_SPX_ATOMIC_UNITS,
+        "supply invariant violation"
+    );
+
+    const int64_t new_holder_cum = prev_claimed + tranche_amount.amount;
+    if (hb_it == hb_idx.end()) {
+        hburns.emplace(get_self(), [&](auto& row) {
+            row.id                       = hburns.available_primary_key();
+            row.eth_holder               = eth_holder;
+            row.attested_burned_units    = 0LL;
+            row.cumulative_claimed_units = new_holder_cum;
+            row.next_nonce               = 1ULL;
+        });
+    } else {
+        hb_idx.modify(hb_it, eosio::same_payer, [&](auto& row) {
+            row.cumulative_claimed_units = new_holder_cum;
+            row.next_nonce               = expected_nonce + 1ULL;
+        });
+    }
+
+    const uint64_t claim_id = claims.available_primary_key();
+    cfg.claimed_supply = new_claimed_supply;
+    if (expected_nonce == 0ULL) {
+        cfg.claimed_count += 1ULL;
+    }
+    config_tbl.set(cfg, get_self());
+
+    claims.emplace(get_self(), [&](auto& row) {
+        row.id               = claim_id;
+        row.eth_holder       = eth_holder;
+        row.eos_account      = account;
+        row.amount           = tranche_amount;
+        row.claimed_at       = eosio::time_point_sec(eosio::current_time_point());
+        row.trx_context_hash = compute_trx_context_hash(account, holder_bytes, claim_id);
+    });
+
+    eosio::action(
+        eosio::permission_level{get_self(), "active"_n},
+        cfg.token_contract,
+        "transfer"_n,
+        std::make_tuple(get_self(), account, tranche_amount, std::string("SPAX 1:1 burn-attested tranche claim"))
+    ).send();
+
+    evclaimed_action ev(get_self(), {get_self(), "active"_n});
+    ev.send(account, eth_holder, tranche_amount, eosio::asset(new_holder_cum, SPAX_SYMBOL), claim_id);
 }
 
 void spade_migr_contract::convertspx(

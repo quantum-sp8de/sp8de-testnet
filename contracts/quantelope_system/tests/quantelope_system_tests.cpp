@@ -807,6 +807,118 @@ void test_high01_delegatebw_vote_sync_and_med06_regfinkey_pq_gate() {
                  "[HIGH-01] whale switching vote must credit full 5,100,000 votes to bp2");
 }
 
+// ----------------------------------------------------------------------------
+// Test 9: Wave 1 Validator SPAX Own-Bond Gate, Operator-Group Diversity Cap & Slashing (#15, #16)
+// ----------------------------------------------------------------------------
+void test_wave1_validator_bond_group_cap_and_slashing() {
+    reset_chain_state();
+
+    const eosio::name sys_acct = "eosio"_n;
+    const eosio::name bp1      = "spadebp11111"_n;
+    const eosio::name bp2      = "spadebp22222"_n;
+    const eosio::name bp3      = "spadebp33333"_n;
+    const eosio::name ext1     = "epaceval1111"_n;
+    const eosio::name ext2     = "epaceval2222"_n;
+    const eosio::name ext3     = "epaceval3333"_n;
+
+    quantelope_system_contract sys_c(sys_acct, sys_acct);
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.init(0U, SPAX_SYMBOL);
+
+    register_full_pq_producer(sys_c, bp1, 1U);
+    register_full_pq_producer(sys_c, bp2, 2U);
+    register_full_pq_producer(sys_c, bp3, 3U);
+    register_full_pq_producer(sys_c, ext1, 4U);
+    register_full_pq_producer(sys_c, ext2, 5U);
+    register_full_pq_producer(sys_c, ext3, 6U);
+
+    // Unapproved external producers tag themselves into shared host group `epace.group`
+    for (const auto& ep : {ext1, ext2, ext3}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(ep);
+        sys_c.setprodgroup(ep, ep, "epace.group"_n);
+    }
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.approveprod(bp1, true);
+    sys_c.approveprod(bp2, true);
+    sys_c.approveprod(bp3, true);
+    sys_c.switchtosvnn();
+
+    // Enabling 100,000 SPAX bond gate while 0 BPs hold bond MUST revert (anti-brick safety!)
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.setvalgate(true, 1000000000LL, true, 1U);
+    }, "below 3"), "[WAVE1] setvalgate must refuse to drop active finalizers below 3");
+
+    // Approved producer cannot self-reassign operator_group_id without eosio authority
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp1);
+    eosio::check(expect_throws([&]() {
+        sys_c.setprodgroup(bp1, bp1, "sneakygroup1"_n);
+    }), "[WAVE1] approved producer self-setprodgroup must revert");
+
+    // Bond bp1, bp2, bp3, ext1, ext2 with 100,000.0000 SPAX each; leave ext3 under-bonded (50 SPAX)
+    for (const auto& bonded : {bp1, bp2, bp3, ext1, ext2}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(bonded);
+        sys_c.delegatebw(bonded, bonded, eosio::asset(500000000LL, SPAX_SYMBOL), eosio::asset(500000000LL, SPAX_SYMBOL), false);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext3);
+    sys_c.delegatebw(ext3, ext3, eosio::asset(250000LL, SPAX_SYMBOL), eosio::asset(250000LL, SPAX_SYMBOL), false);
+
+    // Enable 100,000 SPAX own-bond gate + max 1 active finalizer per operator_group_id, and approve ext1..3
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.setvalgate(true, 1000000000LL, true, 1U);
+    sys_c.approveprod(ext1, true);
+    sys_c.approveprod(ext2, true);
+    sys_c.approveprod(ext3, true);
+
+    // Active schedule MUST contain exactly 4 finalizers (bp1, bp2, bp3 + 1 from epace.group = ext1;
+    // ext2 is capped by epace.group max=1, and ext3 is excluded by <100k SPAX bond!)
+    {
+        const auto sched = eosio::unpack<std::vector<wire_producer_authority>>(
+            eosio::test_intrinsics_state::pushed_producer_schedules().back()
+        );
+        const auto fin = eosio::unpack<wire_finalizer_policy>(
+            eosio::test_intrinsics_state::pushed_finalizer_policies().back()
+        );
+        eosio::check(sched.size() == 4U && fin.finalizers.size() == 4U && fin.threshold == 3ULL,
+                     "[WAVE1] single-host 3-VM group cap must bound active schedule to N=4 (threshold=3)");
+        size_t epace_cnt = 0U;
+        for (const auto& pa : sched) {
+            if (pa.producer_name == ext1 || pa.producer_name == ext2 || pa.producer_name == ext3) {
+                ++epace_cnt;
+                eosio::check(pa.producer_name == ext1, "[WAVE1] highest-priority bonded group member ext1 expected");
+            }
+        }
+        eosio::check(epace_cnt == 1U, "[WAVE1] exactly 1 validator from epace.group may be active at cap=1");
+    }
+
+    // Slashing ext1 automatically promotes bonded standby ext2 from epace.group while keeping under-bonded ext3 out!
+    sys_c.slashprod(ext1, true);
+    {
+        const auto sched = eosio::unpack<std::vector<wire_producer_authority>>(
+            eosio::test_intrinsics_state::pushed_producer_schedules().back()
+        );
+        bool saw_ext1 = false;
+        bool saw_ext2 = false;
+        bool saw_ext3 = false;
+        for (const auto& pa : sched) {
+            if (pa.producer_name == ext1) saw_ext1 = true;
+            if (pa.producer_name == ext2) saw_ext2 = true;
+            if (pa.producer_name == ext3) saw_ext3 = true;
+        }
+        eosio::check(!saw_ext1 && saw_ext2 && !saw_ext3 && sched.size() == 4U,
+                     "[WAVE1] slashing ext1 must evict ext1, promote bonded standby ext2, and keep under-bonded ext3 excluded");
+        eosio::check(expect_throws([&]() {
+            sys_c.approveprod(ext1, true);
+        }), "[WAVE1] re-approving slashed producer without unslashing must revert");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -826,6 +938,8 @@ int main() {
     std::cout << "[PASS] test_migratesym_delband_and_spax_delegatebw\n";
     test_high01_delegatebw_vote_sync_and_med06_regfinkey_pq_gate();
     std::cout << "[PASS] test_high01_delegatebw_vote_sync_and_med06_regfinkey_pq_gate\n";
-    std::cout << "ALL 8 quantelope_system HOST TESTS PASSED.\n";
+    test_wave1_validator_bond_group_cap_and_slashing();
+    std::cout << "[PASS] test_wave1_validator_bond_group_cap_and_slashing\n";
+    std::cout << "ALL 9 quantelope_system HOST TESTS PASSED.\n";
     return 0;
 }

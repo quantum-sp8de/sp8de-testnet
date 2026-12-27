@@ -93,6 +93,32 @@ struct [[eosio::table("delband")]] delegated_bandwidth {
 };
 using del_bandwidth_table = eosio::multi_index<"delband"_n, delegated_bandwidth>;
 
+struct [[eosio::table("valgate")]] validator_gate_config {
+    bool    enforce_validator_bond     = false;
+    int64_t min_validator_spax_units   = 1000000000LL; // 100,000.0000 SPAX
+    bool    enforce_operator_group_cap = false;
+    uint8_t max_validators_per_group   = 1U;
+
+    EOSLIB_SERIALIZE(
+        validator_gate_config,
+        (enforce_validator_bond)(min_validator_spax_units)
+        (enforce_operator_group_cap)(max_validators_per_group)
+    )
+};
+using valgate_singleton = eosio::singleton<"valgate"_n, validator_gate_config>;
+
+struct [[eosio::table("prodmeta")]] producer_meta_row {
+    eosio::name owner             = {};
+    eosio::name operator_group_id = {};
+    bool        slashed           = false;
+    uint32_t    slash_count       = 0U;
+
+    uint64_t primary_key() const noexcept { return owner.value; }
+
+    EOSLIB_SERIALIZE(producer_meta_row, (owner)(operator_group_id)(slashed)(slash_count))
+};
+using prodmeta_table = eosio::multi_index<"prodmeta"_n, producer_meta_row>;
+
 class [[eosio::contract("quantelope_system")]] quantelope_system_contract : public eosio::contract {
 public:
     using contract::contract;
@@ -168,9 +194,31 @@ public:
     void switchtosvnn();
 
     [[eosio::action]]
+    void setvalgate(
+        bool    enforce_validator_bond,
+        int64_t min_validator_spax_units,
+        bool    enforce_operator_group_cap,
+        uint8_t max_validators_per_group
+    );
+
+    [[eosio::action]]
+    void setprodgroup(
+        eosio::name caller,
+        eosio::name producer,
+        eosio::name operator_group_id
+    );
+
+    [[eosio::action]]
+    void slashprod(
+        eosio::name producer,
+        bool        slashed
+    );
+
+    [[eosio::action]]
     void noop(eosio::name actor);
 
 private:
+    std::vector<producer_info> collect_scheduled_candidates(bool require_pq_finalizers) const;
     void push_schedules_internal(eosio::name ram_payer, bool require_pq_finalizers);
 };
 

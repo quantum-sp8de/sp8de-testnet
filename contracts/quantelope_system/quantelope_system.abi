@@ -276,6 +276,53 @@
         { "name": "net_weight", "type": "asset" },
         { "name": "cpu_weight", "type": "asset" }
       ]
+    },
+    {
+      "name": "validator_gate_config",
+      "base": "",
+      "fields": [
+        { "name": "enforce_validator_bond", "type": "bool" },
+        { "name": "min_validator_spax_units", "type": "int64" },
+        { "name": "enforce_operator_group_cap", "type": "bool" },
+        { "name": "max_validators_per_group", "type": "uint8" }
+      ]
+    },
+    {
+      "name": "producer_meta_row",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "operator_group_id", "type": "name" },
+        { "name": "slashed", "type": "bool" },
+        { "name": "slash_count", "type": "uint32" }
+      ]
+    },
+    {
+      "name": "setvalgate",
+      "base": "",
+      "fields": [
+        { "name": "enforce_validator_bond", "type": "bool" },
+        { "name": "min_validator_spax_units", "type": "int64" },
+        { "name": "enforce_operator_group_cap", "type": "bool" },
+        { "name": "max_validators_per_group", "type": "uint8" }
+      ]
+    },
+    {
+      "name": "setprodgroup",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "producer", "type": "name" },
+        { "name": "operator_group_id", "type": "name" }
+      ]
+    },
+    {
+      "name": "slashprod",
+      "base": "",
+      "fields": [
+        { "name": "producer", "type": "name" },
+        { "name": "slashed", "type": "bool" }
+      ]
     }
   ],
   "actions": [
@@ -298,13 +345,18 @@
     { "name": "regpqfinkey", "type": "regpqfinkey", "ricardian_contract": "" },
     { "name": "voteproducer", "type": "voteproducer", "ricardian_contract": "" },
     { "name": "switchtosvnn", "type": "switchtosvnn", "ricardian_contract": "" },
+    { "name": "setvalgate", "type": "setvalgate", "ricardian_contract": "" },
+    { "name": "setprodgroup", "type": "setprodgroup", "ricardian_contract": "" },
+    { "name": "slashprod", "type": "slashprod", "ricardian_contract": "" },
     { "name": "noop", "type": "noop", "ricardian_contract": "" }
   ],
   "tables": [
     { "name": "global", "index_type": "i64", "key_names": [], "key_types": [], "type": "global_state" },
     { "name": "producers", "index_type": "i64", "key_names": [], "key_types": [], "type": "producer_info" },
     { "name": "voters", "index_type": "i64", "key_names": [], "key_types": [], "type": "voter_info" },
-    { "name": "delband", "index_type": "i64", "key_names": [], "key_types": [], "type": "delegated_bandwidth" }
+    { "name": "delband", "index_type": "i64", "key_names": [], "key_types": [], "type": "delegated_bandwidth" },
+    { "name": "valgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "validator_gate_config" },
+    { "name": "prodmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "producer_meta_row" }
   ],
   "ricardian_clauses": [],
   "variants": []

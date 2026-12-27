@@ -3119,6 +3119,7 @@ void qrandom_paradice_contract::prunetickets(eosio::name caller, uint32_t max_ro
     }
     eosio::check(!to_erase.empty(), "no terminal or expired tickets eligible for pruning");
     promotkts_table ptks(get_self(), get_self().value);
+    tktcommittee_table tcomm(get_self(), get_self().value);
     for (uint64_t tid : to_erase) {
         auto t_it = tickets.find(tid);
         if (t_it != tickets.end()) {
@@ -3131,6 +3132,10 @@ void qrandom_paradice_contract::prunetickets(eosio::name caller, uint32_t max_ro
         auto pt_it = ptks.find(tid);
         if (pt_it != ptks.end()) {
             ptks.erase(pt_it);
+        }
+        auto tc_it = tcomm.find(tid);
+        if (tc_it != tcomm.end()) {
+            tcomm.erase(tc_it);
         }
     }
 }
@@ -4317,12 +4322,16 @@ void qrandom_paradice_contract::committicket3(
         "enclave-bound generator must use committkt3 with live 0x51 QCicada stick co-signature"
     );
 
+    const eosio::time_point_sec now_v3a = now_sec();
+    (void)tally_expired_pending_committees_internal(cfg, now_v3a, 8U);
     const uint64_t tid_v3 = cfg.next_ticket_id;
+    const size_t n_shares_v3a = encrypted_shamir_shares.size();
     commit_ticket_v3_internal(
         cfg, gens, g_it, generator, chip_id, seq_num, commit_hash,
         share_commitments, encrypted_shamir_shares, encrypted_ticket_payload,
         frame_digest, hw_sig_r1
     );
+    record_ticket_committee_internal(cfg, generator, tid_v3, generator, chip_id, seq_num, n_shares_v3a, now_v3a);
     {
         genmeta_table gmeta(get_self(), get_self().value);
         auto gm_it = gmeta.find(generator.value);
@@ -4373,12 +4382,16 @@ void qrandom_paradice_contract::committicket4(
         gs_it->stick_pubkey_r1, qc51_frame_32b, qc51_stick_sig_r1
     );
 
+    const eosio::time_point_sec now_v3b = now_sec();
+    (void)tally_expired_pending_committees_internal(cfg, now_v3b, 8U);
     const uint64_t tid_v3 = cfg.next_ticket_id;
+    const size_t n_shares_v3b = encrypted_shamir_shares.size();
     commit_ticket_v3_internal(
         cfg, gens, g_it, generator, chip_id, seq_num, commit_hash,
         share_commitments, encrypted_shamir_shares, encrypted_ticket_payload,
         frame_digest, hw_sig_r1
     );
+    record_ticket_committee_internal(cfg, generator, tid_v3, generator, chip_id, seq_num, n_shares_v3b, now_v3b);
     {
         genmeta_table gmeta(get_self(), get_self().value);
         auto gm_it = gmeta.find(generator.value);
@@ -4451,7 +4464,9 @@ void qrandom_paradice_contract::committicket5(
     verify_p256_hw_signature(hw_digest, hw_sig_r1, g_it->device_pubkey);
 
     const eosio::time_point_sec now = now_sec();
+    (void)tally_expired_pending_committees_internal(cfg, now, 8U);
     const uint64_t tid = cfg.next_ticket_id++;
+    const size_t n_shares_v4 = encrypted_shamir_shares.size();
 
     entropytickets_table tickets(get_self(), get_self().value);
     tickets.emplace(generator, [&](auto& row) {
@@ -4471,6 +4486,7 @@ void qrandom_paradice_contract::committicket5(
         row.status                   = static_cast<uint8_t>(ticket_status_enum::PENDING_VERIFY);
         row.beacon_consumed          = false;
     });
+    record_ticket_committee_internal(cfg, generator, tid, generator, chip_id, seq_num, n_shares_v4, now);
 
     genmeta_table gmeta(get_self(), get_self().value);
     auto gm_it = gmeta.find(generator.value);
@@ -4523,23 +4539,42 @@ void qrandom_paradice_contract::ackticket(eosio::name guardian, uint64_t ticket_
         "ticket is not in PENDING_VERIFY state"
     );
 
-    // QRNG-08: Bind guardian strictly to registered validator share index `1..encrypted_shamir_shares.size()`
-    validators_table vals(get_self(), get_self().value);
-    size_t guardian_idx = 0U;
-    size_t cur_idx      = 1U;
-    for (auto v_it = vals.begin(); v_it != vals.end(); ++v_it, ++cur_idx) {
-        if (v_it->producer == guardian) {
-            guardian_idx = cur_idx;
-            break;
+    guardmeta_table gmeta_g(get_self(), get_self().value);
+    auto gmg_it = gmeta_g.find(guardian.value);
+    eosio::check(gmg_it == gmeta_g.end() || gmg_it->active, "guardian is marked inactive");
+
+    const uint8_t bft_min_quorum = static_cast<uint8_t>(2U * static_cast<uint16_t>(cfg.threshold_t) - 1U);
+    tktcommittee_table tcomm(get_self(), get_self().value);
+    auto tc_it = tcomm.find(ticket_id);
+
+    size_t  guardian_idx    = 0U;
+    uint8_t required_quorum = std::max(cfg.ticket_ack_quorum, bft_min_quorum);
+    if (tc_it != tcomm.end() && !tc_it->committee.empty()) {
+        for (size_t i = 0U; i < tc_it->committee.size(); ++i) {
+            if (tc_it->committee[i] == guardian) {
+                guardian_idx = i + 1U;
+                break;
+            }
+        }
+        required_quorum = std::max<uint8_t>(cfg.threshold_t, tc_it->ack_quorum);
+        if (required_quorum > static_cast<uint8_t>(tc_it->committee.size())) {
+            required_quorum = static_cast<uint8_t>(tc_it->committee.size());
+        }
+    } else {
+        // Pre-cutover fallback: bind guardian to full `validators` primary-key share index
+        validators_table vals(get_self(), get_self().value);
+        size_t cur_idx = 1U;
+        for (auto v_it = vals.begin(); v_it != vals.end(); ++v_it, ++cur_idx) {
+            if (v_it->producer == guardian) {
+                guardian_idx = cur_idx;
+                break;
+            }
         }
     }
     eosio::check(
         guardian_idx >= 1U && guardian_idx <= t_it->encrypted_shamir_shares.size(),
         "guardian is not an indexed Shamir share-holding validator for this ticket"
     );
-
-    const uint8_t bft_min_quorum  = static_cast<uint8_t>(2U * static_cast<uint16_t>(cfg.threshold_t) - 1U);
-    const uint8_t required_quorum = std::max(cfg.ticket_ack_quorum, bft_min_quorum);
     eosio::check(
         t_it->encrypted_shamir_shares.size() >= required_quorum,
         "ticket Shamir share count below BFT ack quorum"
@@ -4560,6 +4595,29 @@ void qrandom_paradice_contract::ackticket(eosio::name guardian, uint64_t ticket_
 
     for (const auto& existing_g : t_it->acked_guardians) {
         eosio::check(existing_g != guardian, "duplicate guardian ack");
+    }
+
+    if (gmg_it == gmeta_g.end()) {
+        gmeta_g.emplace(get_self(), [&](auto& row) {
+            row.guardian          = guardian;
+            row.operator_group_id = guardian;
+            row.active            = true;
+            row.auto_excluded     = false;
+            row.epoch_acks        = 1U;
+            row.total_acks        = 1ULL;
+            row.last_ack_at       = now;
+        });
+    } else {
+        gmeta_g.modify(gmg_it, eosio::same_payer, [&](auto& row) {
+            row.auto_excluded           = false;
+            row.consecutive_missed_acks = 0U;
+            row.excluded_until          = eosio::time_point_sec(0U);
+            if (row.epoch_acks < UINT32_MAX) {
+                row.epoch_acks += 1U;
+            }
+            row.total_acks += 1ULL;
+            row.last_ack_at = now;
+        });
     }
 
     genmeta_table gmeta(get_self(), get_self().value);
@@ -5263,20 +5321,20 @@ size_t sample_unbiased_index_u64_local(
 
 } // namespace
 
-void qrandom_paradice_contract::require_bonded_guardian(
+bool qrandom_paradice_contract::is_bonded_guardian(
     const qrandom_config& cfg,
     eosio::name           guardian
 ) const {
     spaxgate_singleton sgate_tbl(get_self(), get_self().value);
     if (!sgate_tbl.exists()) {
-        return;
+        return true;
     }
     const auto sgate = sgate_tbl.get();
     if (!sgate.enforce_guardian_spax_bond || sgate.min_guardian_spax_units <= 0LL) {
-        return;
+        return true;
     }
     if (guardian == cfg.admin_account || guardian == cfg.verifier_account || guardian == get_self()) {
-        return;
+        return true;
     }
 
     int64_t total_bond_units = 0LL;
@@ -5295,10 +5353,326 @@ void qrandom_paradice_contract::require_bonded_guardian(
             total_bond_units += v_it->staked;
         }
     }
+    return total_bond_units >= sgate.min_guardian_spax_units;
+}
+
+void qrandom_paradice_contract::require_bonded_guardian(
+    const qrandom_config& cfg,
+    eosio::name           guardian
+) const {
     eosio::check(
-        total_bond_units >= sgate.min_guardian_spax_units,
+        is_bonded_guardian(cfg, guardian),
         "guardian requires active SPAX bond (>= 50,000.0000 SPAX) in spade.l1g or eosio::voters"
     );
+}
+
+int64_t qrandom_paradice_contract::get_bp_own_bond_units(eosio::name bp_account) const {
+    int64_t total = 0LL;
+    {
+        external::eosio_voters_table voters("eosio"_n, "eosio"_n.value);
+        auto v_it = voters.find(bp_account.value);
+        if (v_it != voters.end() && v_it->staked > 0LL) {
+            total = v_it->staked;
+        }
+    }
+    {
+        stakerdivs_table sdivs(get_self(), bp_account.value);
+        auto sd_it = sdivs.find(bp_account.value);
+        if (sd_it != sdivs.end() && sd_it->staked_spax > 0LL) {
+            if (sd_it->staked_spax > eosio::asset::max_amount - total) {
+                total = eosio::asset::max_amount;
+            } else {
+                total += sd_it->staked_spax;
+            }
+        }
+    }
+    return total;
+}
+
+uint32_t qrandom_paradice_contract::tally_expired_pending_committees_internal(
+    const qrandom_config& cfg,
+    eosio::time_point_sec now,
+    uint32_t              max_tickets
+) {
+    (void)cfg;
+    if (max_tickets == 0U) {
+        return 0U;
+    }
+    guardcfg_singleton gcfg_tbl(get_self(), get_self().value);
+    const auto gcfg = gcfg_tbl.get_or_default(guardian_committee_cfg_row{});
+    const uint8_t miss_cap = std::max<uint8_t>(1U, gcfg.miss_exclude_threshold);
+    const uint32_t excl_sec = (gcfg.exclusion_cooldown_sec > 0U) ? gcfg.exclusion_cooldown_sec : 300U;
+
+    entropytickets_table tickets(get_self(), get_self().value);
+    ticketmeta_table     tmeta(get_self(), get_self().value);
+    tktcommittee_table   tcomm(get_self(), get_self().value);
+    guardmeta_table      gmeta(get_self(), get_self().value);
+
+    const uint8_t pend_st = static_cast<uint8_t>(ticket_status_enum::PENDING_VERIFY);
+    auto by_st = tickets.get_index<"bystatus"_n>();
+
+    std::vector<uint64_t> expired_tids;
+    expired_tids.reserve(std::min<uint32_t>(max_tickets, 16U));
+    uint32_t scanned = 0U;
+    for (auto it = by_st.lower_bound(static_cast<uint64_t>(pend_st));
+         it != by_st.end() && it->status == pend_st && expired_tids.size() < max_tickets && scanned < 64U;
+         ++it, ++scanned) {
+        auto tm_it = tmeta.find(it->ticket_id);
+        const bool is_v4 = (tm_it != tmeta.end() && tm_it->ticket_format_ver == 4U) ||
+                           (!it->encrypted_shamir_shares.empty() &&
+                            it->encrypted_shamir_shares[0U].size() == V4_ENCRYPTED_SHARE_BYTES);
+        const uint32_t ttl = is_v4 ? V4_TICKET_PENDING_TTL_SEC : TICKET_PENDING_TTL_SEC;
+        if (now.sec_since_epoch() > it->committed_at.sec_since_epoch() + ttl) {
+            expired_tids.push_back(it->ticket_id);
+        }
+    }
+
+    for (uint64_t tid : expired_tids) {
+        auto t_it = tickets.find(tid);
+        if (t_it == tickets.end() || t_it->status != pend_st) {
+            continue;
+        }
+        auto tc_it = tcomm.find(tid);
+        if (tc_it != tcomm.end() && !tc_it->misses_tallied) {
+            for (const auto& g : tc_it->committee) {
+                bool did_ack = false;
+                for (const auto& acked : t_it->acked_guardians) {
+                    if (acked == g) {
+                        did_ack = true;
+                        break;
+                    }
+                }
+                if (did_ack) {
+                    continue;
+                }
+                auto gm_it = gmeta.find(g.value);
+                if (gm_it == gmeta.end()) {
+                    const bool excl_now = (1U >= miss_cap);
+                    gmeta.emplace(get_self(), [&](auto& row) {
+                        row.guardian                = g;
+                        row.operator_group_id       = g;
+                        row.active                  = true;
+                        row.consecutive_missed_acks = 1U;
+                        row.auto_excluded           = excl_now;
+                        if (excl_now) {
+                            row.excluded_until = eosio::time_point_sec(now.sec_since_epoch() + excl_sec);
+                        }
+                    });
+                } else {
+                    gmeta.modify(gm_it, eosio::same_payer, [&](auto& row) {
+                        if (row.consecutive_missed_acks < 255U) {
+                            row.consecutive_missed_acks = static_cast<uint8_t>(row.consecutive_missed_acks + 1U);
+                        }
+                        if (row.consecutive_missed_acks >= miss_cap) {
+                            row.auto_excluded  = true;
+                            row.excluded_until = eosio::time_point_sec(now.sec_since_epoch() + excl_sec);
+                        }
+                    });
+                }
+            }
+            tcomm.modify(tc_it, eosio::same_payer, [](auto& row) {
+                row.misses_tallied = true;
+            });
+        }
+        tickets.modify(t_it, eosio::same_payer, [](auto& row) {
+            row.status = static_cast<uint8_t>(ticket_status_enum::EXPIRED);
+        });
+    }
+    return static_cast<uint32_t>(expired_tids.size());
+}
+
+std::vector<eosio::name> qrandom_paradice_contract::select_ticket_committee(
+    const qrandom_config& cfg,
+    eosio::name           generator,
+    uint64_t              chip_id,
+    uint64_t              seq_num,
+    eosio::time_point_sec now
+) const {
+    guardcfg_singleton gcfg_tbl(get_self(), get_self().value);
+    const auto gcfg = gcfg_tbl.get_or_default(guardian_committee_cfg_row{});
+    const uint8_t bft_min = static_cast<uint8_t>(2U * static_cast<uint16_t>(cfg.threshold_t) - 1U);
+    const size_t target_n = std::max<size_t>(bft_min, static_cast<size_t>(gcfg.committee_size_n));
+
+    validators_table vals(get_self(), get_self().value);
+    valkeys_table    vkeys(get_self(), get_self().value);
+    guardmeta_table  gmeta(get_self(), get_self().value);
+    size_t vkeys_cnt = 0U;
+    for (auto vk_it = vkeys.begin(); vk_it != vkeys.end(); ++vk_it) {
+        ++vkeys_cnt;
+    }
+    const bool require_vkey = (vkeys_cnt >= target_n);
+
+    struct g_cand {
+        eosio::name guardian;
+        eosio::name grp;
+        bool        excluded;
+    };
+    std::vector<g_cand> live_pool;
+    std::vector<g_cand> excl_fallback;
+
+    for (auto v_it = vals.begin(); v_it != vals.end(); ++v_it) {
+        const eosio::name g = v_it->producer;
+        if (require_vkey && vkeys.find(g.value) == vkeys.end()) {
+            continue;
+        }
+        if (!is_bonded_guardian(cfg, g)) {
+            continue;
+        }
+        auto gm_it = gmeta.find(g.value);
+        if (gm_it != gmeta.end() && !gm_it->active) {
+            continue;
+        }
+        const eosio::name grp = (gm_it != gmeta.end() && gm_it->operator_group_id != eosio::name{})
+            ? gm_it->operator_group_id
+            : g;
+        const bool is_excl = (gm_it != gmeta.end() && gm_it->auto_excluded &&
+                              now.sec_since_epoch() < gm_it->excluded_until.sec_since_epoch());
+        if (!is_excl) {
+            live_pool.push_back({g, grp, false});
+        } else {
+            excl_fallback.push_back({g, grp, true});
+        }
+    }
+
+    if (live_pool.size() < target_n && !excl_fallback.empty()) {
+        for (const auto& fb : excl_fallback) {
+            live_pool.push_back(fb);
+            if (live_pool.size() >= target_n) {
+                break;
+            }
+        }
+    }
+
+    if (live_pool.size() <= target_n) {
+        std::vector<eosio::name> out;
+        out.reserve(live_pool.size());
+        for (const auto& c : live_pool) {
+            out.push_back(c.guardian);
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+
+    static constexpr char GC_TAG[] = "SP8DE_GUARD_COMM_V1"; // 19 bytes
+    uint8_t seed_buf[19U + 32U + 8U + 8U + 8U + 8U] = {0U};
+    std::memcpy(seed_buf, GC_TAG, 19U);
+    const auto cid_arr = cfg.chain_id.extract_as_byte_array();
+    std::memcpy(seed_buf + 19U, cid_arr.data(), 32U);
+    write_le64_local(seed_buf + 51U, cfg.current_epoch_id);
+    write_le64_local(seed_buf + 59U, generator.value);
+    write_le64_local(seed_buf + 67U, chip_id);
+    write_le64_local(seed_buf + 75U, seq_num);
+    const auto sel_seed = eosio::sha256(reinterpret_cast<const char*>(seed_buf), sizeof(seed_buf)).extract_as_byte_array();
+
+    const uint8_t grp_cap = std::max<uint8_t>(1U, gcfg.max_per_operator_group);
+    struct grp_tally { eosio::name grp; uint8_t cnt; };
+    std::vector<grp_tally> tallies;
+    auto get_grp_cnt = [&](eosio::name grp) -> uint8_t {
+        for (const auto& t : tallies) {
+            if (t.grp == grp) return t.cnt;
+        }
+        return 0U;
+    };
+    auto inc_grp_cnt = [&](eosio::name grp) {
+        for (auto& t : tallies) {
+            if (t.grp == grp) {
+                t.cnt = static_cast<uint8_t>(t.cnt + 1U);
+                return;
+            }
+        }
+        tallies.push_back({grp, 1U});
+    };
+
+    std::vector<eosio::name> selected;
+    selected.reserve(target_n);
+    std::vector<g_cand> deferred_by_cap;
+    uint32_t step = 0U;
+
+    while (selected.size() < target_n && !live_pool.empty()) {
+        const size_t idx = sample_unbiased_index_u64_local(sel_seed, step++, live_pool.size());
+        const g_cand picked = live_pool[idx];
+        live_pool.erase(live_pool.begin() + static_cast<std::ptrdiff_t>(idx));
+        if (get_grp_cnt(picked.grp) < grp_cap) {
+            inc_grp_cnt(picked.grp);
+            selected.push_back(picked.guardian);
+        } else {
+            deferred_by_cap.push_back(picked);
+        }
+    }
+
+    while (selected.size() < target_n && !deferred_by_cap.empty()) {
+        const size_t idx = sample_unbiased_index_u64_local(sel_seed, step++, deferred_by_cap.size());
+        selected.push_back(deferred_by_cap[idx].guardian);
+        deferred_by_cap.erase(deferred_by_cap.begin() + static_cast<std::ptrdiff_t>(idx));
+    }
+
+    std::sort(selected.begin(), selected.end());
+    return selected;
+}
+
+void qrandom_paradice_contract::record_ticket_committee_internal(
+    const qrandom_config& cfg,
+    eosio::name           payer,
+    uint64_t              ticket_id,
+    eosio::name           generator,
+    uint64_t              chip_id,
+    uint64_t              seq_num,
+    size_t                share_count,
+    eosio::time_point_sec now
+) {
+    guardcfg_singleton gcfg_tbl(get_self(), get_self().value);
+    if (!gcfg_tbl.exists()) {
+        return;
+    }
+    const auto gcfg = gcfg_tbl.get();
+    if (!gcfg.enable_rotating_committees) {
+        return;
+    }
+    const uint8_t bft_min = static_cast<uint8_t>(2U * static_cast<uint16_t>(cfg.threshold_t) - 1U);
+
+    validators_table vals(get_self(), get_self().value);
+    std::vector<eosio::name> all_vals;
+    for (auto v_it = vals.begin(); v_it != vals.end(); ++v_it) {
+        all_vals.push_back(v_it->producer);
+    }
+    if (all_vals.empty()) {
+        return;
+    }
+
+    const auto expected = select_ticket_committee(cfg, generator, chip_id, seq_num, now);
+    std::vector<eosio::name> comm;
+    if (share_count == expected.size()) {
+        comm = expected;
+    } else if (share_count == all_vals.size()) {
+        comm = all_vals;
+    } else {
+        eosio::check(
+            false,
+            "encrypted_shamir_shares count must match rotating ticket committee size (n=5) or validators count"
+        );
+    }
+
+    uint8_t eff_quorum = std::max<uint8_t>(bft_min, gcfg.ack_quorum);
+    if (eff_quorum > static_cast<uint8_t>(comm.size())) {
+        eff_quorum = static_cast<uint8_t>(comm.size());
+    }
+
+    tktcommittee_table tcomm(get_self(), get_self().value);
+    auto tc_it = tcomm.find(ticket_id);
+    if (tc_it == tcomm.end()) {
+        tcomm.emplace(payer, [&](auto& row) {
+            row.ticket_id      = ticket_id;
+            row.committee      = std::move(comm);
+            row.ack_quorum     = eff_quorum;
+            row.misses_tallied = false;
+        });
+    } else {
+        tcomm.modify(tc_it, eosio::same_payer, [&](auto& row) {
+            row.committee      = std::move(comm);
+            row.ack_quorum     = eff_quorum;
+            row.misses_tallied = false;
+        });
+    }
 }
 
 void qrandom_paradice_contract::require_consumer_spax_stake(
@@ -6080,63 +6454,131 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
             }
         }
 
-        // 2. Guardians (10% QRC): pro-rata across registered guardians/validators into guardrewards
+        // 2. Guardians (10% QRC): pro-rata by `guardmeta.epoch_acks` (fallback equal split across active bonded guardians)
         validators_table vals(get_self(), get_self().value);
-        uint64_t val_cnt = 0ULL;
-        for (const auto& v : vals) { (void)v; ++val_cnt; }
+        guardmeta_table  gmeta_g(get_self(), get_self().value);
+        uint64_t total_guard_acks = 0ULL;
+        std::vector<eosio::name> active_guards;
+        for (const auto& v : vals) {
+            if (!is_bonded_guardian(cfg, v.producer)) {
+                continue;
+            }
+            auto gm_it = gmeta_g.find(v.producer.value);
+            if (gm_it != gmeta_g.end() && !gm_it->active) {
+                continue;
+            }
+            active_guards.push_back(v.producer);
+            if (gm_it != gmeta_g.end()) {
+                total_guard_acks += gm_it->epoch_acks;
+            }
+        }
         int64_t guard_dist = 0LL;
-        if (guard_pool > 0LL && val_cnt > 0ULL) {
-            const int64_t per_g = guard_pool / static_cast<int64_t>(val_cnt);
+        if (guard_pool > 0LL && !active_guards.empty()) {
             guardrewards_table grews(get_self(), get_self().value);
-            for (const auto& v : vals) {
-                if (per_g > 0LL) {
-                    auto gr_it = grews.find(v.producer.value);
+            for (const auto& g_name : active_guards) {
+                int64_t pay_g = 0LL;
+                if (total_guard_acks > 0ULL) {
+                    auto gm_it = gmeta_g.find(g_name.value);
+                    const uint32_t g_acks = (gm_it != gmeta_g.end()) ? gm_it->epoch_acks : 0U;
+                    if (g_acks > 0U) {
+                        pay_g = static_cast<int64_t>(
+                            (static_cast<__uint128_t>(guard_pool) * static_cast<__uint128_t>(g_acks)) /
+                            static_cast<__uint128_t>(total_guard_acks)
+                        );
+                    }
+                } else {
+                    pay_g = guard_pool / static_cast<int64_t>(active_guards.size());
+                }
+                if (pay_g > 0LL) {
+                    auto gr_it = grews.find(g_name.value);
                     if (gr_it == grews.end()) {
                         grews.emplace(get_self(), [&](auto& row) {
-                            row.guardian            = v.producer;
-                            row.unclaimed_qrc_units = per_g;
-                            row.epoch_pool_units    = per_g;
+                            row.guardian            = g_name;
+                            row.unclaimed_qrc_units = pay_g;
+                            row.epoch_pool_units    = pay_g;
                         });
                     } else {
                         grews.modify(gr_it, eosio::same_payer, [&](auto& row) {
-                            row.unclaimed_qrc_units += per_g;
-                            row.epoch_pool_units    += per_g;
+                            row.unclaimed_qrc_units += pay_g;
+                            row.epoch_pool_units    += pay_g;
                         });
                     }
-                    guard_dist += per_g;
+                    guard_dist += pay_g;
                 }
             }
         }
+        for (auto gm_it = gmeta_g.begin(); gm_it != gmeta_g.end(); ++gm_it) {
+            if (gm_it->epoch_acks > 0U) {
+                gmeta_g.modify(gm_it, eosio::same_payer, [](auto& row) {
+                    row.epoch_acks = 0U;
+                });
+            }
+        }
 
-        // 3. BP + SPAX Stakers (15% QRC + ramfee_bp_pool SPAX)
+        // 3. BP + SPAX Stakers (45% QRC + ramfee_bp_pool SPAX), gated by `bpgate` own-bond & Dual-QC finality score
         bpstakers_table bpst(get_self(), get_self().value);
+        bpgate_singleton bpg_tbl(get_self(), get_self().value);
+        const auto bpg = bpg_tbl.get_or_default(bp_bond_gate_row{});
+        bpqcstats_table bpqc(get_self(), get_self().value);
+
         uint64_t total_bp_blocks = 0ULL;
         for (const auto& bp : bpst) {
             total_bp_blocks += bp.blocks_in_epoch;
         }
-        uint64_t total_val_blocks = 0ULL;
-        for (const auto& v : vals) {
-            total_val_blocks += v.blocks_in_epoch;
+        auto compute_bp_epoch_score = [&](const bp_staker_pool_row& bp_row) -> uint64_t {
+            auto qc_it = bpqc.find(bp_row.bp_account.value);
+            if (qc_it != bpqc.end() && qc_it->slashed) {
+                return 0ULL;
+            }
+            if (bpg.enforce_bp_own_bond && bpg.min_bp_own_spax_units > 0LL) {
+                if (get_bp_own_bond_units(bp_row.bp_account) < bpg.min_bp_own_spax_units) {
+                    return 0ULL;
+                }
+            }
+            uint32_t blk = bp_row.blocks_in_epoch;
+            if (total_bp_blocks == 0ULL) {
+                auto v_it = vals.find(bp_row.bp_account.value);
+                if (v_it != vals.end()) blk = v_it->blocks_in_epoch;
+            }
+            if (qc_it != bpqc.end() && qc_it->expected_qcs_in_epoch > 0U) {
+                if (static_cast<uint64_t>(qc_it->qcs_signed_in_epoch) * 10000ULL <
+                    static_cast<uint64_t>(qc_it->expected_qcs_in_epoch) * static_cast<uint64_t>(bpg.min_qc_participation_bps)) {
+                    return 0ULL;
+                }
+                const uint16_t qc_w = std::min<uint16_t>(10000U, bpg.qc_weight_bps);
+                const uint16_t blk_w = static_cast<uint16_t>(10000U - qc_w);
+                return static_cast<uint64_t>(blk_w) * static_cast<uint64_t>(blk) +
+                       static_cast<uint64_t>(qc_w) * static_cast<uint64_t>(qc_it->qcs_signed_in_epoch);
+            }
+            return static_cast<uint64_t>(blk);
+        };
+
+        uint64_t eff_score_sum = 0ULL;
+        for (const auto& bp : bpst) {
+            eff_score_sum += compute_bp_epoch_score(bp);
         }
-        const uint64_t eff_blocks = (total_bp_blocks > 0ULL) ? total_bp_blocks : total_val_blocks;
+
         int64_t bp_qrc_dist       = 0LL;
         int64_t bp_spax_dist      = 0LL;
         int64_t bp_qrc_carryover  = 0LL;
         int64_t bp_spax_carryover = 0LL;
 
-        if (eff_blocks > 0ULL && (bp_pool > 0LL || ram_spax > 0LL)) {
+        if (eff_score_sum > 0ULL && (bp_pool > 0LL || ram_spax > 0LL)) {
             for (auto bp_it = bpst.begin(); bp_it != bpst.end(); ++bp_it) {
-                uint32_t blk = bp_it->blocks_in_epoch;
-                if (total_bp_blocks == 0ULL) {
-                    auto v_it = vals.find(bp_it->bp_account.value);
-                    if (v_it != vals.end()) blk = v_it->blocks_in_epoch;
+                const uint64_t score = compute_bp_epoch_score(*bp_it);
+                if (score == 0ULL) {
+                    if (bp_it->blocks_in_epoch != 0U) {
+                        bpst.modify(bp_it, eosio::same_payer, [](auto& row) {
+                            row.blocks_in_epoch = 0U;
+                        });
+                    }
+                    continue;
                 }
-                if (blk == 0U) continue;
                 const int64_t qrc_share = (bp_pool > 0LL)
-                    ? static_cast<int64_t>((static_cast<__uint128_t>(bp_pool) * blk) / eff_blocks)
+                    ? static_cast<int64_t>((static_cast<__uint128_t>(bp_pool) * score) / eff_score_sum)
                     : 0LL;
                 const int64_t spax_share = (ram_spax > 0LL)
-                    ? static_cast<int64_t>((static_cast<__uint128_t>(ram_spax) * blk) / eff_blocks)
+                    ? static_cast<int64_t>((static_cast<__uint128_t>(ram_spax) * score) / eff_score_sum)
                     : 0LL;
 
                 int64_t bp_qrc_cut  = qrc_share;
@@ -6181,7 +6623,14 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
                 bp_qrc_dist  += qrc_share;
                 bp_spax_dist += spax_share;
             }
-        } else if (eff_blocks == 0ULL) {
+        } else if (eff_score_sum == 0ULL) {
+            for (auto bp_it = bpst.begin(); bp_it != bpst.end(); ++bp_it) {
+                if (bp_it->blocks_in_epoch != 0U) {
+                    bpst.modify(bp_it, eosio::same_payer, [](auto& row) {
+                        row.blocks_in_epoch = 0U;
+                    });
+                }
+            }
             if (bp_pool > 0LL) {
                 bp_qrc_carryover          = bp_pool;
                 pm.last_bp_pool_units    += bp_qrc_carryover;
@@ -6193,6 +6642,14 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
                 bp_spax_carryover          = ram_spax;
                 cfg2.ramfee_bp_pool_units += bp_spax_carryover;
                 cfg2_tbl.set(cfg2, get_self());
+            }
+        }
+        for (auto qc_it = bpqc.begin(); qc_it != bpqc.end(); ++qc_it) {
+            if (qc_it->qcs_signed_in_epoch != 0U || qc_it->expected_qcs_in_epoch != 0U) {
+                bpqc.modify(qc_it, eosio::same_payer, [](auto& row) {
+                    row.qcs_signed_in_epoch   = 0U;
+                    row.expected_qcs_in_epoch = 0U;
+                });
             }
         }
         for (auto v_it = vals.begin(); v_it != vals.end(); ++v_it) {
@@ -7113,17 +7570,29 @@ void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_
 
     int64_t out_qrc  = 0LL;
     int64_t out_spax = 0LL;
+    stakerdivs_table sdivs(get_self(), bp_account.value);
+    auto sd_it = sdivs.find(actor.value);
+
     if (actor == bp_account) {
-        out_qrc  = bp_it->unclaimed_bp_qrc;
-        out_spax = bp_it->unclaimed_bp_spax;
+        if (sd_it != sdivs.end()) {
+            sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
+                settle_bp_staker_dividends(*bp_it, row);
+                out_qrc  += row.unclaimed_qrc;
+                out_spax += row.unclaimed_spax;
+                row.unclaimed_qrc  = 0LL;
+                row.unclaimed_spax = 0LL;
+            });
+        }
+        out_qrc  += bp_it->unclaimed_bp_qrc;
+        out_spax += bp_it->unclaimed_bp_spax;
         eosio::check(out_qrc > 0LL || out_spax > 0LL, "no unclaimed BP rewards");
-        bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
-            row.unclaimed_bp_qrc  = 0LL;
-            row.unclaimed_bp_spax = 0LL;
-        });
+        if (bp_it->unclaimed_bp_qrc > 0LL || bp_it->unclaimed_bp_spax > 0LL) {
+            bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
+                row.unclaimed_bp_qrc  = 0LL;
+                row.unclaimed_bp_spax = 0LL;
+            });
+        }
     } else {
-        stakerdivs_table sdivs(get_self(), bp_account.value);
-        auto sd_it = sdivs.find(actor.value);
         eosio::check(sd_it != sdivs.end(), "staker row not found");
         sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
             settle_bp_staker_dividends(*bp_it, row);
@@ -7476,6 +7945,207 @@ void qrandom_paradice_contract::prunebpstkr(eosio::name bp_account) {
     stakerdivs_table sdivs(get_self(), bp_account.value);
     eosio::check(sdivs.begin() == sdivs.end(), "cannot prune bpstakers row with existing stakerdivs rows");
     bpst.erase(bp_it);
+}
+
+void qrandom_paradice_contract::setbpgate(
+    bool     enforce_bp_own_bond,
+    int64_t  min_bp_own_spax_units,
+    uint16_t qc_weight_bps,
+    uint16_t min_qc_participation_bps
+) {
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        has_auth(cfg.admin_account) || has_auth(get_self()),
+        "setbpgate requires admin_account or contract authority"
+    );
+    eosio::check(
+        min_bp_own_spax_units >= 0LL && min_bp_own_spax_units <= eosio::asset::max_amount,
+        "min_bp_own_spax_units out of range"
+    );
+    eosio::check(qc_weight_bps <= 10000U && min_qc_participation_bps <= 10000U, "QC bps must be <= 10000");
+
+    bpgate_singleton bpg_tbl(get_self(), get_self().value);
+    bp_bond_gate_row row{};
+    row.enforce_bp_own_bond      = enforce_bp_own_bond;
+    row.min_bp_own_spax_units    = min_bp_own_spax_units;
+    row.qc_weight_bps            = qc_weight_bps;
+    row.min_qc_participation_bps = min_qc_participation_bps;
+    bpg_tbl.set(row, get_self());
+}
+
+void qrandom_paradice_contract::syncbpstats2(
+    eosio::name caller,
+    eosio::name bp_account,
+    uint32_t    blocks_in_epoch,
+    uint32_t    qcs_signed_in_epoch,
+    uint32_t    expected_qcs_in_epoch
+) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        caller == cfg.admin_account || caller == cfg.verifier_account || caller == get_self(),
+        "syncbpstats2 requires admin or verifier authority"
+    );
+    eosio::check(
+        qcs_signed_in_epoch <= expected_qcs_in_epoch,
+        "qcs_signed_in_epoch cannot exceed expected_qcs_in_epoch"
+    );
+
+    bpstakers_table bpst(get_self(), get_self().value);
+    auto bp_it = bpst.find(bp_account.value);
+    if (bp_it == bpst.end()) {
+        bpst.emplace(get_self(), [&](auto& row) {
+            row.bp_account      = bp_account;
+            row.blocks_in_epoch = blocks_in_epoch;
+        });
+    } else {
+        bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
+            row.blocks_in_epoch = blocks_in_epoch;
+        });
+    }
+
+    bpqcstats_table bpqc(get_self(), get_self().value);
+    auto qc_it = bpqc.find(bp_account.value);
+    const eosio::time_point_sec now = now_sec();
+    if (qc_it == bpqc.end()) {
+        bpqc.emplace(get_self(), [&](auto& row) {
+            row.bp_account            = bp_account;
+            row.qcs_signed_in_epoch   = qcs_signed_in_epoch;
+            row.expected_qcs_in_epoch = expected_qcs_in_epoch;
+            row.updated_at            = now;
+        });
+    } else {
+        bpqc.modify(qc_it, eosio::same_payer, [&](auto& row) {
+            row.qcs_signed_in_epoch   = qcs_signed_in_epoch;
+            row.expected_qcs_in_epoch = expected_qcs_in_epoch;
+            row.updated_at            = now;
+        });
+    }
+}
+
+void qrandom_paradice_contract::setguardcfg(
+    bool     enable_rotating_committees,
+    uint8_t  committee_size_n,
+    uint8_t  ack_quorum,
+    uint8_t  max_per_operator_group,
+    uint8_t  miss_exclude_threshold,
+    uint32_t exclusion_cooldown_sec
+) {
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        has_auth(cfg.admin_account) || has_auth(get_self()),
+        "setguardcfg requires admin_account or contract authority"
+    );
+    const uint8_t bft_min = static_cast<uint8_t>(2U * static_cast<uint16_t>(cfg.threshold_t) - 1U);
+    eosio::check(
+        committee_size_n >= bft_min && committee_size_n <= 21U,
+        "committee_size_n must be in [2*threshold_t - 1 .. 21]"
+    );
+    eosio::check(
+        ack_quorum >= bft_min && ack_quorum <= committee_size_n,
+        "ack_quorum must be in [2*threshold_t - 1 .. committee_size_n]"
+    );
+    eosio::check(
+        max_per_operator_group >= 1U && max_per_operator_group < cfg.threshold_t,
+        "max_per_operator_group must be in [1 .. threshold_t - 1] to preserve pre-draw secrecy"
+    );
+    eosio::check(miss_exclude_threshold >= 1U && exclusion_cooldown_sec >= 30U, "invalid guardian liveness parameters");
+
+    guardcfg_singleton gcfg_tbl(get_self(), get_self().value);
+    guardian_committee_cfg_row row{};
+    row.enable_rotating_committees = enable_rotating_committees;
+    row.committee_size_n           = committee_size_n;
+    row.ack_quorum                 = ack_quorum;
+    row.max_per_operator_group     = max_per_operator_group;
+    row.miss_exclude_threshold     = miss_exclude_threshold;
+    row.exclusion_cooldown_sec     = exclusion_cooldown_sec;
+    gcfg_tbl.set(row, get_self());
+}
+
+void qrandom_paradice_contract::setguardgrp(
+    eosio::name caller,
+    eosio::name guardian,
+    eosio::name operator_group_id,
+    bool        active
+) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        caller == cfg.admin_account || caller == get_self(),
+        "setguardgrp requires admin_account or contract authority"
+    );
+    eosio::check(operator_group_id != eosio::name{}, "operator_group_id cannot be empty");
+    validators_table vals(get_self(), get_self().value);
+    eosio::check(vals.find(guardian.value) != vals.end(), "guardian not registered in validators");
+
+    guardmeta_table gmeta(get_self(), get_self().value);
+    auto gm_it = gmeta.find(guardian.value);
+    if (gm_it == gmeta.end()) {
+        gmeta.emplace(get_self(), [&](auto& row) {
+            row.guardian          = guardian;
+            row.operator_group_id = operator_group_id;
+            row.active            = active;
+        });
+    } else {
+        gmeta.modify(gm_it, eosio::same_payer, [&](auto& row) {
+            row.operator_group_id = operator_group_id;
+            row.active            = active;
+            if (active) {
+                row.auto_excluded           = false;
+                row.consecutive_missed_acks = 0U;
+                row.excluded_until          = eosio::time_point_sec(0U);
+            }
+        });
+    }
+}
+
+void qrandom_paradice_contract::guardhb(eosio::name guardian) {
+    require_auth(guardian);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(!cfg.paused, "qrandom_paradice is paused");
+    validators_table vals(get_self(), get_self().value);
+    eosio::check(vals.find(guardian.value) != vals.end(), "guardian not registered in validators");
+    require_bonded_guardian(cfg, guardian);
+
+    guardmeta_table gmeta(get_self(), get_self().value);
+    auto gm_it = gmeta.find(guardian.value);
+    const eosio::time_point_sec now = now_sec();
+    if (gm_it == gmeta.end()) {
+        gmeta.emplace(guardian, [&](auto& row) {
+            row.guardian          = guardian;
+            row.operator_group_id = guardian;
+            row.active            = true;
+            row.auto_excluded     = false;
+            row.last_ack_at       = now;
+        });
+    } else {
+        eosio::check(gm_it->active, "guardian disabled by governance");
+        gmeta.modify(gm_it, eosio::same_payer, [&](auto& row) {
+            row.auto_excluded           = false;
+            row.consecutive_missed_acks = 0U;
+            row.excluded_until          = eosio::time_point_sec(0U);
+            row.last_ack_at             = now;
+        });
+    }
+}
+
+void qrandom_paradice_contract::sweepguardlv(eosio::name caller, uint32_t max_tickets) {
+    require_auth(caller);
+    eosio::check(max_tickets >= 1U && max_tickets <= 64U, "max_tickets must be in 1..64");
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    (void)tally_expired_pending_committees_internal(cfg, now_sec(), max_tickets);
 }
 
 void qrandom_paradice_contract::drawjackpot(eosio::name caller, uint8_t tier_id) {

@@ -317,6 +317,152 @@ def pack_prunebpstkr(d: dict) -> bytes:
     return pack_name(str(d["bp_account"]))
 
 
+def pack_setbpgate(d: dict) -> bytes:
+    """setbpgate: bool enforce_bp_own_bond, int64 min_bp_own_spax_units, uint16 qc_weight_bps, uint16 min_qc_participation_bps."""
+    return (
+        bytes([1 if d.get("enforce_bp_own_bond") else 0])
+        + int(d["min_bp_own_spax_units"]).to_bytes(8, "little", signed=True)
+        + int(d["qc_weight_bps"]).to_bytes(2, "little")
+        + int(d["min_qc_participation_bps"]).to_bytes(2, "little")
+    )
+
+
+def pack_syncbpstats2(d: dict) -> bytes:
+    """syncbpstats2: name caller, name bp_account, uint32 blocks_in_epoch, uint32 qcs_signed_in_epoch, uint32 expected_qcs_in_epoch."""
+    return (
+        pack_name(str(d["caller"]))
+        + pack_name(str(d["bp_account"]))
+        + int(d["blocks_in_epoch"]).to_bytes(4, "little")
+        + int(d["qcs_signed_in_epoch"]).to_bytes(4, "little")
+        + int(d["expected_qcs_in_epoch"]).to_bytes(4, "little")
+    )
+
+
+def pack_setguardcfg(d: dict) -> bytes:
+    """setguardcfg: bool enable_rotating_committees, uint8 committee_size_n, uint8 ack_quorum, uint8 max_per_operator_group, uint8 miss_exclude_threshold, uint32 exclusion_cooldown_sec."""
+    return (
+        bytes([1 if d.get("enable_rotating_committees", True) else 0])
+        + bytes([int(d["committee_size_n"]) & 0xFF])
+        + bytes([int(d["ack_quorum"]) & 0xFF])
+        + bytes([int(d["max_per_operator_group"]) & 0xFF])
+        + bytes([int(d["miss_exclude_threshold"]) & 0xFF])
+        + int(d["exclusion_cooldown_sec"]).to_bytes(4, "little")
+    )
+
+
+def pack_setguardgrp(d: dict) -> bytes:
+    """setguardgrp: name caller, name guardian, name operator_group_id, bool active."""
+    return (
+        pack_name(str(d["caller"]))
+        + pack_name(str(d["guardian"]))
+        + pack_name(str(d["operator_group_id"]))
+        + bytes([1 if d.get("active", True) else 0])
+    )
+
+
+def pack_guardhb(d: dict) -> bytes:
+    """guardhb: name guardian."""
+    return pack_name(str(d["guardian"]))
+
+
+def pack_sweepguardlv(d: dict) -> bytes:
+    """sweepguardlv: name caller, uint32 max_tickets."""
+    return pack_name(str(d["caller"])) + int(d["max_tickets"]).to_bytes(4, "little")
+
+
+def _sample_unbiased_index_u64(seed_32b: bytes, step: int, modulus_m: int) -> int:
+    """Exact mirror of C++ `sample_unbiased_index_u64_local` (`La Fortuna` zero-bias 64-bit rejection sampling)."""
+    import hashlib
+
+    if modulus_m <= 0:
+        raise ValueError("modulus_m must be positive")
+    if modulus_m == 1:
+        return 0
+    uint64_max = (1 << 64) - 1
+    rem_2p64 = ((uint64_max - modulus_m + 1) & uint64_max) % modulus_m
+    max_accept_inclusive = uint64_max - rem_2p64
+    step_b = int(step).to_bytes(4, "little")
+    for attempt in range(256):
+        h = hashlib.sha256(seed_32b + step_b + attempt.to_bytes(4, "little")).digest()
+        r64 = int.from_bytes(h[:8], "little")
+        if rem_2p64 == 0 or r64 <= max_accept_inclusive:
+            return int(r64 % modulus_m)
+    raise RuntimeError("zero-bias La Fortuna rejection sampling exhausted 256 attempts")
+
+
+def select_ticket_committee_py(
+    *,
+    chain_id_32b: bytes,
+    current_epoch_id: int,
+    generator: str,
+    chip_id: int,
+    seq_num: int,
+    live_candidates: list,
+    excluded_fallback: list = (),
+    threshold_t: int = 3,
+    committee_size_n: int = 5,
+    max_per_operator_group: int = 2,
+) -> list:
+    """Exact deterministic Python mirror of `qrandom_paradice_contract::select_ticket_committee`.
+
+    `live_candidates` / `excluded_fallback`: sequence of `(guardian_name, operator_group_name)` tuples
+    already filtered to active, bonded guardians with `valkeys`, sorted in `validators` table order.
+    Returns `list[str]` sorted by canonical Antelope `eosio::name` uint64 ascending order.
+    """
+    import hashlib
+
+    if len(chain_id_32b) != 32:
+        raise ValueError("chain_id_32b must be 32 bytes")
+    bft_min = 2 * int(threshold_t) - 1
+    target_n = max(bft_min, int(committee_size_n))
+    pool = [(str(g), str(grp or g)) for g, grp in live_candidates]
+    if len(pool) < target_n and excluded_fallback:
+        for g, grp in excluded_fallback:
+            pool.append((str(g), str(grp or g)))
+            if len(pool) >= target_n:
+                break
+
+    def _name_u64(n: str) -> int:
+        return int.from_bytes(pack_name(n), "little")
+
+    if len(pool) <= target_n:
+        return sorted((g for g, _ in pool), key=_name_u64)
+
+    gen_u64 = _name_u64(generator)
+    preimage = (
+        b"SP8DE_GUARD_COMM_V1"
+        + chain_id_32b
+        + int(current_epoch_id).to_bytes(8, "little")
+        + gen_u64.to_bytes(8, "little")
+        + int(chip_id).to_bytes(8, "little")
+        + int(seq_num).to_bytes(8, "little")
+    )
+    sel_seed = hashlib.sha256(preimage).digest()
+    grp_cap = max(1, int(max_per_operator_group))
+    tallies: dict = {}
+    selected: list = []
+    deferred: list = []
+    step = 0
+
+    while len(selected) < target_n and pool:
+        idx = _sample_unbiased_index_u64(sel_seed, step, len(pool))
+        step += 1
+        g, grp = pool.pop(idx)
+        if tallies.get(grp, 0) < grp_cap:
+            tallies[grp] = tallies.get(grp, 0) + 1
+            selected.append(g)
+        else:
+            deferred.append((g, grp))
+
+    while len(selected) < target_n and deferred:
+        idx = _sample_unbiased_index_u64(sel_seed, step, len(deferred))
+        step += 1
+        g, _grp = deferred.pop(idx)
+        selected.append(g)
+
+    return sorted(selected, key=_name_u64)
+
+
 def pack_committkt3(d: dict) -> bytes:
     """committkt3 (enclave-bound V3 ticket commit):
     name generator, uint64 chip_id, uint64 seq_num, checksum256 commit_hash,

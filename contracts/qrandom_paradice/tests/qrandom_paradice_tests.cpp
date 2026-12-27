@@ -3716,6 +3716,218 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
             });
             con.setvalkey(vals[0U], dummy_ek);
         }
+
+        // [WAVE1] #16 `claimbprew` self-stake claim + `bpgate` Dual-QC finality weighting +
+        // #12 Per-Ticket (n=5, t=3) La Fortuna Guardian Committees & 30s Auto-Liveness Exclusion!
+        {
+            // 1. Bond remaining guardians `vals[1..4]` + enroll 2 external guardians `extg1`, `extg2` (`N = 7` total!)
+            const eosio::name extg1 = "epacegrd1111"_n;
+            const eosio::name extg2 = "epacegrd2222"_n;
+            external::eosio_voters_table evoters("eosio"_n, "eosio"_n.value);
+            for (size_t gi = 1U; gi < vals.size(); ++gi) {
+                if (evoters.find(vals[gi].value) == evoters.end()) {
+                    evoters.emplace("eosio"_n, [&](auto& vr) {
+                        vr.owner  = vals[gi];
+                        vr.staked = 500000000LL; // 50,000.0000 SPAX
+                    });
+                }
+            }
+            for (const auto& eg : {extg1, extg2}) {
+                evoters.emplace("eosio"_n, [&](auto& vr) {
+                    vr.owner  = eg;
+                    vr.staked = 500000000LL; // 50,000.0000 SPAX
+                });
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(admin, true);
+                con.regvalidator(eg, 0U);
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(eg, true);
+                con.setvalkey(eg, std::vector<uint8_t>(1184U, 0x22U));
+            }
+            // Ensure all 5 original guardians also have `valkeys` so `has_any_vkeys` sees all 7 guardians!
+            for (size_t gi = 1U; gi < vals.size(); ++gi) {
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(vals[gi], true);
+                con.setvalkey(vals[gi], std::vector<uint8_t>(1184U, static_cast<uint8_t>(0x10U + gi)));
+            }
+
+            // Tag `vals[0..4]` into `spade.fleet` and `extg1..2` into `epace.group`; configure rotating (n=5, ack=5, cap=2, miss=2, cooldown=300s)
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(admin, true);
+            for (const auto& vg : vals) {
+                con.setguardgrp(admin, vg, "spade.fleet"_n, true);
+            }
+            con.setguardgrp(admin, extg1, "epace.group"_n, true);
+            con.setguardgrp(admin, extg2, "epace.group"_n, true);
+            con.setguardcfg(true, 5U, 5U, 2U, 2U, 300U);
+
+            // Commit V4 tickets (`committkt4`) with EXACTLY n = 5 encrypted shares while 7 guardians are registered!
+            qrandom_paradice_contract::generators_table gens_w1(self, self.value);
+            uint64_t next_seq_ep1 = gens_w1.get(g_ep1.value).last_seq_num + 1ULL;
+            auto commit_5share_v4 = [&](uint64_t seq_v) -> uint64_t {
+                qrandom_paradice_contract::config_singleton cfg_r(self, self.value);
+                const uint64_t tid_new = cfg_r.get().next_ticket_id;
+                const uint8_t tag_v = static_cast<uint8_t>(180U + (seq_v & 63ULL));
+                auto att_f = make_qc51_frame(static_cast<uint8_t>(tag_v ^ 0x3CU));
+                att_f[28U] = 0x57U;
+                att_f[29U] = 0x31U;
+                att_f[30U] = static_cast<uint8_t>(seq_v & 0xFFULL);
+                att_f[31U] = static_cast<uint8_t>((seq_v >> 8U) & 0xFFULL);
+                const auto att_fd = eosio::sha256(reinterpret_cast<const char*>(att_f.data()), 32U);
+                auto seed_f = make_qc51_frame(tag_v);
+                seed_f[28U] = 0x57U;
+                seed_f[29U] = 0x32U;
+                seed_f[30U] = static_cast<uint8_t>(seq_v & 0xFFULL);
+                seed_f[31U] = static_cast<uint8_t>((seq_v >> 8U) & 0xFFULL);
+                const auto seed96 = make_seed_qc51_96b_test(seed_f, sticks[0]);
+                const auto seed_cm = make_seed_commit_v4_test(seed96);
+                const auto ch = make_ticket_commit_v4_test(500ULL, seq_v, seed_cm);
+                std::vector<eosio::checksum256> sh_commits;
+                std::vector<std::vector<uint8_t>> enc_shares;
+                std::vector<std::vector<uint8_t>> recov_out;
+                build_v4_shares_test(seed96, tag_v, sh_commits, enc_shares, recov_out);
+                const auto hd = make_ticket_hw_v3(cid, self, g_ep1, 500ULL, seq_v, att_fd, ch);
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(g_ep1, true);
+                con.committicket5(g_ep1, 500ULL, seq_v, ch, sh_commits, enc_shares, {}, att_f, sticks[0].sign_digest(att_fd), enclaves[0].sign_digest(hd));
+                return tid_new;
+            };
+
+            const uint64_t tid_c1 = commit_5share_v4(next_seq_ep1++);
+            qrandom_paradice_contract::tktcommittee_table tcomm(self, self.value);
+            const auto comm1 = tcomm.get(tid_c1).committee;
+            eosio::check(comm1.size() == 5U, "[#12] rotating committee must select exact n=5 out of N=7 guardians");
+
+            // Pick 1 member `offline_g` from `comm1` to simulate going offline for 2 tickets (`miss_exclude_threshold == 2`)!
+            const eosio::name offline_g = comm1[0U];
+            for (size_t ci = 1U; ci < comm1.size(); ++ci) {
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(comm1[ci], true);
+                con.ackticket(comm1[ci], tid_c1);
+            }
+            // Advance past V3 pending TTL so `tid_c1` expires with `offline_g` missing ack #1
+            eosio::test_env::mock_now_sec() += 35U;
+            // Force a second miss for `offline_g` by sweeping and committing until `offline_g` is picked once more
+            uint64_t tid_c2 = 0ULL;
+            for (int tries = 0; tries < 16; ++tries) {
+                const uint64_t cand_tid = commit_5share_v4(next_seq_ep1++);
+                const auto cand_comm = tcomm.get(cand_tid).committee;
+                bool has_off = false;
+                for (const auto& g : cand_comm) {
+                    if (g == offline_g) { has_off = true; break; }
+                }
+                if (has_off) {
+                    tid_c2 = cand_tid;
+                    for (const auto& g : cand_comm) {
+                        if (g != offline_g) {
+                            eosio::test_env::clear_auth();
+                            eosio::test_env::set_auth(g, true);
+                            con.ackticket(g, cand_tid);
+                        }
+                    }
+                    break;
+                } else {
+                    for (const auto& g : cand_comm) {
+                        eosio::test_env::clear_auth();
+                        eosio::test_env::set_auth(g, true);
+                        con.ackticket(g, cand_tid);
+                    }
+                }
+            }
+            eosio::check(tid_c2 > 0ULL, "[#12] offline_g must be sampled before reaching exclusion threshold");
+            eosio::test_env::mock_now_sec() += 35U;
+
+            // Next ticket commit auto-tallies the 2nd miss -> `offline_g` becomes `auto_excluded == true`
+            // and MUST NOT appear in `tid_c3`'s 5-member committee, allowing all 5 live members to ack to AVAILABLE!
+            const uint64_t tid_c3 = commit_5share_v4(next_seq_ep1++);
+            qrandom_paradice_contract::guardmeta_table gmeta_g(self, self.value);
+            eosio::check(gmeta_g.get(offline_g.value).auto_excluded,
+                         "[#12] guardian missing 2 expired PENDING_VERIFY windows must be auto-excluded");
+            const auto comm3 = tcomm.get(tid_c3).committee;
+            for (const auto& g : comm3) {
+                eosio::check(g != offline_g, "[#12] auto-excluded guardian must be routed around in new n=5 committees");
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(g, true);
+                con.ackticket(g, tid_c3);
+            }
+            qrandom_paradice_contract::entropytickets_table tks_w1(self, self.value);
+            eosio::check(tks_w1.get(tid_c3).status == 0U,
+                         "[#12] 5 live committee members must activate ticket to AVAILABLE despite 1 dead guardian in N=7 pool");
+
+            // `guardhb(offline_g)` immediately clears `auto_excluded` when guardian recovers!
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(offline_g, true);
+            con.guardhb(offline_g);
+            eosio::check(!gmeta_g.get(offline_g.value).auto_excluded,
+                         "[#12] guardhb must clear auto_excluded once guardian recovers");
+
+            // 2. #16 `bp_stake:<self>` + `claimbprew` Self-Stake Fix & `bpgate` Own-Bond + Dual-QC Finality Weighting!
+            const eosio::name bp_self  = "spadebp11111"_n;
+            const eosio::name bp_lazy  = "spadebp11112"_n;
+            if (evoters.find(bp_self.value) == evoters.end()) {
+                evoters.emplace("eosio"_n, [&](auto& vr) {
+                    vr.owner  = bp_self;
+                    vr.staked = 500000LL; // 50 SPAX voter stake + 100,000 SPAX self-delegated via bp_stake below
+                });
+            }
+            // Self-stake 100,000.0000 SPAX from `bp_self` onto `bp_self` (`bp_stake:spadebp11111`)!
+            notify_tok.on_spx_transfer(bp_self, self, eosio::asset(1000000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:spadebp11111");
+            // Third-party stakes 100,000.0000 SPAX on `bp_lazy`, while `bp_lazy` itself holds 0 own-bond!
+            notify_tok.on_spx_transfer(papp, self, eosio::asset(1000000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:spadebp11112");
+
+            // Enable `bpgate`: 100,000.0000 SPAX own-bond + 50% QC weight + >= 50% QC participation
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(admin, true);
+            con.setbpgate(true, 1000000000LL, 5000U, 5000U);
+            con.syncbpstats2(admin, bp_self, 50U, 95U, 100U); // bonded + 95% QC participation -> 100% eligible!
+            con.syncbpstats2(admin, bp_lazy, 50U, 95U, 100U); // 0 own-bond -> excluded by bpgate!
+
+            // Accrue fresh paid QRC fee into current epoch and run `distribute(current_epoch_id)`
+            notify_tok.on_spx_transfer(papp, self, eosio::asset(1000000LL, qrandom_paradice::QRC_SYMBOL), "cred_escrow");
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(papp, true);
+            con.buycred(papp, papp, 10ULL);
+            con.reqbeacon(papp, 99601ULL, 3U, req_ctx);
+
+            qrandom_paradice_contract::bpstakers_table bpst_w1(self, self.value);
+            const int64_t lazy_comm_before = bpst_w1.get(bp_lazy.value).unclaimed_bp_qrc;
+            const uint64_t lazy_div_before = bpst_w1.get(bp_lazy.value).acc_div_per_spax_e12;
+
+            qrandom_paradice_contract::config_singleton cfg_w1(self, self.value);
+            const uint64_t ep_now = cfg_w1.get().current_epoch_id;
+            qrandom_paradice_contract::poolmeta_singleton pm_w1(self, self.value);
+            const int64_t bp_pool_now = pm_w1.get().last_bp_pool_units;
+            eosio::check(bp_pool_now > 0LL, "[#16] bp_pool_now must be positive before distribute");
+
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(admin, true);
+            con.distribute(ep_now);
+
+            eosio::check(bpst_w1.get(bp_lazy.value).unclaimed_bp_qrc == lazy_comm_before &&
+                         bpst_w1.get(bp_lazy.value).acc_div_per_spax_e12 == lazy_div_before,
+                         "[#16] unbonded BP must receive 0 QRC when bpgate enforce_bp_own_bond is active");
+
+            // Now `bp_self` calls `claimbpreward(bp_self, bp_self)` -> MUST receive BOTH 20% commission AND its self-staked dividend!
+            const int64_t comm_only = bpst_w1.get(bp_self.value).unclaimed_bp_qrc;
+            eosio::check(comm_only > 0LL, "[#16] bp_self commission must be positive");
+            eosio::test_env::clear_dispatched_actions();
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(bp_self, true);
+            con.claimbpreward(bp_self, bp_self);
+
+            const auto& acts_bp = eosio::test_env::dispatched_actions();
+            int64_t paid_qrc_to_bp_self = 0LL;
+            for (const auto& a : acts_bp) {
+                if (a.act_name == "transfer"_n) {
+                    const auto tup = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(a.packed_args);
+                    if (std::get<1>(tup) == bp_self && std::get<2>(tup).symbol == qrandom_paradice::QRC_SYMBOL) {
+                        paid_qrc_to_bp_self += std::get<2>(tup).amount;
+                    }
+                }
+            }
+            eosio::check(paid_qrc_to_bp_self > comm_only,
+                         "[#16] claimbprew(bp_self, bp_self) MUST pay both 20% commission AND self-staked stakerdivs QRC");
+        }
     }
 }
 

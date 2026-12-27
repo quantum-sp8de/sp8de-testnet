@@ -262,6 +262,7 @@ class DirectRpcChainBackend:
             pack_setvalkey, pack_recovticket, pack_claimreward,
             pack_drawjackpot, pack_syncbpstats, pack_distribute, pack_openvault,
             pack_reqbeacon, pack_fulfillreq, pack_cancelreq, pack_setspaxgate, pack_prunebpstkr,
+            pack_setbpgate, pack_syncbpstats2, pack_setguardcfg, pack_setguardgrp, pack_guardhb, pack_sweepguardlv,
         )
         packer = {
             "committicket": pack_committicket,
@@ -277,6 +278,7 @@ class DirectRpcChainBackend:
             "claimreward": pack_claimreward,
             "drawjackpot": pack_drawjackpot,
             "syncbpstats": pack_syncbpstats,
+            "syncbpstats2": pack_syncbpstats2,
             "distribute": pack_distribute,
             "openvault": pack_openvault,
             "recovticket": pack_recovticket,
@@ -745,3 +747,105 @@ class DirectRpcChainBackend:
     def push_prune(self, action: str, caller: str, max_rows: int) -> Tuple[bool, str]:
         data = {"caller": caller, "max_rows": max_rows} if action != "pruneqc51" else {"max_rows": max_rows}
         return self._push_action(action, data, caller)
+
+    def get_ticket_committee(self, ticket_id: int) -> Optional[List[str]]:
+        """Read per-ticket assigned guardian committee (`qrandom.para::tktcommittee`), or None if absent."""
+        try:
+            rows = self._table("tktcommittee", limit=1, lower=int(ticket_id), upper=int(ticket_id))
+            for r in rows:
+                if int(r.get("ticket_id", -1)) == int(ticket_id):
+                    comm = [str(g) for g in (r.get("committee") or []) if g]
+                    return comm or None
+        except Exception:
+            return None
+        return None
+
+    def select_ticket_committee_for_commit(self, generator: str, chip_id: int, seq_num: int) -> List[str]:
+        """Compute deterministic per-ticket `(n=5, t=3)` guardian committee matching `qrandom.para`."""
+        all_vals = self.list_validators()
+        if len(all_vals) <= 5:
+            return all_vals
+        try:
+            from infra.qrn_engine.ticket_action_packer import select_ticket_committee_py
+            from infra.qrn_engine.recovery_watch_service import parse_deadline
+
+            cfg_rows = self._table("config", limit=1)
+            cfg = cfg_rows[0] if cfg_rows else {}
+            threshold_t = int(cfg.get("threshold_t", 3) or 3)
+            current_epoch_id = int(cfg.get("current_epoch_id", 1) or 1)
+
+            gcfg_rows = self._table("guardcfg", limit=1)
+            gcfg = gcfg_rows[0] if gcfg_rows else {}
+            if gcfg and not bool(int(gcfg.get("enable_rotating_committees", 1))):
+                return all_vals
+            committee_size_n = int(gcfg.get("committee_size_n", 5) or 5)
+            max_per_group = int(gcfg.get("max_per_operator_group", 2) or 2)
+
+            vkeys = {str(r.get("producer", "")) for r in self._table("valkeys", limit=100) if r.get("producer")}
+            gmeta = {str(r.get("guardian", "")): r for r in self._table("guardmeta", limit=100) if r.get("guardian")}
+            sgate_rows = self._table("spaxgate", limit=1)
+            sgate = sgate_rows[0] if sgate_rows else {}
+            enforce_bond = bool(int(sgate.get("enforce_guardian_spax_bond", 0) or 0))
+            min_bond = int(sgate.get("min_guardian_spax_units", 0) or 0)
+
+            l1_bonds: Dict[str, int] = {}
+            if enforce_bond and min_bond > 0:
+                try:
+                    l1_rows = self._post(
+                        "/v1/chain/get_table_rows",
+                        {"json": True, "code": "spade.l1g", "scope": "spade.l1g", "table": "guardians", "limit": 100},
+                        timeout=10.0,
+                    ).get("rows", [])
+                    for lr in l1_rows:
+                        if int(lr.get("status", 1)) == 0 and int(lr.get("bond_spx", 0) or 0) > 0:
+                            op = str(lr.get("operator_account") or "")
+                            l1_bonds[op] = l1_bonds.get(op, 0) + int(lr.get("bond_spx", 0))
+                except Exception:
+                    pass
+
+            now = self.now_sec()
+            live_cands: List[Tuple[str, str]] = []
+            excl_fb: List[Tuple[str, str]] = []
+            for g in all_vals:
+                if vkeys and g not in vkeys:
+                    continue
+                if enforce_bond and min_bond > 0 and g not in (str(cfg.get("admin_account", "")), str(cfg.get("verifier_account", "")), self.contract):
+                    tot_b = l1_bonds.get(g, 0)
+                    if tot_b < min_bond:
+                        try:
+                            v_rows = self._post(
+                                "/v1/chain/get_table_rows",
+                                {"json": True, "code": "eosio", "scope": "eosio", "table": "voters", "lower_bound": g, "upper_bound": g, "limit": 1},
+                                timeout=10.0,
+                            ).get("rows", [])
+                            if v_rows and str(v_rows[0].get("owner", "")) == g:
+                                tot_b += max(0, int(v_rows[0].get("staked", 0) or 0))
+                        except Exception:
+                            pass
+                    if tot_b < min_bond:
+                        continue
+                gm = gmeta.get(g) or {}
+                if gm and not bool(int(gm.get("active", 1))):
+                    continue
+                grp = str(gm.get("operator_group_id") or g)
+                is_excl = bool(int(gm.get("auto_excluded", 0))) and now < parse_deadline(gm.get("excluded_until"))
+                if not is_excl:
+                    live_cands.append((g, grp))
+                else:
+                    excl_fb.append((g, grp))
+
+            return select_ticket_committee_py(
+                chain_id_32b=self.chain_id_bytes(),
+                current_epoch_id=current_epoch_id,
+                generator=generator,
+                chip_id=chip_id,
+                seq_num=seq_num,
+                live_candidates=live_cands,
+                excluded_fallback=excl_fb,
+                threshold_t=threshold_t,
+                committee_size_n=committee_size_n,
+                max_per_operator_group=max_per_group,
+            )
+        except Exception as exc:
+            log.warning("select_ticket_committee_for_commit fallback to full validators list: %s", exc)
+            return all_vals

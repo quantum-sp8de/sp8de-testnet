@@ -100,6 +100,42 @@ struct finpol_hash_row {
 };
 using finpol_hash_table = eosio::multi_index<"finpolhash"_n, finpol_hash_row>;
 
+struct qrandom_staker_div_view {
+    eosio::name staker         = {};
+    int64_t     staked_spax    = 0LL;
+    uint64_t    div_debt_e12   = 0ULL;
+    int64_t     unclaimed_qrc  = 0LL;
+    uint64_t    spax_debt_e12  = 0ULL;
+    int64_t     unclaimed_spax = 0LL;
+    uint64_t primary_key() const noexcept { return staker.value; }
+    EOSLIB_SERIALIZE(
+        qrandom_staker_div_view,
+        (staker)(staked_spax)(div_debt_e12)(unclaimed_qrc)(spax_debt_e12)(unclaimed_spax)
+    )
+};
+using qrandom_stakerdivs_view_table = eosio::multi_index<"stakerdivs"_n, qrandom_staker_div_view>;
+
+int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
+    int64_t total = 0LL;
+    voters_table voters(self_acct, self_acct.value);
+    auto v_it = voters.find(prod.value);
+    if (v_it != voters.end() && v_it->staked > 0LL) {
+        total = v_it->staked;
+    }
+    if (eosio::is_account("qrandom.para"_n)) {
+        qrandom_stakerdivs_view_table sdivs("qrandom.para"_n, prod.value);
+        auto sd_it = sdivs.find(prod.value);
+        if (sd_it != sdivs.end() && sd_it->staked_spax > 0LL) {
+            if (sd_it->staked_spax > eosio::asset::max_amount - total) {
+                total = eosio::asset::max_amount;
+            } else {
+                total += sd_it->staked_spax;
+            }
+        }
+    }
+    return total;
+}
+
 } // namespace
 
 void quantelope_system_contract::activate(eosio::checksum256 feature_digest) {
@@ -363,7 +399,7 @@ void quantelope_system_contract::delegatebw(
             }
         }
         if (g_sgt.exists() && g_sgt.get().savanna_active &&
-            count_eligible_candidates(prods, true) >= 3U) {
+            collect_scheduled_candidates(true).size() >= 3U) {
             push_schedules_internal(from, true);
         }
     }
@@ -427,7 +463,7 @@ void quantelope_system_contract::regproducer(
     global_state_singleton g_sgt(get_self(), get_self().value);
     if (g_sgt.exists() && g_sgt.get().savanna_active &&
         row_approved && row_has_pq &&
-        count_eligible_candidates(prods, true) >= 3U) {
+        collect_scheduled_candidates(true).size() >= 3U) {
         push_schedules_internal(producer, true);
     }
 }
@@ -438,16 +474,33 @@ void quantelope_system_contract::approveprod(eosio::name producer, bool approved
     auto pit = prods.find(producer.value);
     eosio::check(pit != prods.end(), "producer not registered");
 
+    if (approved) {
+        prodmeta_table pmeta(get_self(), get_self().value);
+        auto m_it = pmeta.find(producer.value);
+        eosio::check(m_it == pmeta.end() || !m_it->slashed, "cannot approve slashed producer; clear slash first");
+    }
+
     global_state_singleton g_sgt(get_self(), get_self().value);
     const bool savanna_on = g_sgt.exists() && g_sgt.get().savanna_active;
     if (savanna_on && !approved) {
+        const auto cur_cands = collect_scheduled_candidates(true);
         size_t remaining = 0U;
-        for (auto it = prods.begin(); it != prods.end(); ++it) {
-            if (it->owner != producer && is_eligible_candidate(*it, true)) {
+        for (const auto& c : cur_cands) {
+            if (c.owner != producer) {
                 ++remaining;
             }
         }
-        eosio::check(remaining >= 3U, "cannot unapprove below 3 active approved finalizers");
+        // Also count any eligible standby producer that would step in if `producer` leaves a capped group
+        if (remaining < 3U) {
+            prods.modify(pit, get_self(), [&](auto& p) { p.approved = false; });
+            const size_t after_cnt = collect_scheduled_candidates(true).size();
+            if (after_cnt < 3U) {
+                prods.modify(pit, get_self(), [&](auto& p) { p.approved = true; });
+                eosio::check(false, "cannot unapprove below 3 active approved finalizers");
+            }
+            push_schedules_internal(get_self(), true);
+            return;
+        }
     }
 
     prods.modify(pit, get_self(), [&](auto& p) {
@@ -455,7 +508,11 @@ void quantelope_system_contract::approveprod(eosio::name producer, bool approved
     });
 
     if (savanna_on) {
-        if (!approved || count_eligible_candidates(prods, true) >= 3U) {
+        const auto next_cands = collect_scheduled_candidates(true);
+        if (!approved) {
+            eosio::check(next_cands.size() >= 3U, "cannot unapprove below 3 active approved finalizers");
+            push_schedules_internal(get_self(), true);
+        } else if (next_cands.size() >= 3U) {
             push_schedules_internal(get_self(), true);
         }
     }
@@ -470,23 +527,28 @@ void quantelope_system_contract::rmvproducer(eosio::name producer) {
     global_state_singleton g_sgt(get_self(), get_self().value);
     const bool savanna_on = g_sgt.exists() && g_sgt.get().savanna_active;
     if (savanna_on) {
-        size_t remaining = 0U;
-        for (auto it = prods.begin(); it != prods.end(); ++it) {
-            if (it->owner != producer && is_eligible_candidate(*it, true)) {
-                ++remaining;
-            }
+        const bool prev_active   = pit->is_active;
+        const bool prev_approved = pit->approved;
+        prods.modify(pit, get_self(), [&](auto& p) {
+            p.is_active = false;
+            p.approved  = false;
+        });
+        const size_t after_cnt = collect_scheduled_candidates(true).size();
+        if (after_cnt < 3U) {
+            prods.modify(pit, get_self(), [&](auto& p) {
+                p.is_active = prev_active;
+                p.approved  = prev_approved;
+            });
+            eosio::check(false, "need >= 3 active approved hybrid-keyed PQ finalizer producers");
         }
-        eosio::check(remaining >= 3U, "need >= 3 active approved hybrid-keyed PQ finalizer producers");
+        push_schedules_internal(get_self(), true);
+        return;
     }
 
     prods.modify(pit, get_self(), [&](auto& p) {
         p.is_active = false;
         p.approved  = false;
     });
-
-    if (savanna_on) {
-        push_schedules_internal(get_self(), true);
-    }
 }
 
 void quantelope_system_contract::regfinkey(
@@ -584,7 +646,7 @@ void quantelope_system_contract::regpqfinkey(
     global_state_singleton g_sgt(get_self(), get_self().value);
     if (g_sgt.exists() && g_sgt.get().savanna_active &&
         is_approved_active &&
-        count_eligible_candidates(prods, true) >= 3U) {
+        collect_scheduled_candidates(true).size() >= 3U) {
         push_schedules_internal(producer, true);
     }
 }
@@ -633,7 +695,7 @@ void quantelope_system_contract::voteproducer(
 
     global_state_singleton g_sgt(get_self(), get_self().value);
     if (g_sgt.exists() && g_sgt.get().savanna_active &&
-        count_eligible_candidates(prods, true) >= 3U) {
+        collect_scheduled_candidates(true).size() >= 3U) {
         push_schedules_internal(voter, true);
     }
 }
@@ -649,34 +711,211 @@ void quantelope_system_contract::switchtosvnn() {
     g_sgt.set(st, get_self());
 }
 
-void quantelope_system_contract::push_schedules_internal(eosio::name ram_payer, bool require_pq_finalizers) {
+void quantelope_system_contract::setvalgate(
+    bool    enforce_validator_bond,
+    int64_t min_validator_spax_units,
+    bool    enforce_operator_group_cap,
+    uint8_t max_validators_per_group
+) {
+    eosio::require_auth(get_self());
+    eosio::check(
+        min_validator_spax_units >= 0LL && min_validator_spax_units <= eosio::asset::max_amount,
+        "min_validator_spax_units out of range"
+    );
+    eosio::check(
+        max_validators_per_group >= 1U && max_validators_per_group <= static_cast<uint8_t>(MAX_FINALIZERS),
+        "max_validators_per_group must be in [1..7]"
+    );
+
+    valgate_singleton vg_sgt(get_self(), get_self().value);
+    const bool had_prev = vg_sgt.exists();
+    const validator_gate_config prev_cfg = vg_sgt.get_or_default(validator_gate_config{});
+    validator_gate_config cfg{};
+    cfg.enforce_validator_bond     = enforce_validator_bond;
+    cfg.min_validator_spax_units   = min_validator_spax_units;
+    cfg.enforce_operator_group_cap = enforce_operator_group_cap;
+    cfg.max_validators_per_group   = max_validators_per_group;
+    vg_sgt.set(cfg, get_self());
+
+    global_state_singleton g_sgt(get_self(), get_self().value);
+    if (g_sgt.exists() && g_sgt.get().savanna_active) {
+        if (collect_scheduled_candidates(true).size() < 3U) {
+            if (had_prev) {
+                vg_sgt.set(prev_cfg, get_self());
+            } else {
+                vg_sgt.remove();
+            }
+            eosio::check(false, "setvalgate would drop eligible active finalizers below 3");
+        }
+        push_schedules_internal(get_self(), true);
+    }
+}
+
+void quantelope_system_contract::setprodgroup(
+    eosio::name caller,
+    eosio::name producer,
+    eosio::name operator_group_id
+) {
+    eosio::require_auth(caller);
+    eosio::check(producer != eosio::name(0ULL), "producer required");
+    eosio::check(operator_group_id != eosio::name(0ULL), "operator_group_id required");
+    eosio::check(
+        caller == get_self() || caller == producer,
+        "setprodgroup requires eosio or unapproved producer authority"
+    );
+
     producers_table prods(get_self(), get_self().value);
-    std::vector<producer_info> candidates;
+    auto pit = prods.find(producer.value);
+    if (caller != get_self()) {
+        eosio::check(
+            pit == prods.end() || !pit->approved,
+            "approved producer cannot self-reassign operator_group_id without eosio approval"
+        );
+    }
+
+    prodmeta_table pmeta(get_self(), get_self().value);
+    auto mit = pmeta.find(producer.value);
+    if (mit == pmeta.end()) {
+        pmeta.emplace(caller, [&](auto& row) {
+            row.owner             = producer;
+            row.operator_group_id = operator_group_id;
+        });
+    } else {
+        pmeta.modify(mit, eosio::same_payer, [&](auto& row) {
+            row.operator_group_id = operator_group_id;
+        });
+    }
+
+    global_state_singleton g_sgt(get_self(), get_self().value);
+    if (g_sgt.exists() && g_sgt.get().savanna_active &&
+        pit != prods.end() && pit->approved) {
+        eosio::check(
+            collect_scheduled_candidates(true).size() >= 3U,
+            "setprodgroup would drop eligible active finalizers below 3"
+        );
+        push_schedules_internal(caller, true);
+    }
+}
+
+void quantelope_system_contract::slashprod(
+    eosio::name producer,
+    bool        slashed
+) {
+    eosio::require_auth(get_self());
+    producers_table prods(get_self(), get_self().value);
+    auto pit = prods.find(producer.value);
+    eosio::check(pit != prods.end(), "producer not registered");
+
+    prodmeta_table pmeta(get_self(), get_self().value);
+    auto mit = pmeta.find(producer.value);
+    if (mit == pmeta.end()) {
+        pmeta.emplace(get_self(), [&](auto& row) {
+            row.owner             = producer;
+            row.operator_group_id = producer;
+            row.slashed           = slashed;
+            row.slash_count       = slashed ? 1U : 0U;
+        });
+    } else {
+        pmeta.modify(mit, eosio::same_payer, [&](auto& row) {
+            row.slashed = slashed;
+            if (slashed && row.slash_count < UINT32_MAX) {
+                row.slash_count += 1U;
+            }
+        });
+    }
+
+    if (slashed && pit->approved) {
+        prods.modify(pit, get_self(), [&](auto& p) {
+            p.approved = false;
+        });
+    }
+
+    global_state_singleton g_sgt(get_self(), get_self().value);
+    if (g_sgt.exists() && g_sgt.get().savanna_active) {
+        eosio::check(
+            collect_scheduled_candidates(true).size() >= 3U,
+            "slashprod would drop eligible active finalizers below 3"
+        );
+        push_schedules_internal(get_self(), true);
+    }
+}
+
+std::vector<producer_info> quantelope_system_contract::collect_scheduled_candidates(bool require_pq_finalizers) const {
+    producers_table prods(get_self(), get_self().value);
+    prodmeta_table  pmeta(get_self(), get_self().value);
+    valgate_singleton vg_sgt(get_self(), get_self().value);
+    const auto vg = vg_sgt.get_or_default(validator_gate_config{});
+
+    std::vector<producer_info> eligible;
     for (auto it = prods.begin(); it != prods.end(); ++it) {
-        if (!it->is_active) continue;
-        if (!it->approved) continue;
-        if (!is_valid_hybrid_keys(it->classical_key, it->pq_block_key)) continue;
-        if (require_pq_finalizers) {
-            if (!it->has_pq_finkey ||
-                it->finalizer_bls_96b.size() != BLS_G1_AFFINE_BYTES ||
-                it->pq_raw_pk_1952b.size() != MLDSA65_PK_BYTES) {
+        if (!is_eligible_candidate(*it, require_pq_finalizers)) {
+            continue;
+        }
+        auto mit = pmeta.find(it->owner.value);
+        if (mit != pmeta.end() && mit->slashed) {
+            continue;
+        }
+        if (vg.enforce_validator_bond && vg.min_validator_spax_units > 0LL) {
+            if (get_producer_own_bond_units(get_self(), it->owner) < vg.min_validator_spax_units) {
                 continue;
             }
         }
-        candidates.push_back(*it);
+        eligible.push_back(*it);
     }
-    eosio::check(candidates.size() >= 3U, "need >= 3 active approved hybrid-keyed PQ finalizer producers");
 
-    std::sort(candidates.begin(), candidates.end(), [](const producer_info& a, const producer_info& b) {
+    std::sort(eligible.begin(), eligible.end(), [](const producer_info& a, const producer_info& b) {
         if (a.total_votes != b.total_votes) return a.total_votes > b.total_votes;
         return a.owner < b.owner;
     });
-    if (candidates.size() > MAX_FINALIZERS) {
-        candidates.resize(MAX_FINALIZERS);
+
+    std::vector<producer_info> selected;
+    selected.reserve(std::min(eligible.size(), MAX_FINALIZERS));
+    if (vg.enforce_operator_group_cap) {
+        const uint8_t cap_per_group = std::max<uint8_t>(1U, vg.max_validators_per_group);
+        struct grp_cnt { eosio::name grp; uint8_t cnt; };
+        std::vector<grp_cnt> counts;
+        for (const auto& c : eligible) {
+            if (selected.size() >= MAX_FINALIZERS) {
+                break;
+            }
+            auto mit = pmeta.find(c.owner.value);
+            const eosio::name grp = (mit != pmeta.end() && mit->operator_group_id != eosio::name(0ULL))
+                ? mit->operator_group_id
+                : c.owner;
+            uint8_t cur = 0U;
+            size_t found_i = counts.size();
+            for (size_t i = 0U; i < counts.size(); ++i) {
+                if (counts[i].grp == grp) {
+                    cur = counts[i].cnt;
+                    found_i = i;
+                    break;
+                }
+            }
+            if (cur >= cap_per_group) {
+                continue;
+            }
+            if (found_i == counts.size()) {
+                counts.push_back({grp, 1U});
+            } else {
+                counts[found_i].cnt = static_cast<uint8_t>(cur + 1U);
+            }
+            selected.push_back(c);
+        }
+    } else {
+        for (size_t i = 0U; i < eligible.size() && i < MAX_FINALIZERS; ++i) {
+            selected.push_back(eligible[i]);
+        }
     }
-    std::sort(candidates.begin(), candidates.end(), [](const producer_info& a, const producer_info& b) {
+
+    std::sort(selected.begin(), selected.end(), [](const producer_info& a, const producer_info& b) {
         return a.owner < b.owner;
     });
+    return selected;
+}
+
+void quantelope_system_contract::push_schedules_internal(eosio::name ram_payer, bool require_pq_finalizers) {
+    std::vector<producer_info> candidates = collect_scheduled_candidates(require_pq_finalizers);
+    eosio::check(candidates.size() >= 3U, "need >= 3 active approved hybrid-keyed PQ finalizer producers");
 
     wire_finalizer_policy fin_pol{};
     std::vector<wire_producer_authority> prod_sched;
