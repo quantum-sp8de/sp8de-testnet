@@ -1,5 +1,6 @@
 {
   "guardian_account": "yourguard111",
+  "validator_key_file": "./secrets/yourguard111.identity.json",
   "rpc_url": "https://rpc-testnet.sp8de.com",
   "wallet_url": "http://127.0.0.1:8900",
   "pq_seed_file": "./secrets/yourguard111.pq_seed.bin",

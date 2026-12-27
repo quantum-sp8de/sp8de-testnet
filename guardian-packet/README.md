@@ -25,31 +25,50 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
    ```bash
    pip install -r requirements.txt
    ```
-2. **Generate local ML-KEM-768 key material (offline, mode `0600`):**
+2. **Generate local sealed guardian identity & ML-KEM-768 key material (offline, mode `0600`):**
    ```bash
    mkdir -p secrets work
    chmod 700 secrets
-   python3 -c 'import os, pathlib; p = pathlib.Path("secrets/yourguard111.mlkem_seed.bin"); p.write_bytes(os.urandom(64)); os.chmod(p, 0o600)'
+   PYTHONPATH=. python3 -c '
+   import os, pathlib
+   from infra.qrn_engine.guardian_ack_service import GuardianIdentity
+   GuardianIdentity.generate("yourguard111").save_sealed(pathlib.Path("secrets/yourguard111.identity.json"))
+   p = pathlib.Path("secrets/yourguard111.mlkem_seed.bin")
+   p.write_bytes(os.urandom(64))
+   os.chmod(p, 0o600)
+   '
    ```
-   Never transmit `*.mlkem_seed.bin`, `*.pq_seed.bin`, or K1 WIF keys.
+   Never transmit `*.identity.json`, `*.mlkem_seed.bin`, `*.pq_seed.bin`, or K1 WIF keys.
 3. **Publish your public ML-KEM-768 encapsulation key (`setvalkey`):**
-   Coordinate validator/guardian allowlisting with the testnet operators (see
-   `../node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md`), then submit your public
-   `1,184-byte` ML-KEM-768 encapsulation key on-chain via `qrandom.para::setvalkey`.
-4. **Run the Guardian Ack Daemon (hybrid K1 via loopback `keosd` + ML-DSA-65 seed):**
+   Coordinate validator/guardian allowlisting with the testnet operators (`qrandom.para::regvalidator`
+   + `setguardgrp`, see `../node-bundle/VALIDATOR_AND_GUARDIAN_ONBOARDING.md`), start your ack
+   daemon (step 4), and submit your public `1,184-byte` ML-KEM-768 encapsulation key (`ek.hex()`)
+   on-chain via `qrandom.para::setvalkey`:
+   ```bash
+   PYTHONPATH=. python3 -c '
+   import pathlib
+   from infra.qrn_engine.pq_share_crypto import mlkem768_keypair_from_seed
+   ek, _ = mlkem768_keypair_from_seed(pathlib.Path("secrets/yourguard111.mlkem_seed.bin").read_bytes())
+   print(len(ek), ek.hex())
+   '
+   ```
+4. **Run the Guardian Ack Daemon (hybrid K1 + ML-DSA-65 seed):**
    ```bash
    cp config.example.json config.json
-   # Edit guardian_account and local secret paths in config.json
+   # Edit guardian_account, validator_key_file, and local secret paths in config.json.
+   # For classical K1 co-signing, use either loopback keosd ("wallet_url") OR a mode-0600
+   # K1 key file ("account_key_file": "./secrets/yourguard111.k1.wif", no keosd needed).
    QUANTELOPE_CORE_LIB=./lib/libquantelope_core-x86_64.so \
      PYTHONPATH=. \
      python3 -m infra.qrn_engine.guardian_ack_service --config config.json
    ```
    *(On ARM64 / Raspberry Pi, use `./lib/libquantelope_core-aarch64.so`.)*
 
-## Mainnet Scaling Note (`Issue #12` Roadmap)
+## Live Per-Ticket `(n = 5, t = 3)` `La Fortuna` Committee Selection (`Issue #12`)
 
-On the early public testnet (`N = 5` guardians), every encrypted ticket carries one share
-per registered guardian (`5/5` acks). Before mainnet launch (`N >= 21` independent
-guardians across distinct `operator_group_id`s), per-ticket `(n=5, t=3)` committees will be
-selected deterministically from epoch `La Fortuna` beacon digests with at most one guardian
-per operator group.
+Live `qrandom.para` (`code_hash = 6566baa0…`) selects a deterministic `n = 5` guardian
+committee per ticket via `SP8DE_GUARD_COMM_V1` (`t = 3` recovery threshold,
+`max_per_operator_group = 2 < t`), recording each ticket's committee in
+`qrandom.para::tktcommittee` and auto-excluding unresponsive guardians after `3` consecutive
+missed `30 s` ack windows (`qrandom.para::guardhb(yourguard111)` clears exclusion immediately
+on recovery).

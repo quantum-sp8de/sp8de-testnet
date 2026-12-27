@@ -15,7 +15,7 @@ and guardianship to a **multi-operator external validator and threshold-guardian
 - Linux x86_64 host (4+ vCPU, 4+ GB RAM, 40+ GB NVMe/SSD) with Docker Compose v2.
 - Synced `quantelope-node:v1.2.2-pqc` observer node (see `./README.md`) at
   `head_block_num` within `<= 3` blocks of `https://rpc-testnet.sp8de.com/v1/chain/get_info`.
-  - **Public P2P Mesh (`p2p-testnet.sp8de.com` via Cloudflare Tunnel TCP):** External nodes without a private mesh share can connect over TLS via `cloudflared access tcp --hostname p2p-testnet.sp8de.com --url 127.0.0.1:19876` and set `p2p-peer-address = 127.0.0.1:19876` in `config.ini` (once the `p2p-testnet.sp8de.com` CNAME is active in DNS; existing peer addresses continue working unchanged).
+  - **Public P2P Mesh (`p2p-testnet.sp8de.com` via Cloudflare Tunnel TCP):** External nodes without a private mesh share can connect over TLS via `cloudflared access tcp --hostname p2p-testnet.sp8de.com --url 127.0.0.1:19876` and set `p2p-peer-address = 127.0.0.1:19876` in `config.ini` (both `p2p-testnet.sp8de.com` and the Tailscale seed run with `--vote-threads` enabled so Dual-QC finalizer votes propagate bi-directionally; if you place your own local non-producing relay/observer node in front of a validator, pass `--vote-threads=2` on that relay too because `nodeos` defaults `vote-threads` to `0` on non-producer nodes and drops P2P finalizer votes otherwise).
 - **Hybrid threshold-2 (`K1 + ML-DSA-65`) validator account (`12` chars `[a-z1-5]{12}`) + `100,000.0000 SPAX` Validator Own-Bond (`valgate`):**
   - Per `R-09` Faucet Sybil hardening, unauthenticated Faucet calls cap grants at the
     `player` tier (`5,000.0000 SPAX` + `50.0000 SPAX` delegated CPU/NET).
@@ -60,7 +60,7 @@ Configure both block-signing providers and finalizer providers in your local `co
 producer-name = yourbpacct11
 signature-provider = <PUB_K1_...>=KEY:<5K_WIF...>
 signature-provider = <PUB_MLDSA65_...>=FILE:/run/quantelope-bp-keys/bp_block_pq.seed
-bls-finalizer-provider = <PUB_BLS_...>=KEY:<PVT_BLS_...>
+signature-provider = <PUB_BLS_...>=KEY:<PVT_BLS_...>
 pq-finalizer-provider = <PUB_BLS_...>=FILE:/run/quantelope-bp-keys/pq_finalizer.seed
 ```
 

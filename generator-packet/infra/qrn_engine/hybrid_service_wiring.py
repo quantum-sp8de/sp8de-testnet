@@ -39,13 +39,10 @@ def load_pq_seed_strict(path: pathlib.Path) -> bytes:
 def discover_k1_pubkey(rpc_url: str, account: str, timeout: float = 15.0) -> str:
     """The account's classical key from its ACTIVE authority, read from chain truth.
     Hybrid authorities carry typed keys — filter to the classical secp256k1 entry."""
-    req = urllib.request.Request(
-        rpc_url.rstrip("/") + "/v1/chain/get_account",
-        data=json.dumps({"account_name": account}).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        acct = json.load(resp)
+    from infra.testnet.antelope_tx_signer import rpc_post
+
+    eps = [e.strip() for e in (rpc_url if isinstance(rpc_url, (list, tuple)) else str(rpc_url).split(",")) if str(e).strip()]
+    acct = rpc_post(eps[0], "/v1/chain/get_account", {"account_name": account}, timeout=timeout)
     for perm in acct.get("permissions", []):
         if perm.get("perm_name") != "active":
             continue
@@ -54,6 +51,21 @@ def discover_k1_pubkey(rpc_url: str, account: str, timeout: float = 15.0) -> str
             if key.startswith("EOS") or key.startswith("PUB_K1_"):
                 return key
     raise ValueError(f"no classical K1 key found in {account}@active — cannot select keosd signing key")
+
+
+def _load_k1_file32(path: pathlib.Path) -> bytes:
+    """Load a mode-0600 K1 WIF/PVT_K1 key file into memory (supports 'Private key: 5...' or bare WIF)."""
+    from infra.testnet.antelope_tx_signer import decode_wif_k1
+
+    wif_line = ""
+    for ln in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        ln = ln.strip()
+        if ln and not ln.startswith("#"):
+            wif_line = ln.split()[-1] if " " in ln else ln
+            break
+    if not wif_line:
+        raise ValueError(f"account_key_file {path} contains no K1 key line")
+    return decode_wif_k1(wif_line)
 
 
 def _ensure_pq_lib_path() -> None:
@@ -71,15 +83,26 @@ def _ensure_pq_lib_path() -> None:
 
 def make_direct_backend(cfg: Dict[str, Any], actor: str, contract: str = "qrandom.para",
                         scan_pages: int = 40) -> Any:
-    """DirectRpcChainBackend in keosd-custody mode from a service config dict.
-    Uses cfg keys: rpc_url, wallet_url, pq_seed_file. contract_account optional."""
+    """DirectRpcChainBackend in either standalone file-custody (`account_key_file`) or
+    loopback keosd-custody (`wallet_url`) mode from a service config dict."""
     _ensure_pq_lib_path()
     from infra.qrn_engine.direct_rpc_backend import DirectRpcChainBackend
-    rpc_url = str(cfg["rpc_url"])
+    rpc_url = cfg["rpc_url"]
+    seed = load_pq_seed_strict(pathlib.Path(cfg["pq_seed_file"]))
+    if cfg.get("account_key_file"):
+        key32 = _load_k1_file32(pathlib.Path(cfg["account_key_file"]))
+        log.info("hybrid signing wired for %s: direct K1 key file + ML-DSA seed %s", actor, cfg["pq_seed_file"])
+        return DirectRpcChainBackend(
+            rpc_url,
+            key32=key32,
+            contract=str(cfg.get("contract_account", contract)),
+            pq_seed32=seed,
+            scan_pages=scan_pages,
+            allowed_chain_id=cfg.get("chain_id"),
+        )
     wallet_url = str(cfg.get("wallet_url") or cfg.get("keosd_url") or "")
     if not wallet_url:
-        raise ValueError("config needs wallet_url (loopback keosd) for hybrid signing")
-    seed = load_pq_seed_strict(pathlib.Path(cfg["pq_seed_file"]))
+        raise ValueError("config needs either account_key_file or wallet_url (loopback keosd) for hybrid signing")
     k1_pub = str(cfg.get("k1_pubkey") or "") or discover_k1_pubkey(rpc_url, actor)
     log.info("hybrid signing wired for %s: k1=%s… via keosd, ML-DSA seed %s", actor, k1_pub[:16], cfg["pq_seed_file"])
     return DirectRpcChainBackend(
@@ -90,6 +113,7 @@ def make_direct_backend(cfg: Dict[str, Any], actor: str, contract: str = "qrando
         keosd_url=wallet_url,
         k1_pubkey=k1_pub,
         scan_pages=scan_pages,
+        allowed_chain_id=cfg.get("chain_id"),
     )
 
 

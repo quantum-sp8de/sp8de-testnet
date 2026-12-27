@@ -43,6 +43,7 @@ import dataclasses
 import enum
 import json
 import logging
+import os
 import pathlib
 import secrets
 import struct
@@ -707,7 +708,12 @@ def load_service_from_config(config_path: pathlib.Path) -> GuardianAckService:
     When the config carries `pq_seed_file` the service signs hybrid (K1 via loopback keosd +
     ML-DSA-65 co-signature) through the direct-RPC backend instead of cleos."""
     cfg = json.loads(config_path.read_text())
-    identity = GuardianIdentity.load_sealed(pathlib.Path(cfg["validator_key_file"]))
+    if cfg.get("validator_key_file"):
+        identity = GuardianIdentity.load_sealed(pathlib.Path(cfg["validator_key_file"]))
+    elif cfg.get("guardian_account") and cfg.get("mlkem_seed_file"):
+        identity = GuardianIdentity.generate(str(cfg["guardian_account"]))
+    else:
+        identity = GuardianIdentity.load_sealed(pathlib.Path(cfg["validator_key_file"]))
     if cfg.get("pq_seed_file"):
         from infra.qrn_engine.hybrid_service_wiring import make_direct_backend
         backend = make_direct_backend(cfg, identity.validator_account,
@@ -715,7 +721,7 @@ def load_service_from_config(config_path: pathlib.Path) -> GuardianAckService:
     else:
         backend = LiveChainBackend(
             rpc_url=cfg["rpc_url"],
-            wallet_url=cfg["wallet_url"],
+            wallet_url=str(cfg.get("wallet_url") or "http://127.0.0.1:8900"),
             contract_account=cfg.get("contract_account", "qrandom.para"),
             cleos_bin=cfg.get("cleos_bin", "cleos"),
         )
