@@ -267,6 +267,39 @@ class GuardianAckService:
         # Optional override for testing: ticket_id -> explicit share index (1-based).
         # Production always uses the validators-table ordinal position.
         self._index_override = committee_share_index_map or {}
+        self._last_hb_check_wall: float = 0.0
+
+    def maybe_send_heartbeat(self, *, force: bool = False, check_interval_sec: float = 15.0) -> bool:
+        """Clear `auto_excluded` immediately via `qrandom.para::guardhb` when a guardian returns online."""
+        get_gm = getattr(self.backend, "get_guardmeta", None)
+        push_hb = getattr(self.backend, "push_guardhb", None)
+        if not (callable(get_gm) and callable(push_hb)):
+            return False
+        wall = time.monotonic()
+        if not force and self._last_hb_check_wall and (wall - self._last_hb_check_wall) < check_interval_sec:
+            return False
+        self._last_hb_check_wall = wall
+        try:
+            gm = get_gm(self.identity.validator_account)
+            if not gm or not bool(int(gm.get("active", 1))):
+                return False
+            is_excl = bool(int(gm.get("auto_excluded", 0) or 0))
+            misses = int(gm.get("consecutive_missed_acks", 0) or 0)
+            if is_excl or (force and misses > 0):
+                ok, info = push_hb(self.identity.validator_account)
+                if ok:
+                    LOG.info(
+                        "guardhb cleared exclusion/misses for %s (auto_excluded=%s, missed=%d) tx=%s",
+                        self.identity.validator_account,
+                        is_excl,
+                        misses,
+                        str(info)[:16],
+                    )
+                    return True
+                LOG.warning("guardhb push failed for %s: %s", self.identity.validator_account, str(info)[:160])
+        except Exception as exc:
+            LOG.debug("guardhb check skipped: %s", str(exc)[:140])
+        return False
 
     def validator_ordinal_index(self, validators: Sequence[str]) -> Optional[int]:
         """1-based ordinal position in validators primary-key iteration order — the exact
@@ -459,6 +492,7 @@ class GuardianAckService:
         )
 
     def scan_once(self) -> List[AckOutcome]:
+        self.maybe_send_heartbeat(force=False)
         validators = self.backend.list_validators()
         outcomes: List[AckOutcome] = []
         for ticket in self.backend.list_pending_tickets():
@@ -471,6 +505,7 @@ class GuardianAckService:
 
     def run_forever(self, poll_interval_sec: float = 1.0) -> None:  # pragma: no cover - production loop
         LOG.info("guardian ack-service starting for %s", self.identity.validator_account)
+        self.maybe_send_heartbeat(force=True)
         consecutive_errors = 0
         stats = {"acked": 0, "decrypt_failed": 0, "expired": 0, "push_failed": 0, "error": 0,
                  "ctx_v1": 0, "ctx_v2": 0, "ctx_v3": 0, "ctx_v4": 0}
@@ -543,6 +578,24 @@ class VMChainBackend(ChainBackend):
                 "ackticket",
                 guardian,
                 {"guardian": guardian, "ticket_id": ticket_id},
+            )
+            return True, "vm"
+        except Exception as exc:
+            return False, str(exc)
+
+    def get_guardmeta(self, guardian: str) -> Optional[Dict[str, Any]]:
+        try:
+            return self.chain.get_row(self.contract_account, self.contract_account, "guardmeta", guardian)
+        except Exception:
+            return None
+
+    def push_guardhb(self, guardian: str) -> Tuple[bool, str]:
+        try:
+            self.chain.push_action(
+                self.contract_account,
+                "guardhb",
+                guardian,
+                {"guardian": guardian},
             )
             return True, "vm"
         except Exception as exc:
@@ -691,6 +744,36 @@ class LiveChainBackend(ChainBackend):
                 self.cleos_bin, "-u", self.rpc_url, "--wallet-url", self.wallet_url,
                 "push", "action", self.contract_account, "ackticket",
                 json.dumps({"guardian": guardian, "ticket_id": ticket_id}),
+                "-p", f"{guardian}@active", "-j",
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        if out.returncode != 0:
+            return False, out.stderr.strip()[:300]
+        try:
+            return True, str(json.loads(out.stdout).get("transaction_id", ""))
+        except json.JSONDecodeError:
+            return True, ""
+
+    def get_guardmeta(self, guardian: str) -> Optional[Dict[str, Any]]:
+        try:
+            res = _cleos_json(
+                self.cleos_bin,
+                self.rpc_url,
+                ["get", "table", self.contract_account, self.contract_account, "guardmeta", "-L", guardian, "-U", guardian, "-l", "1"],
+            )
+            rows = res.get("rows", [])
+            return rows[0] if rows and str(rows[0].get("guardian") or "") == guardian else None
+        except Exception:
+            return None
+
+    def push_guardhb(self, guardian: str) -> Tuple[bool, str]:
+        import subprocess
+        out = subprocess.run(
+            [
+                self.cleos_bin, "-u", self.rpc_url, "--wallet-url", self.wallet_url,
+                "push", "action", self.contract_account, "guardhb",
+                json.dumps({"guardian": guardian}),
                 "-p", f"{guardian}@active", "-j",
             ],
             capture_output=True, text=True, timeout=30,

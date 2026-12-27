@@ -9,11 +9,11 @@ Every SP8DE-compiled contract below builds deterministically from `contracts/` v
 
 ---
 
-## 0. Current Live `14/14` Contract Release (`2026-12-27` Wave 1 Multi-Operator Protocol Core Cutover)
+## 0. Current Live `14/14` Contract Release (`2026-12-27` Multi-Operator Validator, BLS PoP & Guardian Hardening)
 
 | On-Chain Account | Source Tree (`contracts/`) | ABI (`act / tbl`) | Live `code_hash` (`/v1/chain/get_code_hash`) |
 |---|---|---|---|
-| `eosio` | `contracts/quantelope_system/` | `23 / 6` | `82bac8678272f7452f8d2926bb21a8cd2551607a678179b98b6bd6e4f96fa729` |
+| `eosio` | `contracts/quantelope_system/` | `26 / 7` | `31cf544f9548da23de2479f52e472ad84295f15a825fe32711afd5cc2817ad0d` |
 | `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `5 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
 | `qrandom.para` | `contracts/qrandom_paradice/` | `87 / 50` | `6566baa0b3ff0dfe8e3b0e71d941bec8b7a30ccb8bcac4f378cbf8e8ab6fb1cc` |
 | `paradice.app` | `contracts/paradice/` | `109 / 30` | `aa3a165537df50898c987e9da20962f448fe5a005ecd63dfde558c06f8bb6a13` |
@@ -28,7 +28,10 @@ Every SP8DE-compiled contract below builds deterministically from `contracts/` v
 | `spade.arcade` | `contracts/sp8de_arcade/` | `30 / 11` | `1372fa30e9c5145c8ae878b153e9d5931c9f0f2147a4298e0cc9c360010a3a44` |
 | `spade.chess` | `contracts/sp8de_chess/` | `21 / 7` | `4bc30cb7bfe80d87cd9ed07bc0e19f1d0af0af60e78e58f058a089e92bff56b9` |
 
-### What Shipped in Wave 1 & Post-Audit Solvency Sync (`eosio` `82bac867…`, `qrandom.para` `6566baa0…`, `spade.migr` `c645361f…`, `spade.arcade` `1372fa30…`)
+### What Shipped in Wave 1 & Multi-Operator Hardening (`eosio` `31cf544f…`, `qrandom.para` `6566baa0…`, `spade.migr` `c645361f…`, `spade.arcade` `1372fa30…`)
+0a. **72-Hour Validator Unbonding, Approved/Slashed Bond Floor, On-Chain BLS12-381 G2 PoP & Packet Hardening (`eosio` `31cf544f…`):**
+   - Adds `eosio::undelegatebw` + `eosio::refund` (`refunds` table, `REFUND_DELAY_SEC = 259,200 s`), enforces the `100,000.0000 SPAX` `valgate` own-bond floor across **all approved or slashed** producers (`producers.approved || prodmeta.slashed`), freezes `eosio::refund` while `prodmeta.slashed == true`, and adds `eosio::regpqfinkey2` verifying both prime-order BLS12-381 G2 Proof-of-Possession (`BLS_PRIMITIVES2` `bls_g1_weighted_sum` / `bls_g2_weighted_sum` + RFC 9380 `XMD:SHA-256` + `bls_pairing`) and FIPS-204 `ML-DSA-65` PoP on-chain.
+   - Ships standalone OpenSSL-3-safe `node-bundle/sp8de_validator_keygen.py` (`--network none`), `vote-threads = 2` relay defaults in `node-bundle/config/config.ini`, `10.0 s` read-after-write `revealtkt2` hold + pre-sweep committee projection in `generator-packet/`, and automatic `guardhb` reconnect recovery in `guardian-packet/`.
 0. **`spade.arcade` Rake-Surplus Reconciliation & Solvency Guard (`1372fa30…`):**
    - Adds `syncrake(admin)` and an explicit `claimrake` obligation-surplus check (`onchain_token_balance >= balances + table_vaults + pending_wagers + sweep`) so player balances and LP vaults are strictly prioritized and `accrued_rake_spx` reconciles cleanly to `0` conservation diff.
 1. **Symmetric Validator `100,000.0000 SPAX` Own-Bond, Operator Diversity & `claimbprew` Self-Stake Fix (`eosio` + `qrandom.para`):**

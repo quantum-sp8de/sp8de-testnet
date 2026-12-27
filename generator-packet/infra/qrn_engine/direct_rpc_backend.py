@@ -195,6 +195,9 @@ class DirectRpcChainBackend:
     """ChainBackend interface implemented over raw chain RPC. key32 never leaves memory;
     nothing key-shaped touches argv, env, logs, or disk."""
 
+    last_push_block_num: int = 0
+    last_seen_head_block_num: int = 0
+
     def __init__(self, rpc_url: Any, key32: Optional[bytes] = None, contract: str = "qrandom.para",
                  ssl_context: Any = None, scan_pages: int = 10, scan_page_size: int = 200,
                  pq_seed32: Optional[bytes] = None,
@@ -290,6 +293,11 @@ class DirectRpcChainBackend:
             "fulfillreq": pack_fulfillreq,
             "cancelreq": pack_cancelreq,
             "setspaxgate": pack_setspaxgate,
+            "setbpgate": pack_setbpgate,
+            "setguardcfg": pack_setguardcfg,
+            "setguardgrp": pack_setguardgrp,
+            "guardhb": pack_guardhb,
+            "sweepguardlv": pack_sweepguardlv,
             "prunebpstkr": pack_prunebpstkr,
             "prunetickets": pack_prune,
             "prunebeacons": pack_prune,
@@ -641,6 +649,22 @@ class DirectRpcChainBackend:
     def push_ackticket(self, guardian: str, ticket_id: int) -> Tuple[bool, str]:
         return self._push_action("ackticket", {"guardian": guardian, "ticket_id": ticket_id}, guardian)
 
+    def get_guardmeta(self, guardian: str) -> Optional[Dict[str, Any]]:
+        try:
+            rows = self._table("guardmeta", limit=1, lower=guardian, upper=guardian)
+            for r in rows:
+                if str(r.get("guardian") or "") == guardian:
+                    return r
+        except Exception:
+            return None
+        return None
+
+    def push_guardhb(self, guardian: str) -> Tuple[bool, str]:
+        return self._push_action("guardhb", {"guardian": guardian}, guardian)
+
+    def push_sweepguardlv(self, caller: str, max_tickets: int = 8) -> Tuple[bool, str]:
+        return self._push_action("sweepguardlv", {"caller": caller, "max_tickets": int(max_tickets)}, caller)
+
     def push_claimreward(self, actor: str) -> Tuple[bool, str]:
         return self._push_action("claimreward", {"actor": actor}, actor)
 
@@ -816,6 +840,44 @@ class DirectRpcChainBackend:
                     pass
 
             now = self.now_sec()
+            # Project any pending expired PENDING_VERIFY tickets (up to 8, matching on-chain
+            # `tally_expired_pending_committees_internal(cfg, now, 8U)` executed on the first line
+            # of `committkt3`/`committkt4`) so off-chain share encryption always matches the exact
+            # post-sweep `guardmeta` committee computed on-chain across exclusion boundaries.
+            miss_cap = max(1, int(gcfg.get("miss_exclude_threshold", 3) or 3))
+            excl_sec = int(gcfg.get("exclusion_cooldown_sec", 300) or 300)
+            gmeta = {k: dict(v) for k, v in gmeta.items()}
+            try:
+                pend_rows = self.list_pending_tickets()
+                expired_pend = []
+                for pr in pend_rows[:64]:
+                    c_at = parse_deadline(pr.get("committed_at"))
+                    if c_at > 0 and now > c_at + 30:
+                        expired_pend.append(pr)
+                        if len(expired_pend) >= 8:
+                            break
+                for pr in expired_pend:
+                    tid_p = int(pr.get("ticket_id", 0) or 0)
+                    tc_rows = self._table("tktcommittee", limit=1, lower=tid_p, upper=tid_p)
+                    if not tc_rows or bool(int(tc_rows[0].get("misses_tallied", 0) or 0)):
+                        continue
+                    acked_set = {str(a) for a in (pr.get("acked_guardians") or pr.get("guardian_acks") or [])}
+                    for cg in (tc_rows[0].get("committee") or []):
+                        cg_s = str(cg or "")
+                        if not cg_s or cg_s in acked_set:
+                            continue
+                        gm_row = gmeta.setdefault(
+                            cg_s,
+                            {"guardian": cg_s, "operator_group_id": cg_s, "active": 1, "consecutive_missed_acks": 0, "auto_excluded": 0, "excluded_until": 0},
+                        )
+                        cur_m = min(255, int(gm_row.get("consecutive_missed_acks", 0) or 0) + 1)
+                        gm_row["consecutive_missed_acks"] = cur_m
+                        if cur_m >= miss_cap:
+                            gm_row["auto_excluded"] = 1
+                            gm_row["excluded_until"] = now + excl_sec
+            except Exception:
+                pass
+
             live_cands: List[Tuple[str, str]] = []
             excl_fb: List[Tuple[str, str]] = []
             for g in all_vals:

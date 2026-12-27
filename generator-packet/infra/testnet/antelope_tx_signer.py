@@ -18,7 +18,7 @@ from ecdsa.util import sigdecode_string, sigencode_string
 SECP256K1_ORDER = SECP256k1.order
 SECP256K1_P = SECP256k1.curve.p()
 SECP256K1_G = SECP256k1.generator
-CANONICAL_CHAIN_ID = "225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296"  # reborn hybrid testnet (2026-12-17 rebirth — replaces frozen GCP chain 5060404656ad)
+CANONICAL_CHAIN_ID = "225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe21c3296"  # Quantelope Catalysis Public Testnet
 
 
 def sha256d(data: bytes) -> bytes:
@@ -28,10 +28,10 @@ def sha256d(data: bytes) -> bytes:
 def ripemd160(data: bytes) -> bytes:
     try:
         return hashlib.new("ripemd160", data).digest()
-    except ValueError:
-        from security.entropy_verifier.qcicada_sig import ripemd160 as pure_ripemd160
+    except (ValueError, TypeError):
+        from infra.testnet.ripemd160 import ripemd160_pure
 
-        return pure_ripemd160(data)
+        return ripemd160_pure(data)
 
 
 def decode_wif_k1(wif: str) -> bytes:
