@@ -106,3 +106,25 @@ validator account's hybrid `K1 + ML-DSA-65` `@active` authority:
      rotates enrolled guardians deterministically per ticket via `SP8DE_GUARD_COMM_V1`
      into `qrandom.para::tktcommittee`, distributing the `10%` `QRC` guardian waterfall
      pro-rata by `guardmeta.epoch_acks`.
+
+### 3. Phase 1 Guardian Trust Model & Federated-Recovery Roadmap
+
+- **Phase 1 Custody Disclosure:** During Phase 1 public testnet onboarding, the SP8DE
+  Foundation operates `5` of the `7` active bonded guardians (`qntvalguard1..5`) and
+  co-custodies their `ML-KEM-768` decapsulation seeds in a single Foundation recovery watcher
+  instance to guarantee non-blocking `recovticket` fallback if a generator disconnects after
+  `assignbeacon`. External guardians generate and retain their own keys locally (`0600`) and
+  never share them with the Foundation.
+- **Security Boundary:** Hardware `QCicada` `0x51` P-256 origin signatures and pre-draw
+  `seed_commit = SHA256(seed)` commitments are enforced cryptographically on-chain (no
+  guardian combination can forge or alter a ticket's output), whereas **pre-draw secrecy**
+  against the Foundation assumes Foundation honesty in Phase 1 until external operators hold
+  a supermajority of committee slots and recovery is federated.
+- **Federated-Recovery Roadmap (Phase 2 / Pre-Mainnet):**
+  1. Onboard `>= 3` independent external guardian operator groups so `max_per_operator_group < t = 3`
+     strictly prevents any single operator (including the Foundation) from holding `t` shares
+     in any `n = 5` ticket committee.
+  2. Transition `recovticket` from single-watcher multi-share submission to federated
+     post-deadline partial-share publication, where each independent guardian node decrypts
+     and submits only its own Shamir share after `reveal_deadline` expires, eliminating any
+     multi-key recovery custody host.

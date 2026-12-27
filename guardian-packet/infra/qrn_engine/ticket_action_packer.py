@@ -20,6 +20,7 @@ any deployment. Struct definitions from the live on-chain ABI of qrandom.para:
 from __future__ import annotations
 
 import hashlib
+from typing import Sequence
 
 from infra.testnet.antelope_tx_signer import pack_name, pack_varuint32, pack_bytes
 
@@ -350,6 +351,24 @@ def pack_setguardcfg(d: dict) -> bytes:
     )
 
 
+def pack_setguardcfg2(d: dict) -> bytes:
+    """setguardcfg2: bool require_committee_hash, bool exclude_own_group, uint32 max_exclusion_cooldown_sec."""
+    return (
+        bytes([1 if d.get("require_committee_hash", False) else 0])
+        + bytes([1 if d.get("exclude_own_group", True) else 0])
+        + int(d["max_exclusion_cooldown_sec"]).to_bytes(4, "little")
+    )
+
+
+def committee_hash_for(committee: Sequence[str]) -> bytes:
+    """Compute 32-byte `SP8DE_TKT_COMM_HASH_V1` digest matching C++ `compute_committee_hash`."""
+    sorted_packed = sorted(
+        (pack_name(str(g)) for g in committee),
+        key=lambda b: int.from_bytes(b, "little"),
+    )
+    return hashlib.sha256(b"SP8DE_TKT_COMM_HASH_V1" + b"".join(sorted_packed)).digest()
+
+
 def pack_setguardgrp(d: dict) -> bytes:
     """setguardgrp: name caller, name guardian, name operator_group_id, bool active."""
     return (
@@ -402,6 +421,10 @@ def select_ticket_committee_py(
     threshold_t: int = 3,
     committee_size_n: int = 5,
     max_per_operator_group: int = 2,
+    use_v2: bool = False,
+    next_ticket_seq: int = 0,
+    generator_group: str = "",
+    exclude_own_group: bool = True,
 ) -> list:
     """Exact deterministic Python mirror of `qrandom_paradice_contract::select_ticket_committee`.
 
@@ -429,13 +452,15 @@ def select_ticket_committee_py(
         return sorted((g for g, _ in pool), key=_name_u64)
 
     gen_u64 = _name_u64(generator)
+    seed_tag = b"SP8DE_GUARD_COMM_V2" if use_v2 else b"SP8DE_GUARD_COMM_V1"
+    seed_seq = int(next_ticket_seq) if use_v2 else int(seq_num)
     preimage = (
-        b"SP8DE_GUARD_COMM_V1"
+        seed_tag
         + chain_id_32b
         + int(current_epoch_id).to_bytes(8, "little")
         + gen_u64.to_bytes(8, "little")
         + int(chip_id).to_bytes(8, "little")
-        + int(seq_num).to_bytes(8, "little")
+        + seed_seq.to_bytes(8, "little")
     )
     sel_seed = hashlib.sha256(preimage).digest()
     grp_cap = max(1, int(max_per_operator_group))
@@ -444,21 +469,48 @@ def select_ticket_committee_py(
     deferred: list = []
     step = 0
 
-    while len(selected) < target_n and pool:
-        idx = _sample_unbiased_index_u64(sel_seed, step, len(pool))
-        step += 1
-        g, grp = pool.pop(idx)
-        if tallies.get(grp, 0) < grp_cap:
-            tallies[grp] = tallies.get(grp, 0) + 1
-            selected.append(g)
-        else:
-            deferred.append((g, grp))
+    if use_v2 and exclude_own_group:
+        gen_grp = str(generator_group or generator)
+        other_grp_pool = [(g, grp) for g, grp in pool if grp != gen_grp]
+        own_grp_pool = [(g, grp) for g, grp in pool if grp == gen_grp]
 
-    while len(selected) < target_n and deferred:
-        idx = _sample_unbiased_index_u64(sel_seed, step, len(deferred))
-        step += 1
-        g, _grp = deferred.pop(idx)
-        selected.append(g)
+        while len(selected) < target_n and other_grp_pool:
+            idx = _sample_unbiased_index_u64(sel_seed, step, len(other_grp_pool))
+            step += 1
+            g, grp = other_grp_pool.pop(idx)
+            if tallies.get(grp, 0) < grp_cap:
+                tallies[grp] = tallies.get(grp, 0) + 1
+                selected.append(g)
+            else:
+                deferred.append((g, grp))
+
+        while len(selected) < target_n and deferred:
+            idx = _sample_unbiased_index_u64(sel_seed, step, len(deferred))
+            step += 1
+            g, _grp = deferred.pop(idx)
+            selected.append(g)
+
+        while len(selected) < target_n and own_grp_pool:
+            idx = _sample_unbiased_index_u64(sel_seed, step, len(own_grp_pool))
+            step += 1
+            g, _grp = own_grp_pool.pop(idx)
+            selected.append(g)
+    else:
+        while len(selected) < target_n and pool:
+            idx = _sample_unbiased_index_u64(sel_seed, step, len(pool))
+            step += 1
+            g, grp = pool.pop(idx)
+            if tallies.get(grp, 0) < grp_cap:
+                tallies[grp] = tallies.get(grp, 0) + 1
+                selected.append(g)
+            else:
+                deferred.append((g, grp))
+
+        while len(selected) < target_n and deferred:
+            idx = _sample_unbiased_index_u64(sel_seed, step, len(deferred))
+            step += 1
+            g, _grp = deferred.pop(idx)
+            selected.append(g)
 
     return sorted(selected, key=_name_u64)
 
@@ -515,6 +567,12 @@ def pack_committkt4(d: dict) -> bytes:
     out += pack_signature(str(attest_sig))
     out += pack_signature(str(d["hw_sig_r1"]))
     return out
+
+
+def pack_committkt5(d: dict) -> bytes:
+    """committkt5 (`qrandom_paradice.abi` 11-field V4 ticket commit with committee_hash):
+    committkt4 fields || checksum256 committee_hash."""
+    return pack_committkt4(d) + _exact_bytes(d["committee_hash"], 32, "committee_hash")
 
 
 def pack_revealtkt2(d: dict) -> bytes:

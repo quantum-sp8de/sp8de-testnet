@@ -219,6 +219,7 @@ class DirectRpcChainBackend:
         self.scan_pages = int(scan_pages)
         self.scan_page_size = int(scan_page_size)
         self._chain_id_cache: bytes = b""
+        self._committkt5_supported_cache: Optional[Tuple[float, bool]] = None
         self.last_push_block_num: int = 0
         self.last_seen_head_block_num: int = 0
         # None means the fail-closed canonical-production default inside push_hybrid; an
@@ -263,17 +264,19 @@ class DirectRpcChainBackend:
         # too serializes locally.
         from infra.qrn_engine.ticket_action_packer import (
             pack_committicket, pack_revealticket, pack_revealtkt2, pack_ackticket, pack_assignbeacon, pack_prune,
-            pack_pruneqc51, pack_committicket3, pack_committkt3, pack_committkt4, pack_submitbatch3,
+            pack_pruneqc51, pack_committicket3, pack_committkt3, pack_committkt4, pack_committkt5, pack_submitbatch3,
             pack_setvalkey, pack_recovticket, pack_claimreward,
             pack_drawjackpot, pack_syncbpstats, pack_distribute, pack_openvault,
             pack_reqbeacon, pack_fulfillreq, pack_cancelreq, pack_setspaxgate, pack_prunebpstkr,
-            pack_setbpgate, pack_syncbpstats2, pack_setguardcfg, pack_setguardgrp, pack_guardhb, pack_sweepguardlv,
+            pack_setbpgate, pack_syncbpstats2, pack_setguardcfg, pack_setguardcfg2, pack_setguardgrp,
+            pack_guardhb, pack_sweepguardlv,
         )
         packer = {
             "committicket": pack_committicket,
             "committicket3": pack_committicket3,
             "committkt3": pack_committkt3,
             "committkt4": pack_committkt4,
+            "committkt5": pack_committkt5,
             "setvalkey": pack_setvalkey,
             "revealticket": pack_revealticket,
             "revealtkt2": pack_revealtkt2,
@@ -295,6 +298,7 @@ class DirectRpcChainBackend:
             "setspaxgate": pack_setspaxgate,
             "setbpgate": pack_setbpgate,
             "setguardcfg": pack_setguardcfg,
+            "setguardcfg2": pack_setguardcfg2,
             "setguardgrp": pack_setguardgrp,
             "guardhb": pack_guardhb,
             "sweepguardlv": pack_sweepguardlv,
@@ -521,6 +525,26 @@ class DirectRpcChainBackend:
 
     def push_committkt4(self, generator: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
         return self._push_action("committkt4", action_data, generator)
+
+    def supports_committkt5(self) -> bool:
+        """Cached 60s check reading `/v1/chain/get_abi` for `self.contract` and verifying `committkt5` is deployed."""
+        now_mono = time.monotonic()
+        cached = getattr(self, "_committkt5_supported_cache", None)
+        if cached is not None and (now_mono - cached[0]) < 60.0:
+            return cached[1]
+        supported = False
+        try:
+            resp = self._post("/v1/chain/get_abi", {"account_name": self.contract}, timeout=10.0)
+            abi = (resp or {}).get("abi") or {}
+            actions = abi.get("actions") or []
+            supported = any(str((a or {}).get("name") or "") == "committkt5" for a in actions)
+        except Exception:
+            supported = False
+        self._committkt5_supported_cache = (now_mono, supported)
+        return supported
+
+    def push_committkt5(self, generator: str, action_data: Dict[str, Any]) -> Tuple[bool, str]:
+        return self._push_action("committkt5", action_data, generator)
 
     def push_setvalkey(self, producer: str, mlkem_ek: bytes) -> Tuple[bool, str]:
         return self._push_action("setvalkey", {"producer": producer, "mlkem_ek": bytes(mlkem_ek).hex()}, producer)
@@ -797,14 +821,35 @@ class DirectRpcChainBackend:
             return None
         return None
 
-    def select_ticket_committee_for_commit(self, generator: str, chip_id: int, seq_num: int) -> List[str]:
+    def select_ticket_committee_for_commit(
+        self,
+        generator: str,
+        chip_id: int,
+        seq_num: int,
+        *,
+        use_v2: Optional[bool] = None,
+    ) -> List[str]:
         """Compute deterministic per-ticket `(n=5, t=3)` guardian committee matching `qrandom.para`."""
+        def _abi_bool(val: Any, default: bool) -> bool:
+            if val is None:
+                return default
+            if isinstance(val, bool):
+                return val
+            if isinstance(val, str):
+                s = val.strip().lower()
+                if not s:
+                    return default
+                return s not in ("0", "false", "no")
+            return bool(int(val))
+
         all_vals = self.list_validators()
         if len(all_vals) <= 5:
             return all_vals
         try:
             from infra.qrn_engine.ticket_action_packer import select_ticket_committee_py
             from infra.qrn_engine.recovery_watch_service import parse_deadline
+
+            eff_v2 = self.supports_committkt5() if use_v2 is None else bool(use_v2)
 
             cfg_rows = self._table("config", limit=1)
             cfg = cfg_rows[0] if cfg_rows else {}
@@ -813,16 +858,41 @@ class DirectRpcChainBackend:
 
             gcfg_rows = self._table("guardcfg", limit=1)
             gcfg = gcfg_rows[0] if gcfg_rows else {}
-            if gcfg and not bool(int(gcfg.get("enable_rotating_committees", 1))):
+            if gcfg and not _abi_bool(gcfg.get("enable_rotating_committees"), True):
                 return all_vals
             committee_size_n = int(gcfg.get("committee_size_n", 5) or 5)
             max_per_group = int(gcfg.get("max_per_operator_group", 2) or 2)
+            target_n = max(2 * threshold_t - 1, committee_size_n)
+
+            gcfg2: Dict[str, Any] = {}
+            try:
+                gcfg2_rows = self._table("guardcfg2", limit=1)
+                gcfg2 = gcfg2_rows[0] if gcfg2_rows else {}
+            except Exception:
+                gcfg2 = {}
+            excl_own = _abi_bool(gcfg2.get("exclude_own_group"), True)
+            max_excl_sec = int(gcfg2.get("max_exclusion_cooldown_sec", 7200) or 7200)
+
+            next_ticket_seq = 1
+            gen_grp = generator
+            if eff_v2:
+                try:
+                    gm_gen_rows = self._table("genmeta", limit=200, lower=generator, upper=generator)
+                    for gr in gm_gen_rows:
+                        if str(gr.get("owner") or "") == generator:
+                            next_ticket_seq = int(gr.get("last_ticket_seq", 0) or 0) + 1
+                            raw_grp = str(gr.get("operator_group_id") or "").strip()
+                            gen_grp = raw_grp if raw_grp else generator
+                            break
+                except Exception:
+                    pass
 
             vkeys = {str(r.get("producer", "")) for r in self._table("valkeys", limit=100) if r.get("producer")}
+            require_vkey = len(vkeys) >= target_n
             gmeta = {str(r.get("guardian", "")): r for r in self._table("guardmeta", limit=100) if r.get("guardian")}
             sgate_rows = self._table("spaxgate", limit=1)
             sgate = sgate_rows[0] if sgate_rows else {}
-            enforce_bond = bool(int(sgate.get("enforce_guardian_spax_bond", 0) or 0))
+            enforce_bond = _abi_bool(sgate.get("enforce_guardian_spax_bond"), False)
             min_bond = int(sgate.get("min_guardian_spax_units", 0) or 0)
 
             l1_bonds: Dict[str, int] = {}
@@ -843,10 +913,21 @@ class DirectRpcChainBackend:
             now = self.now_sec()
             # Project any pending expired PENDING_VERIFY tickets (up to 8, matching on-chain
             # `tally_expired_pending_committees_internal(cfg, now, 8U)` executed on the first line
-            # of `committkt3`/`committkt4`) so off-chain share encryption always matches the exact
-            # post-sweep `guardmeta` committee computed on-chain across exclusion boundaries.
+            # of `committkt3`/`committkt4`/`committkt5`) so off-chain share encryption always matches
+            # the exact post-sweep `guardmeta` committee computed on-chain across exclusion boundaries.
             miss_cap = max(1, int(gcfg.get("miss_exclude_threshold", 3) or 3))
             excl_sec = int(gcfg.get("exclusion_cooldown_sec", 300) or 300)
+
+            def _scaled_cooldown_sec(consecutive_misses: int) -> int:
+                excess = max(0, int(consecutive_misses) - miss_cap)
+                if excess >= 9:
+                    scaled = min(max_excl_sec, 24 * excl_sec)
+                elif excess >= 3:
+                    scaled = min(max_excl_sec, 6 * excl_sec)
+                else:
+                    scaled = excl_sec
+                return min(604800, scaled)
+
             gmeta = {k: dict(v) for k, v in gmeta.items()}
             try:
                 pend_rows = self.list_pending_tickets()
@@ -860,7 +941,7 @@ class DirectRpcChainBackend:
                 for pr in expired_pend:
                     tid_p = int(pr.get("ticket_id", 0) or 0)
                     tc_rows = self._table("tktcommittee", limit=1, lower=tid_p, upper=tid_p)
-                    if not tc_rows or bool(int(tc_rows[0].get("misses_tallied", 0) or 0)):
+                    if not tc_rows or _abi_bool(tc_rows[0].get("misses_tallied"), False):
                         continue
                     acked_set = {str(a) for a in (pr.get("acked_guardians") or pr.get("guardian_acks") or [])}
                     for cg in (tc_rows[0].get("committee") or []):
@@ -874,15 +955,16 @@ class DirectRpcChainBackend:
                         cur_m = min(255, int(gm_row.get("consecutive_missed_acks", 0) or 0) + 1)
                         gm_row["consecutive_missed_acks"] = cur_m
                         if cur_m >= miss_cap:
+                            cd_sec = _scaled_cooldown_sec(cur_m)
                             gm_row["auto_excluded"] = 1
-                            gm_row["excluded_until"] = now + excl_sec
+                            gm_row["excluded_until"] = max(parse_deadline(gm_row.get("excluded_until")), now + cd_sec)
             except Exception:
                 pass
 
             live_cands: List[Tuple[str, str]] = []
             excl_fb: List[Tuple[str, str]] = []
             for g in all_vals:
-                if vkeys and g not in vkeys:
+                if require_vkey and g not in vkeys:
                     continue
                 if enforce_bond and min_bond > 0 and g not in (str(cfg.get("admin_account", "")), str(cfg.get("verifier_account", "")), self.contract):
                     tot_b = l1_bonds.get(g, 0)
@@ -900,10 +982,10 @@ class DirectRpcChainBackend:
                     if tot_b < min_bond:
                         continue
                 gm = gmeta.get(g) or {}
-                if gm and not bool(int(gm.get("active", 1))):
+                if gm and not _abi_bool(gm.get("active"), True):
                     continue
                 grp = str(gm.get("operator_group_id") or g)
-                is_excl = bool(int(gm.get("auto_excluded", 0))) and now < parse_deadline(gm.get("excluded_until"))
+                is_excl = _abi_bool(gm.get("auto_excluded"), False) and now < parse_deadline(gm.get("excluded_until"))
                 if not is_excl:
                     live_cands.append((g, grp))
                 else:
@@ -920,6 +1002,10 @@ class DirectRpcChainBackend:
                 threshold_t=threshold_t,
                 committee_size_n=committee_size_n,
                 max_per_operator_group=max_per_group,
+                use_v2=eff_v2,
+                next_ticket_seq=next_ticket_seq,
+                generator_group=gen_grp,
+                exclude_own_group=excl_own,
             )
         except Exception as exc:
             log.warning("select_ticket_committee_for_commit fallback to full validators list: %s", exc)

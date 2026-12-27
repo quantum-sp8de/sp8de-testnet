@@ -862,35 +862,46 @@ class MergedQrngDaemon:
 
     def run(self) -> None:
         log.info("merged daemon loop starting")
-        while not self._stop:
-            try:
-                self.ticket_svc.tick()
-            except SERIAL_DROP_EXCEPTIONS:
-                log.critical("USB serial port lost during ticket duty — exiting (code 3) for supervisor restart", exc_info=True)
-                raise SystemExit(3)
-            except Exception:
-                log.exception("ticket tick error — daemon continues")
-            if getattr(self, "enable_randpool", True):
+        cfg = getattr(self, "cfg", None) or {}
+        enable_watcher = bool(cfg.get("enable_fast_reveal_watcher", True))
+        watcher_poll_sec = float(cfg.get("fast_reveal_poll_sec", 1.2))
+        start_watcher = getattr(self.ticket_svc, "start_fast_reveal_watcher", None)
+        stop_watcher = getattr(self.ticket_svc, "stop_fast_reveal_watcher", None)
+        if enable_watcher and callable(start_watcher):
+            start_watcher(interval_sec=watcher_poll_sec)
+        try:
+            while not self._stop:
                 try:
-                    now_wall = time.monotonic()
-                    if (now_wall - self.last_pool_refresh_wall) >= self.pool_refresh_sec:
-                        try:
-                            self.pool_state = self._fetch_pool_state_failover() or {}
-                        except Exception as pool_exc:
-                            log.warning("pool_state refresh failed across RPC pool: %s", str(pool_exc)[:160])
-                        self.last_pool_refresh_wall = now_wall
-                    if self.submitbatch_due():
-                        self.push_batch()
+                    self.ticket_svc.tick()
                 except SERIAL_DROP_EXCEPTIONS:
-                    log.critical("USB serial port lost during submitbatch duty — exiting (code 3) for supervisor restart", exc_info=True)
+                    log.critical("USB serial port lost during ticket duty — exiting (code 3) for supervisor restart", exc_info=True)
                     raise SystemExit(3)
                 except Exception:
-                    log.exception("submitbatch duty error — daemon continues")
-            try:
-                self._maybe_auto_claimreward()
-            except Exception:
-                log.exception("auto-claimreward check error — daemon continues")
-            time.sleep(self.loop_sleep_sec + (secrets.randbelow(250) / 1000.0))
+                    log.exception("ticket tick error — daemon continues")
+                if getattr(self, "enable_randpool", True):
+                    try:
+                        now_wall = time.monotonic()
+                        if (now_wall - self.last_pool_refresh_wall) >= self.pool_refresh_sec:
+                            try:
+                                self.pool_state = self._fetch_pool_state_failover() or {}
+                            except Exception as pool_exc:
+                                log.warning("pool_state refresh failed across RPC pool: %s", str(pool_exc)[:160])
+                            self.last_pool_refresh_wall = now_wall
+                        if self.submitbatch_due():
+                            self.push_batch()
+                    except SERIAL_DROP_EXCEPTIONS:
+                        log.critical("USB serial port lost during submitbatch duty — exiting (code 3) for supervisor restart", exc_info=True)
+                        raise SystemExit(3)
+                    except Exception:
+                        log.exception("submitbatch duty error — daemon continues")
+                try:
+                    self._maybe_auto_claimreward()
+                except Exception:
+                    log.exception("auto-claimreward check error — daemon continues")
+                time.sleep(self.loop_sleep_sec + (secrets.randbelow(250) / 1000.0))
+        finally:
+            if callable(stop_watcher):
+                stop_watcher()
 
 
 def main() -> int:

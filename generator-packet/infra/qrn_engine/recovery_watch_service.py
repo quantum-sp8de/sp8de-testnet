@@ -31,7 +31,8 @@ Config json (same shape as the other fleet services):
   {
     "rpc_url": "http://127.0.0.1:8899",
     "contract_account": "qrandom.para",
-    "submitter_account": "qntcrank1111",
+    "submitter_account": "qntvalguard1",       # MUST be a registered validator AND an active
+                                                  # bonded guardian (recovticket enforces both)
     "keosd_url": "http://127.0.0.1:8901", "k1_pubkey": "EOS...",
     "pq_seed_file": "/secrets/validators/pqseeds/qntcrank1111.seed",
     "guardian_seed_dir": "/secrets/validators/pqseeds",
@@ -358,9 +359,28 @@ class RecoveryWatchService:
 
     # ------------------------------------------------------------------ loop
 
+    def submitter_preflight(self) -> bool:
+        """`recovticket` requires the submitter to be in `validators` (and a bonded guardian).
+        A non-validator submitter fails every push silently and halts beacon supply on the
+        first missed reveal (proven live 2026-12-27: 1,576 rejections, 71-min beacon stall)."""
+        try:
+            vals = set(self._validators_order())
+        except Exception as exc:
+            log.warning("submitter preflight skipped (validators read failed: %s)", exc)
+            return True
+        if self.cfg.submitter_account not in vals:
+            log.critical(
+                "RECOVERY DISABLED: submitter %s is not a registered validator/bonded guardian; "
+                "every recovticket will be rejected and beacons will stall on the first missed reveal",
+                self.cfg.submitter_account,
+            )
+            return False
+        return True
+
     def run_forever(self) -> None:
         log.info("recovery watch up: submitter=%s poll=%.0fs scan_depth=%d",
                  self.cfg.submitter_account, self.cfg.poll_interval, self.cfg.scan_depth)
+        self.submitter_preflight()
         while True:
             try:
                 cands = self._scan_candidates()

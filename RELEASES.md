@@ -5,7 +5,24 @@ Canonical `chain_id`: `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe
 Public RPC: <https://rpc-testnet.sp8de.com>
 Public Explorer & Live Contract Audit: <https://explorer-testnet.sp8de.com> (`/api/v2/contracts-audit`)
 
-Every SP8DE-compiled contract below builds deterministically from `contracts/` via `zig 0.14.0` (`wasm32-freestanding -std=c++17 -O2 -fno-exceptions -fno-rtti -Wl,--no-entry -Wl,--export=apply`) to the **exact** live `/v1/chain/get_code_hash` SHA-256 digest on-chain (`14/14` deployed accounts).
+Each SP8DE-compiled contract below builds deterministically from `contracts/` via `zig 0.14.0` (`wasm32-freestanding -std=c++17 -O2 -fno-exceptions -fno-rtti -Wl,--no-entry -Wl,--export=apply`) to the **exact** live `/v1/chain/get_code_hash` SHA-256 digest on-chain (`14/14` deployed accounts).
+
+---
+
+## Pending Cutover (Rehearsed `--network none` `14/14` Green — Awaiting Operator Cutover Window)
+
+> **Status:** Compiled and verified against full live Chainbase state in `--network none` isolation (`qrandom_paradice.wasm` = `531,645 B`, candidate `sha256 = 8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85`, `89` actions / `51` tables). **Live on-chain `qrandom.para` remains `6566baa0b3ff0dfe8e3b0e71d941bec8b7a30ccb8bcac4f378cbf8e8ab6fb1cc` until the scheduled cutover.** Un-upgraded external `committkt4` generators continue operating without interruption (`guardcfg2.require_committee_hash = false` by default), while upgraded `generator-packet` daemons auto-detect `committkt5` via `/v1/chain/get_abi`.
+
+1. **Pre-Commit Committee Binding (`committkt5` + `committee_hash`, `#12`):**
+   - Adds `committkt5` (`committkt4` fields + `checksum256 committee_hash = SHA256("SP8DE_TKT_COMM_HASH_V1" || LE64(g_0) || ... || LE64(g_{n-1}))` over the canonical `uint64`-sorted committee). After running the pre-commit expiry sweep, `qrandom.para` recomputes the expected committee and rejects any stale off-chain view atomically (`"committkt5 committee_hash mismatch — refresh guardmeta and retry"`), eliminating unverifiable-share tickets across exclusion boundaries.
+2. **Non-Skippable `SP8DE_GUARD_COMM_V2` Seed & Own-Group Guardian Exclusion (`#12`):**
+   - `committkt5` derives its `La Fortuna` guardian committee seed from `genmeta[generator].last_ticket_seq + 1` under `"SP8DE_GUARD_COMM_V2"` (preventing caller `seq_num` skipping from steering committees) and skips guardians sharing the generator's `operator_group_id` whenever `>= n` live guardians exist outside that group (`guardcfg2.exclude_own_group = true`).
+3. **Non-Resetting `guardhb` Miss Counter & Escalating Repeat-Exclusion Cooldown (`#12`):**
+   - `guardhb` clears `auto_excluded` / `excluded_until` on reconnect without zeroing `consecutive_missed_acks` (only a verified `ackticket` resets `consecutive_missed_acks = 0`), and scales repeat exclusion cooldowns (`1x = 300 s` -> `6x = 1,800 s` -> `min(max_exclusion_cooldown_sec, 24x) = 7,200 s`).
+4. **Validator Own-Bond Pool Weighting & `30%` Default Commission (`distribute`, `#16`):**
+   - Counts a validator's own `eosio::voters[bp].staked` weight directly inside its `45%` BP pool split (`100%` direct to `bp_account`, `0%` commission leak to external backers) so `commission_bps` applies strictly to external `bp_stake:<bp>` backers, and updates `DEFAULT_BP_COMMISSION_BPS` for new producer rows to `3000` (`30%`).
+5. **Off-Chain Fast Reveal Watcher (`generator-packet`):**
+   - Adds a dedicated `1.2 s` thread-safe background reveal watcher (`start_fast_reveal_watcher`, zero USB serial port access), near-deadline (`<= 8 s`) `REVEAL_RECHECK_HOLD_SEC` bypass for dropped P2P transactions, and `p50` / `p99` reveal latency telemetry.
 
 ---
 

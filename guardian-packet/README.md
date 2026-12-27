@@ -72,3 +72,31 @@ committee per ticket via `SP8DE_GUARD_COMM_V1` (`t = 3` recovery threshold,
 `qrandom.para::tktcommittee` and auto-excluding unresponsive guardians after `3` consecutive
 missed `30 s` ack windows (`qrandom.para::guardhb(yourguard111)` clears exclusion immediately
 on recovery).
+
+## Phase 1 Trust Model & Custody Disclosure (`B3`)
+
+- **Current Phase 1 Guardian Custody:** On the Phase 1 public testnet (`7` active bonded
+  guardians across `2` operator groups, per-ticket committee `n = 5`, recovery threshold
+  `t = 3`), the SP8DE Foundation operates `5` of the `7` guardians (`qntvalguard1..5`) and
+  holds their `ML-KEM-768` decapsulation seeds inside one Foundation recovery service so
+  `recovticket` liveness remains uninterrupted while external guardian operators onboard.
+- **What Is Cryptographically Enforced vs Trust-Assumed in Phase 1:**
+  - **Cryptographically enforced today (zero trust in guardians or Foundation):** Hardware
+    `QCicada` `0x51` P-256 frame authenticity (`hwbatches` + `reggenhw2`), immutable ticket
+    `seed_commit = SHA256(seed)` integrity (neither guardians nor the Foundation can bias or
+    substitute a ticket's committed output), and post-draw `La Fortuna` ticket/beacon
+    verification.
+  - **Phase 1 trust assumption (pre-draw secrecy):** Because the Foundation currently holds
+    `5 >= t = 3` guardian keys in one recovery service (and while only `2` operator groups
+    are active, a `5`-slot committee includes `3` Foundation + `2` external guardians),
+    **pre-draw ticket secrecy assumes Foundation honesty during Phase 1**.
+- **Phase 2 Federated-Recovery Roadmap (Pre-Mainnet Exit Criteria):**
+  1. **Independent Operator Quorum (`>= 3` Distinct Guardian Groups):** Expand active external
+     guardian groups to `>= 3` independent operators so `max_per_operator_group = 2 < t = 3`
+     (tightening to `1` as group count grows) guarantees no single entity or Foundation host
+     is assigned `>= t` shares on any ticket.
+  2. **Per-Guardian Post-Deadline Share Relay (Zero Shared Key Custody):** Replace the
+     single-host recovery watcher with federated post-deadline partial-share submission: each
+     guardian node holds **only its own** `ML-KEM-768` key and releases its single verified
+     Shamir share only after `status == COMMITTED` and `now > reveal_deadline`, allowing any
+     `t = 3` independent guardians to complete `recovticket` without ever co-locating keys.
