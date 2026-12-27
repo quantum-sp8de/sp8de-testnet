@@ -7,10 +7,10 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
 ## What a Guardian Does
 
 1. **Pre-draw encrypted ticket verification (`guardian_ack_service.py`):**
-   Watches `qrandom.para::tickets` (`PENDING_VERIFY`), decapsulates its own `1,148-byte`
-   `ML-KEM-768` Shamir share locally, verifies the Feldman VSS share commitment against the
+   Watches `qrandom.para::tickets` (`PENDING_VERIFY`), decapsulates its own `1,148 / 1,212-byte`
+   `ML-KEM-768` Shamir share locally, verifies the share commitment against the
    ticket's `share_commitments`, and pushes `ackticket(guardian, ticket_id)` within the
-   `10 s` ack window. Plaintext entropy is **never** reconstructed pre-draw.
+   `30 s` ack window. Plaintext entropy is **never** reconstructed pre-draw.
 2. **Offline generator fallback recovery (`recovery_watch_service.py`):**
    If a selected `QCicada` generator drops offline after `assignbeacon`, `3`-of-`5`
    guardians publish their verified shares so `recovticket` completes the `La Fortuna`
@@ -21,7 +21,7 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
 
 ## Quickstart (Zero-Key-Visibility)
 
-1. **Install Python dependencies (Python 3.10+, Linux x86_64 or arm64):**
+1. **Install Python dependencies (Python `>= 3.10` [`3.10–3.15`], Linux `x86_64` or `aarch64` `glibc >= 2.25`; tested on Ubuntu 22.04 `3.10.12`, Ubuntu 24.04 `3.12`, Debian 13 `3.15`):**
    ```bash
    pip install -r requirements.txt
    ```

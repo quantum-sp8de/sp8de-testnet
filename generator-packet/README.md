@@ -21,7 +21,7 @@ on the SP8DE Quantelope Catalysis (`Catalysis 1.0s`) public testnet (chain id `2
 
 ## Requirements
 
-- Linux (x86-64 or aarch64) or Windows 10/11 with Python 3.10+
+- Linux (`x86_64` or `aarch64`, `glibc >= 2.25`) or Windows 10/11 with **Python `>= 3.10`** (`3.10–3.15`; actively developed & CI-tested on Python `3.10.12` Ubuntu 22.04, Python `3.12` Ubuntu 24.04 `x86_64`/`aarch64`, and verified through Python `3.15` Debian 13; pure-Python RIPEMD-160 included for OpenSSL 3 builds)
 - `pip install -r requirements.txt`
 - A QCicada stick, Batch-A OTP-locked (factory-provisioned), plugged into a USB port
 - Your 12-char EOSIO account, hybrid threshold-2 (K1 + ML-DSA-65) — both key files:
