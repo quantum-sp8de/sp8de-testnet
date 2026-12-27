@@ -400,10 +400,11 @@ class DirectRpcChainBackend:
         bnum = int(info.get("head_block_num") or 0)
         if bnum > self.last_seen_head_block_num:
             self.last_seen_head_block_num = bnum
-        head_time = str(info.get("head_block_time", ""))
+        head_time = str(info.get("head_block_time", "")).strip()
         from datetime import datetime, timezone
         try:
-            return int(datetime.fromisoformat(head_time.replace("Z", "+00:00")).timestamp())
+            core = head_time.rstrip("Z").split("+", 1)[0].split(".", 1)[0]
+            return int(datetime.strptime(core, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp())
         except Exception:
             return int(time.time())
 

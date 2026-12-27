@@ -268,9 +268,14 @@ class GuardianAckService:
         # Production always uses the validators-table ordinal position.
         self._index_override = committee_share_index_map or {}
         self._last_hb_check_wall: float = 0.0
+        # Armed once at boot and re-armed only after a real inclusion-confirmed decrypt+ack (`AckResult.ACKED`),
+        # so an online guardian with a broken ML-KEM key/decrypt cannot loop `guardhb` after re-exclusion (#12 §4).
+        self._hb_armed: bool = True
 
     def maybe_send_heartbeat(self, *, force: bool = False, check_interval_sec: float = 15.0) -> bool:
-        """Clear `auto_excluded` immediately via `qrandom.para::guardhb` when a guardian returns online."""
+        """Clear `auto_excluded` via `qrandom.para::guardhb` once per healthy decrypt+ack lifecycle."""
+        if not self._hb_armed:
+            return False
         get_gm = getattr(self.backend, "get_guardmeta", None)
         push_hb = getattr(self.backend, "push_guardhb", None)
         if not (callable(get_gm) and callable(push_hb)):
@@ -288,8 +293,9 @@ class GuardianAckService:
             if is_excl or (force and misses > 0):
                 ok, info = push_hb(self.identity.validator_account)
                 if ok:
+                    self._hb_armed = False
                     LOG.info(
-                        "guardhb cleared exclusion/misses for %s (auto_excluded=%s, missed=%d) tx=%s",
+                        "guardhb cleared exclusion/misses for %s (auto_excluded=%s, missed=%d; disarmed until next verified ack) tx=%s",
                         self.identity.validator_account,
                         is_excl,
                         misses,
@@ -485,6 +491,7 @@ class GuardianAckService:
             return AckOutcome(tid, AckResult.PUSH_FAILED, "push unconfirmed in state — will retry", committed_at_sec=committed_at)
 
         self._acked.add(tid)
+        self._hb_armed = True
         acked_at = self.backend.now_sec()
         return AckOutcome(
             tid, AckResult.ACKED, committed_at_sec=committed_at, acked_at_sec=acked_at,
