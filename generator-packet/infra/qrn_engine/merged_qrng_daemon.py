@@ -242,6 +242,18 @@ class MergedQrngDaemon:
         self.auto_claim_check_sec = max(60.0, float(cfg.get("auto_claim_check_sec", 600.0)))
         self.last_claim_check_wall = 0.0
 
+        # Auto Tier-1 probation self-heal (exchange #12, BJ1GH catch): when enable_randpool=false
+        # (encrypted-tickets-only), qrandom.para Tier-1 probation still requires >=200 clean frames
+        # (`probation_clean_frames`, incremented +16 only by `submitbatch3`, which burns the frame
+        # on-chain without inserting into `randpool`). Automatically emit `submitbatch3` only while
+        # `genmeta.tier == 1` needs frames (or final post-900s release trigger), then stop at `tier == 0`.
+        self.auto_probation_heal = bool(cfg.get("auto_probation_heal", True))
+        self.probation_check_sec = max(5.0, float(cfg.get("probation_check_sec", 30.0)))
+        self.probation_batch_interval_sec = max(1.0, float(cfg.get("probation_batch_interval_sec", 3.0)))
+        self.last_probation_check_wall = 0.0
+        self.last_probation_batch_wall = 0.0
+        self._in_probation_cached = False
+
         log.info(
             "merged daemon up: %s chip %s port %s — mode %s, seq hwm %s, stick pubkey %s, randpool %s",
             self.generator, self.chip_id, cfg["port"], self.attest_mode, chain_seq,
@@ -394,6 +406,25 @@ class MergedQrngDaemon:
                 "code": self.contract,
                 "scope": self.contract,
                 "table": "generators",
+                "lower_bound": self.generator,
+                "upper_bound": self.generator,
+                "limit": 1,
+            },
+            timeout_sec=10.0,
+        )
+        rows = (resp or {}).get("rows") or []
+        if rows and str(rows[0].get("owner", "")) == self.generator:
+            return rows[0]
+        return None
+
+    def _fetch_genmeta_row(self) -> Optional[dict]:
+        resp = self._rpc_json_request(
+            "/v1/chain/get_table_rows",
+            {
+                "json": True,
+                "code": self.contract,
+                "scope": self.contract,
+                "table": "genmeta",
                 "lower_bound": self.generator,
                 "upper_bound": self.generator,
                 "limit": 1,
@@ -858,6 +889,109 @@ class MergedQrngDaemon:
                 self.consecutive_pool_full += 1
             log.warning("submitbatch seq %s rejected: %s", seq, txt[:160])
 
+    def _push_probation_batch3(self) -> bool:
+        """Emit a single Mode-2 `submitbatch3` frame while in Tier-1 probation (regardless of
+        `enable_randpool` or `batch_version`). On-chain `qrandom.para::submitbatch3` burns the
+        frame at `tier == 1` (zero plaintext `randpool` insertion) and increments
+        `probation_clean_frames += 16`."""
+        assert self.stick_pubkey_64b is not None
+        frame_32b, sig_64b = self._read_frame()
+        from contextlib import nullcontext
+        from infra.devreg.hsm_signer import p256_pubkey_to_raw64
+        from infra.testnet.antelope_tx_signer import sign_and_push_submitbatch3
+        from infra.testnet.qrng_streamer import build_submitbatch3_action
+
+        rpc_lock = getattr(getattr(self, "ticket_svc", None), "_rpc_lock", None) or nullcontext()
+        with rpc_lock:
+            seq = self.seq.allocate()
+            enclave_pub64 = p256_pubkey_to_raw64(self.enclave_priv.public_key())
+            act = build_submitbatch3_action(
+                self.enclave_priv,
+                enclave_pub64,
+                self.generator,
+                frame_32b,
+                sig_64b,
+                seq,
+                stick_pubkey_64b=self.stick_pubkey_64b,
+                chain_id_hex=self.chain_id_hex,
+                health_gate=self.health_gate,
+            )
+            try:
+                self._call_rpc_with_failover(
+                    lambda ep: sign_and_push_submitbatch3(
+                        rpc_url=ep,
+                        key32=self.account_key32,
+                        action_dict=act,
+                        expire_seconds=120,
+                        timeout=30.0,
+                        ssl_context=getattr(self, "ssl_ctx", None),
+                        pq_signer=getattr(self, "_pq_signer", None),
+                    ),
+                    is_push=True,
+                )
+                self.last_probation_batch_wall = time.monotonic()
+                log.info("probation auto-heal: submitbatch3 seq %s pushed for %s", seq, self.generator)
+                for _ in range(5):
+                    time.sleep(0.5)
+                    self.seq.refresh(force=True)
+                    if self.seq._chain_hwm >= seq:
+                        break
+                return True
+            except SERIAL_DROP_EXCEPTIONS:
+                raise
+            except Exception as exc:
+                self.seq.note_rejection()
+                log.warning("probation auto-heal submitbatch3 seq %s rejected: %s", seq, str(exc)[:160])
+                return False
+
+    def _maybe_probation_heal(self) -> None:
+        if not getattr(self, "auto_probation_heal", True):
+            return
+        if getattr(self, "attest_mode", 1) != 2 or getattr(self, "stick_pubkey_64b", None) is None:
+            return
+        now_mono = time.monotonic()
+        in_prob = bool(getattr(self, "_in_probation_cached", False))
+        cadence = getattr(self, "probation_batch_interval_sec", 3.0) if in_prob else getattr(self, "probation_check_sec", 30.0)
+        if (now_mono - getattr(self, "last_probation_check_wall", 0.0)) < cadence:
+            return
+        self.last_probation_check_wall = now_mono
+
+        gm = self._fetch_genmeta_row()
+        if not gm:
+            return
+        tier = int(gm.get("tier", 0) or 0)
+        if tier != 1:
+            if in_prob:
+                log.info("probation exited (tier=%s) for %s — halting probation submitbatch3 frames", tier, self.generator)
+                self._in_probation_cached = False
+            return
+
+        if not in_prob:
+            log.warning(
+                "generator %s detected in Tier-1 probation (clean_frames=%s, ticket_cycles=%s, since=%s) — starting auto submitbatch3 recovery",
+                self.generator,
+                gm.get("probation_clean_frames"),
+                gm.get("probation_ticket_cycles"),
+                gm.get("probation_since"),
+            )
+        self._in_probation_cached = True
+        clean_frames = int(gm.get("probation_clean_frames", 0) or 0)
+        tkt_cycles = int(gm.get("probation_ticket_cycles", 0) or 0)
+        if clean_frames < 200:
+            self._push_probation_batch3()
+            return
+
+        # Once >=200 clean frames are accrued, avoid unnecessary transactions while waiting out
+        # the 900s minimum duration or 3 clean ticket cycles; once both are met, emit a single
+        # release-trigger submitbatch3 (paced >=15s) in case ticket_target_depth is full.
+        from infra.qrn_engine.recovery_watch_service import parse_deadline
+        prob_since = parse_deadline(gm.get("probation_since"))
+        backend = getattr(self, "_backend", None)
+        now_chain = int(backend.now_sec()) if (backend is not None and hasattr(backend, "now_sec")) else int(time.time())
+        if tkt_cycles >= 3 and prob_since > 0 and now_chain >= (prob_since + 900):
+            if (now_mono - getattr(self, "last_probation_batch_wall", 0.0)) >= 15.0:
+                self._push_probation_batch3()
+
     # ------------------------------------------------------------------ main loop
 
     def run(self) -> None:
@@ -894,6 +1028,13 @@ class MergedQrngDaemon:
                         raise SystemExit(3)
                     except Exception:
                         log.exception("submitbatch duty error — daemon continues")
+                try:
+                    self._maybe_probation_heal()
+                except SERIAL_DROP_EXCEPTIONS:
+                    log.critical("USB serial port lost during probation heal — exiting (code 3) for supervisor restart", exc_info=True)
+                    raise SystemExit(3)
+                except Exception:
+                    log.exception("probation auto-heal error — daemon continues")
                 try:
                     self._maybe_auto_claimreward()
                 except Exception:

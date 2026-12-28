@@ -11,7 +11,7 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ## Wave-2 `qrandom.para` Bundle — **LIVE Since `2026-12-28` (Block `1,820,859`)**
 
-> **Status:** **DEPLOYED.** Live on-chain `qrandom.para` `code_hash = 8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85` (`531,645 B`, `89` actions / `51` tables) since the zero-downtime in-place upgrade at chain block `1,820,859` on `2026-12-28` (`14/14` contracts verified unchanged otherwise). `guardcfg2` initialized to `{require_committee_hash = false, exclude_own_group = true, max_exclusion_cooldown_sec = 7200}`: un-upgraded external `committkt4` generators continue operating without interruption during the operator upgrade window, while upgraded `generator-packet` daemons auto-detect `committkt5` via `/v1/chain/get_abi`.
+> **Status:** **DEPLOYED.** Live on-chain `qrandom.para` `code_hash = 8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85` (`531,645 B`, `89` actions / `51` tables) since the zero-downtime in-place upgrade at chain block `1,820,859` on `2026-12-28` (`14/14` contracts verified unchanged otherwise). Following fleet migration to `committkt5`, `guardcfg2` is now locked to `{require_committee_hash = true, exclude_own_group = true, max_exclusion_cooldown_sec = 7200}` (`tx 8da7c1885031874886c009e0449920090191b3fcf8a46d3dcaa13fa9f22b8526`), retiring legacy `committkt4` without `committee_hash`.
 
 1. **Pre-Commit Committee Binding (`committkt5` + `committee_hash`, `#12`):**
    - Adds `committkt5` (`committkt4` fields + `checksum256 committee_hash = SHA256("SP8DE_TKT_COMM_HASH_V1" || LE64(g_0) || ... || LE64(g_{n-1}))` over the canonical `uint64`-sorted committee). After running the pre-commit expiry sweep, `qrandom.para` recomputes the expected committee and rejects any stale off-chain view atomically (`"committkt5 committee_hash mismatch — refresh guardmeta and retry"`), eliminating unverifiable-share tickets across exclusion boundaries.
@@ -21,8 +21,9 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
    - `guardhb` clears `auto_excluded` / `excluded_until` on reconnect without zeroing `consecutive_missed_acks` (only a verified `ackticket` resets `consecutive_missed_acks = 0`), and scales repeat exclusion cooldowns (`1x = 300 s` -> `6x = 1,800 s` -> `min(max_exclusion_cooldown_sec, 24x) = 7,200 s`).
 4. **Validator Own-Bond Pool Weighting & `30%` Default Commission (`distribute`, `#16`):**
    - Counts a validator's own `eosio::voters[bp].staked` weight directly inside its `45%` BP pool split (`100%` direct to `bp_account`, `0%` commission leak to external backers) so `commission_bps` applies strictly to external `bp_stake:<bp>` backers, and updates `DEFAULT_BP_COMMISSION_BPS` for new producer rows to `3000` (`30%`).
-5. **Off-Chain Fast Reveal Watcher (`generator-packet`):**
+5. **Off-Chain Fast Reveal Watcher, Explicit `V1`/`V2` Committee Pinning & Tier-1 Probation Auto-Heal (`generator-packet`, `#12`):**
    - Adds a dedicated `1.2 s` thread-safe background reveal watcher (`start_fast_reveal_watcher`, zero USB serial port access), near-deadline (`<= 8 s`) `REVEAL_RECHECK_HOLD_SEC` bypass for dropped P2P transactions, and `p50` / `p99` reveal latency telemetry.
+   - Pins explicit `use_v2=use_tkt5` on `select_ticket_committee_for_commit` (keeping non-`committkt5` callers on `SP8DE_GUARD_COMM_V1`), automatically emits `submitbatch3` liveness frames (`_maybe_probation_heal`, burned on-chain with zero `randpool` insertion) whenever `genmeta.tier == 1` even if `enable_randpool = false` and `batch_version = 2`, and sets `eos-vm-oc-enable = all` + `max-transaction-time = 500` in `node-bundle/config/config.ini`.
 
 ---
 

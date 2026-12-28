@@ -632,16 +632,15 @@ class GeneratorTicketService:
         sel_comm_fn = getattr(self.backend, "select_ticket_committee_for_commit", None)
         with self._rpc_lock:
             if (v4_mode or v3_mode) and callable(sel_comm_fn):
-                if use_tkt5:
-                    try:
-                        validators_ordered = sel_comm_fn(
-                            self.cfg.generator_account, self.cfg.chip_id, seq, use_v2=True
-                        )
-                    except TypeError:
-                        validators_ordered = sel_comm_fn(
-                            self.cfg.generator_account, self.cfg.chip_id, seq
-                        )
-                else:
+                # Only `committkt5` runs `SP8DE_GUARD_COMM_V2` (`use_v2=True`) on-chain;
+                # `committicket3`/`committkt3`/`committkt4` always run `SP8DE_GUARD_COMM_V1`
+                # (`use_v2=False`), so Mode-1 `v3` sticks MUST pass `use_v2=False` even after
+                # `supports_committkt5()` becomes True on-chain.
+                try:
+                    validators_ordered = sel_comm_fn(
+                        self.cfg.generator_account, self.cfg.chip_id, seq, use_v2=use_tkt5
+                    )
+                except TypeError:
                     validators_ordered = sel_comm_fn(
                         self.cfg.generator_account, self.cfg.chip_id, seq
                     )
