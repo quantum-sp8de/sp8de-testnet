@@ -68,16 +68,37 @@ def _load_k1_file32(path: pathlib.Path) -> bytes:
     return decode_wif_k1(wif_line)
 
 
-def _ensure_pq_lib_path() -> None:
-    """The fleet container's libquantelope_core.so rides the /qrn bind-mount (no image
-    rebuild needed); the bridge's own candidates don't cover that layout. An explicit
-    config/env override always wins — this only fills the gap."""
+def _ensure_pq_lib_path(packet_root: Optional[pathlib.Path] = None, machine: Optional[str] = None) -> None:
+    """Auto-discover bundled `lib/libquantelope_core-<arch>.so` inside standalone packets
+    (x86_64 & Raspberry Pi aarch64) before container `/qrn` or `/app` bind-mount paths.
+    An explicit `QUANTELOPE_CORE_LIB` environment override always wins."""
     import os
+    import platform
+
     if os.environ.get("QUANTELOPE_CORE_LIB"):
         return
-    for candidate in ("/qrn/lib/libquantelope_core.so", "/app/lib/libquantelope_core.so"):
-        if pathlib.Path(candidate).exists():
-            os.environ["QUANTELOPE_CORE_LIB"] = candidate
+    root = pathlib.Path(packet_root) if packet_root is not None else pathlib.Path(__file__).resolve().parents[2]
+    raw_arch = (machine if machine is not None else platform.machine()).strip().lower()
+    if raw_arch in ("arm64", "aarch64"):
+        arch = "aarch64"
+    elif raw_arch in ("amd64", "x86_64"):
+        arch = "x86_64"
+    else:
+        arch = raw_arch
+
+    candidates = []
+    if arch:
+        candidates.append(root / "lib" / f"libquantelope_core-{arch}.so")
+    candidates.extend(
+        [
+            root / "lib" / "libquantelope_core.so",
+            pathlib.Path("/qrn/lib/libquantelope_core.so"),
+            pathlib.Path("/app/lib/libquantelope_core.so"),
+        ]
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            os.environ["QUANTELOPE_CORE_LIB"] = str(candidate)
             return
 
 

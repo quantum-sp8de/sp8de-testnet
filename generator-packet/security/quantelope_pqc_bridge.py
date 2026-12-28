@@ -42,6 +42,17 @@ _LIB_CACHE: Optional[ctypes.CDLL] = None
 _DLL_DIR_HANDLES: List[object] = []
 
 
+def _normalized_arch() -> str:
+    import platform
+
+    raw = platform.machine().strip().lower()
+    if raw in ("arm64", "aarch64"):
+        return "aarch64"
+    if raw in ("amd64", "x86_64"):
+        return "x86_64"
+    return raw
+
+
 def _candidate_library_paths() -> List[pathlib.Path]:
     candidates: List[pathlib.Path] = []
     env_override = os.environ.get("QUANTELOPE_CORE_LIB", "").strip()
@@ -53,6 +64,7 @@ def _candidate_library_paths() -> List[pathlib.Path]:
         candidates.append(pathlib.Path(cpp_lib_dir) / "libquantelope_core.dll")
 
     here = pathlib.Path(__file__).resolve()
+    packet_root = here.parents[1]
     # sp8de-spring-devnet/sp8de-stack/security/quantelope_pqc_bridge.py -> parents[2] == sp8de-spring-devnet
     devnet_root = here.parents[2]
     if sys.platform == "win32":
@@ -65,8 +77,12 @@ def _candidate_library_paths() -> List[pathlib.Path]:
     elif sys.platform == "darwin":
         candidates.append(devnet_root / "build" / "quantelope_pqc_native" / "libquantelope_core.dylib")
     else:
+        arch = _normalized_arch()
+        if arch:
+            candidates.append(packet_root / "lib" / f"libquantelope_core-{arch}.so")
         candidates.extend(
             [
+                packet_root / "lib" / "libquantelope_core.so",
                 devnet_root / "build" / "quantelope_pqc_native" / "libquantelope_core.so",
                 pathlib.Path("/opt/sp8de/lib/libquantelope_core.so"),
                 pathlib.Path("/usr/lib/libquantelope_core.so"),

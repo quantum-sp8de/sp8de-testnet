@@ -21,7 +21,7 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
 
 ## Quickstart (Zero-Key-Visibility)
 
-1. **Install Python dependencies (Python `>= 3.10` [`3.10–3.15`], Linux `x86_64` or `aarch64` `glibc >= 2.25`; tested on Ubuntu 22.04 `3.10.12`, Ubuntu 24.04 `3.12`, Debian 13 `3.15`):**
+1. **Install Python dependencies (Python `>= 3.10` [`3.10–3.15`], Linux `x86_64` or Raspberry Pi `aarch64` `glibc >= 2.25`; verified across Ubuntu 22.04/24.04/26.04 & Debian 13 with OpenSSL `3.0–3.5`):**
    ```bash
    pip install -r requirements.txt
    ```
@@ -58,11 +58,9 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
    # Edit guardian_account, validator_key_file, and local secret paths in config.json.
    # For classical K1 co-signing, use either loopback keosd ("wallet_url") OR a mode-0600
    # K1 key file ("account_key_file": "./secrets/yourguard111.k1.wif", no keosd needed).
-   QUANTELOPE_CORE_LIB=./lib/libquantelope_core-x86_64.so \
-     PYTHONPATH=. \
-     python3 -m infra.qrn_engine.guardian_ack_service --config config.json
+   PYTHONPATH=. python3 -m infra.qrn_engine.guardian_ack_service --config config.json
    ```
-   *(On ARM64 / Raspberry Pi, use `./lib/libquantelope_core-aarch64.so`.)*
+   *(Auto-discovers `./lib/libquantelope_core-x86_64.so` or `./lib/libquantelope_core-aarch64.so` on Raspberry Pi automatically; set `QUANTELOPE_CORE_LIB` only if overriding with a custom build.)*
 
 ## Live Per-Ticket `(n = 5, t = 3)` `La Fortuna` Committee Selection (`Issue #12`)
 
