@@ -2795,6 +2795,41 @@
     {"name": "caller", "type": "name"},
     {"name": "max_tickets", "type": "uint32"}
    ]
+  },
+  {
+   "name": "guardian_committee_cfg2_row",
+   "base": "",
+   "fields": [
+    {"name": "require_committee_hash", "type": "bool"},
+    {"name": "exclude_own_group", "type": "bool"},
+    {"name": "max_exclusion_cooldown_sec", "type": "uint32"}
+   ]
+  },
+  {
+   "name": "setguardcfg2",
+   "base": "",
+   "fields": [
+    {"name": "require_committee_hash", "type": "bool"},
+    {"name": "exclude_own_group", "type": "bool"},
+    {"name": "max_exclusion_cooldown_sec", "type": "uint32"}
+   ]
+  },
+  {
+   "name": "committkt5",
+   "base": "",
+   "fields": [
+    {"name": "generator", "type": "name"},
+    {"name": "chip_id", "type": "uint64"},
+    {"name": "seq_num", "type": "uint64"},
+    {"name": "commit_hash", "type": "checksum256"},
+    {"name": "share_commitments", "type": "checksum256[]"},
+    {"name": "encrypted_shamir_shares", "type": "bytes[]"},
+    {"name": "encrypted_ticket_payload", "type": "bytes"},
+    {"name": "qc51_frame_32b", "type": "bytes"},
+    {"name": "qc51_stick_sig_r1", "type": "signature"},
+    {"name": "hw_sig_r1", "type": "signature"},
+    {"name": "committee_hash", "type": "checksum256"}
+   ]
   }
  ],
  "actions": [
@@ -3108,7 +3143,9 @@
   {"name": "setguardcfg", "type": "setguardcfg", "ricardian_contract": ""},
   {"name": "setguardgrp", "type": "setguardgrp", "ricardian_contract": ""},
   {"name": "guardhb", "type": "guardhb", "ricardian_contract": ""},
-  {"name": "sweepguardlv", "type": "sweepguardlv", "ricardian_contract": ""}
+  {"name": "sweepguardlv", "type": "sweepguardlv", "ricardian_contract": ""},
+  {"name": "setguardcfg2", "type": "setguardcfg2", "ricardian_contract": ""},
+  {"name": "committkt5", "type": "committkt5", "ricardian_contract": ""}
  ],
  "tables": [
   {
@@ -3291,6 +3328,7 @@
   {"name": "bpgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_bond_gate_row"},
   {"name": "bpqcstats", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_qc_stats_row"},
   {"name": "guardcfg", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_committee_cfg_row"},
+  {"name": "guardcfg2", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_committee_cfg2_row"},
   {"name": "guardmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_meta_row"},
   {"name": "tktcommittee", "index_type": "i64", "key_names": [], "key_types": [], "type": "ticket_committee_row"}
  ],

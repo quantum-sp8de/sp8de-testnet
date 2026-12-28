@@ -3931,6 +3931,455 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
     }
 }
 
+eosio::checksum256 hex64_to_checksum256_test(const char* hex64) {
+    auto hex_nibble = [](char c) -> uint8_t {
+        if (c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
+        if (c >= 'a' && c <= 'f') return static_cast<uint8_t>(10 + (c - 'a'));
+        if (c >= 'A' && c <= 'F') return static_cast<uint8_t>(10 + (c - 'A'));
+        eosio::check(false, "invalid hex character");
+        return 0U;
+    };
+    std::array<uint8_t, 32> arr{};
+    for (size_t i = 0U; i < 32U; ++i) {
+        arr[i] = static_cast<uint8_t>((hex_nibble(hex64[2U * i]) << 4U) | hex_nibble(hex64[2U * i + 1U]));
+    }
+    return eosio::checksum256(arr);
+}
+
+void test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1710000000U;
+
+    const eosio::name self  = "qrand.w2test"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name verif = "spade.verif"_n;
+    const eosio::name treas = "spade.treas"_n;
+    const eosio::name tok   = "eosio.token"_n;
+    const eosio::name papp  = "paradice.app"_n;
+    const eosio::checksum256 cid = eosio::sha256("sp8de-w2-catalysis-chain", 24U);
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_tok(self, tok);
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 1U);
+    con.setchainid(cid);
+
+    // Enroll 9 bonded ML-KEM-768 guardians across 3 operator groups (3 alpha, 3 beta, 3 gamma)
+    const std::array<eosio::name, 9> g_all = {
+        "w2grda111111"_n, "w2grda111112"_n, "w2grda111113"_n,
+        "w2grdb111111"_n, "w2grdb111112"_n, "w2grdb111113"_n,
+        "w2grdc111111"_n, "w2grdc111112"_n, "w2grdc111113"_n
+    };
+    const std::array<eosio::name, 9> g_grps = {
+        "w2grp.alpha"_n, "w2grp.alpha"_n, "w2grp.alpha"_n,
+        "w2grp.beta"_n,  "w2grp.beta"_n,  "w2grp.beta"_n,
+        "w2grp.gamma"_n, "w2grp.gamma"_n, "w2grp.gamma"_n
+    };
+    external::eosio_voters_table evoters("eosio"_n, "eosio"_n.value);
+    for (size_t i = 0U; i < g_all.size(); ++i) {
+        if (evoters.find(g_all[i].value) == evoters.end()) {
+            evoters.emplace("eosio"_n, [&](auto& vr) {
+                vr.owner  = g_all[i];
+                vr.staked = 500000000LL; // 50,000.0000 SPAX
+            });
+        }
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(admin, true);
+        con.regvalidator(g_all[i], 0U);
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g_all[i], true);
+        con.setvalkey(g_all[i], std::vector<uint8_t>(1184U, static_cast<uint8_t>(0x31U + i)));
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(admin, true);
+        con.setguardgrp(admin, g_all[i], g_grps[i], true);
+    }
+
+    // Enroll 2 Mode-2 hardware generators (`w2gen1111111` chip 700, `w2gen2222222` chip 701) & migrate to SPAX/QRC
+    const eosio::name gen1 = "w2gen1111111"_n;
+    const eosio::name gen2 = "w2gen2222222"_n;
+    const auto ca_v2 = EphemeralStickKey::generate("w2_ca_v2");
+    const auto stick1 = EphemeralStickKey::generate("w2_stick_1");
+    const auto encl1  = EphemeralStickKey::generate("w2_encl_1");
+    const auto stick2 = EphemeralStickKey::generate("w2_stick_2");
+    const auto encl2  = EphemeralStickKey::generate("w2_encl_2");
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.pubhwbatch(20ULL, 2U, eosio::checksum256{}, ca_v2.pub_r1, 16U, true, "w2-batch");
+
+    auto enroll_w2_gen = [&](eosio::name g, uint64_t chip, uint32_t ser,
+                             const EphemeralStickKey& sk, const EphemeralStickKey& ek, uint8_t ftag) {
+        notify_tok.on_spx_transfer(g, self, eosio::asset(qrandom_paradice::MIN_GENERATOR_STAKE_UNITS, qrandom_paradice::SPX_SYMBOL), "gen_stake");
+        const auto cert = qrandom_paradice::pack_hbbi_cert_72b(1U, 8U, ser, sk.raw_xy_64b);
+        const auto ca_sig = ca_v2.sign_digest(paradice::ristretto::compute_hbbi_hw_cert_digest_v2(cid, self, g, cert));
+        const eosio::checksum256 nonce_32b = qrandom_paradice::make_gen_bind_nonce_32b(1ULL, eosio::sha256("w2nonce", 7U));
+        const auto f_reg = make_qc51_frame(ftag);
+        const auto fd_reg = eosio::sha256(reinterpret_cast<const char*>(f_reg.data()), 32U);
+        const auto voucher = ca_v2.sign_digest(qrandom_paradice::compute_enclave_voucher_digest_v1(cid, self, g, ser, sk.pub_r1, ek.pub_r1));
+        const auto ebind   = ek.sign_digest(qrandom_paradice::compute_qrng_enclave_bind_digest_v1(cid, self, g, chip, ser, sk.pub_r1, nonce_32b, fd_reg));
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g, true);
+        con.reggenhw2(g, 20ULL, chip, ek.pub_r1, sk.raw_xy_64b, ser, 1U, 8U, qrandom_paradice::MIN_GENERATOR_STAKE_UNITS,
+                      nonce_32b, {}, ca_sig, f_reg, sk.sign_digest(fd_reg), voucher, ebind);
+    };
+    enroll_w2_gen(gen1, 700ULL, 7000U, stick1, encl1, 11U);
+    enroll_w2_gen(gen2, 701ULL, 7001U, stick2, encl2, 12U);
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.migratesym(admin);
+    con.setopgroup(admin, gen1, "w2grp.alpha"_n);
+    con.setopgroup(admin, gen2, "w2grp.beta"_n);
+    con.setguardcfg(true, 5U, 5U, 2U, 2U, 300U);
+    con.setguardcfg2(false, true, 5000U);
+
+    // -------------------------------------------------------------------------
+    // 1..3: `committkt5` + `committee_hash` + `SP8DE_GUARD_COMM_V2` non-skippable
+    //       `next_ticket_seq` + `exclude_own_group` + cold-start own-group top-up
+    // -------------------------------------------------------------------------
+    const std::vector<eosio::name> golden_v2_comm = {
+        "w2grdb111111"_n, "w2grdb111112"_n, "w2grdb111113"_n, "w2grdc111111"_n, "w2grdc111112"_n
+    };
+    const eosio::checksum256 golden_v2_hash =
+        hex64_to_checksum256_test("fc683526715a49dc007d1e30a648cd21381b2e9c19c09d475bd3966ce808eeba");
+    eosio::check(
+        qrandom_paradice::compute_committee_hash(golden_v2_comm) == golden_v2_hash,
+        "[W2-1] compute_committee_hash must match Python golden SP8DE_TKT_COMM_HASH_V1 vector byte-for-byte"
+    );
+
+    auto build_and_commit5 = [&](eosio::name g, uint64_t chip, const EphemeralStickKey& sk, const EphemeralStickKey& ek,
+                                 uint64_t seq_v, uint8_t uniq_salt, const eosio::checksum256& comm_h) -> uint64_t {
+        qrandom_paradice_contract::config_singleton cfg_r(self, self.value);
+        const uint64_t tid_new = cfg_r.get().next_ticket_id;
+        auto att_f = make_qc51_frame(static_cast<uint8_t>(uniq_salt ^ 0x5AU));
+        att_f[28U] = 0x57U;
+        att_f[29U] = 0x35U;
+        att_f[30U] = uniq_salt;
+        att_f[31U] = static_cast<uint8_t>(seq_v & 0xFFULL);
+        const auto att_fd = eosio::sha256(reinterpret_cast<const char*>(att_f.data()), 32U);
+        auto seed_f = make_qc51_frame(uniq_salt);
+        seed_f[28U] = 0x57U;
+        seed_f[29U] = 0x36U;
+        seed_f[30U] = uniq_salt;
+        seed_f[31U] = static_cast<uint8_t>(seq_v & 0xFFULL);
+        const auto seed96 = make_seed_qc51_96b_test(seed_f, sk);
+        const auto seed_cm = make_seed_commit_v4_test(seed96);
+        const auto ch = make_ticket_commit_v4_test(chip, seq_v, seed_cm);
+        std::vector<eosio::checksum256> sh_commits;
+        std::vector<std::vector<uint8_t>> enc_shares;
+        std::vector<std::vector<uint8_t>> recov_out;
+        build_v4_shares_test(seed96, uniq_salt, sh_commits, enc_shares, recov_out);
+        const auto hd = make_ticket_hw_v3(cid, self, g, chip, seq_v, att_fd, ch);
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g, true);
+        con.committicket6(g, chip, seq_v, ch, sh_commits, enc_shares, {}, att_f, sk.sign_digest(att_fd), ek.sign_digest(hd), comm_h);
+        return tid_new;
+    };
+
+    // Wrong committee_hash MUST revert before mutating next_ticket_id or genmeta.last_ticket_seq!
+    qrandom_paradice_contract::config_singleton cfg_w2(self, self.value);
+    qrandom_paradice_contract::genmeta_table gmeta_w2(self, self.value);
+    const uint64_t tid_before_bad = cfg_w2.get().next_ticket_id;
+    eosio::check(gmeta_w2.get(gen1.value).last_ticket_seq == 0ULL, "[W2-1] initial last_ticket_seq == 0");
+    const eosio::checksum256 bad_comm_hash = eosio::sha256("wrong-committee-hash", 20U);
+    eosio::check(expect_throws([&]() {
+        (void)build_and_commit5(gen1, 700ULL, stick1, encl1, 999ULL, 41U, bad_comm_hash);
+    }), "[W2-1] committkt5 with mismatched committee_hash must revert");
+    eosio::check(cfg_w2.get().next_ticket_id == tid_before_bad &&
+                 gmeta_w2.get(gen1.value).last_ticket_seq == 0ULL,
+                 "[W2-1] rejected committkt5 must not advance next_ticket_id or last_ticket_seq");
+
+    // Passing `seq_num = 999` still selects the exact `next_ticket_seq = 1` golden V2 committee (`0` own-group `w2grp.alpha` members)!
+    const uint64_t tid_v2_1 = build_and_commit5(gen1, 700ULL, stick1, encl1, 999ULL, 42U, golden_v2_hash);
+    qrandom_paradice_contract::tktcommittee_table tcomm_w2(self, self.value);
+    eosio::check(tcomm_w2.get(tid_v2_1).committee == golden_v2_comm,
+                 "[W2-2/3] committkt5 must use SP8DE_GUARD_COMM_V2(next_ticket_seq=1) and exclude own-group w2grp.alpha");
+    eosio::check(gmeta_w2.get(gen1.value).last_ticket_seq == 1ULL,
+                 "[W2-2] committkt5 must increment genmeta.last_ticket_seq to 1");
+    for (const auto& cg : golden_v2_comm) {
+        eosio::check(cg != "w2grda111111"_n && cg != "w2grda111112"_n && cg != "w2grda111113"_n,
+                     "[W2-3] zero own-group guardians permitted when other_grp_pool >= target_n");
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(cg, true);
+        con.ackticket(cg, tid_v2_1);
+    }
+    qrandom_paradice_contract::entropytickets_table tks_w2(self, self.value);
+    eosio::check(tks_w2.get(tid_v2_1).status == 0U, "[W2-1] 5 committee acks promote committkt5 ticket to AVAILABLE");
+
+    // Cold-start own-group fallback: disable `w2grdb111113` and `w2grdc111113` so non-own pool has only 4 < 5 guardians!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.setguardgrp(admin, "w2grdb111113"_n, "w2grp.beta"_n, false);
+    con.setguardgrp(admin, "w2grdc111113"_n, "w2grp.gamma"_n, false);
+
+    const std::vector<eosio::name> golden_cold_comm = {
+        "w2grda111111"_n, "w2grdb111111"_n, "w2grdb111112"_n, "w2grdc111111"_n, "w2grdc111112"_n
+    };
+    const eosio::checksum256 golden_cold_hash =
+        hex64_to_checksum256_test("6b76e9848b4563bc1e774f9a330012de586d8b28a1d0d6f142685f77ad6323a0");
+    const uint64_t tid_v2_cold = build_and_commit5(gen1, 700ULL, stick1, encl1, 1050ULL, 43U, golden_cold_hash);
+    eosio::check(tcomm_w2.get(tid_v2_cold).committee == golden_cold_comm,
+                 "[W2-3] cold-start < target_n non-own guardians must take all 4 other-group + 1 own-group top-up");
+    for (const auto& cg : golden_cold_comm) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(cg, true);
+        con.ackticket(cg, tid_v2_cold);
+    }
+
+    // Re-enable `w2grdb111113` & `w2grdc111113`; verify `committkt4` works while `!require_committee_hash` and reverts once `require_committee_hash = true`!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.setguardgrp(admin, "w2grdb111113"_n, "w2grp.beta"_n, true);
+    con.setguardgrp(admin, "w2grdc111113"_n, "w2grp.gamma"_n, true);
+
+    auto build_and_commit4 = [&](eosio::name g, uint64_t chip, const EphemeralStickKey& sk, const EphemeralStickKey& ek,
+                                 uint64_t seq_v, uint8_t uniq_salt) -> uint64_t {
+        const uint64_t tid_new = cfg_w2.get().next_ticket_id;
+        auto att_f = make_qc51_frame(static_cast<uint8_t>(uniq_salt ^ 0x33U));
+        att_f[28U] = 0x57U; att_f[29U] = 0x34U; att_f[30U] = uniq_salt; att_f[31U] = 0x01U;
+        const auto att_fd = eosio::sha256(reinterpret_cast<const char*>(att_f.data()), 32U);
+        auto seed_f = make_qc51_frame(uniq_salt);
+        seed_f[28U] = 0x57U; seed_f[29U] = 0x34U; seed_f[30U] = uniq_salt; seed_f[31U] = 0x02U;
+        const auto seed96 = make_seed_qc51_96b_test(seed_f, sk);
+        const auto seed_cm = make_seed_commit_v4_test(seed96);
+        const auto ch = make_ticket_commit_v4_test(chip, seq_v, seed_cm);
+        std::vector<eosio::checksum256> sh_commits;
+        std::vector<std::vector<uint8_t>> enc_shares;
+        std::vector<std::vector<uint8_t>> recov_out;
+        build_v4_shares_test(seed96, uniq_salt, sh_commits, enc_shares, recov_out);
+        const auto hd = make_ticket_hw_v3(cid, self, g, chip, seq_v, att_fd, ch);
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(g, true);
+        con.committicket5(g, chip, seq_v, ch, sh_commits, enc_shares, {}, att_f, sk.sign_digest(att_fd), ek.sign_digest(hd));
+        return tid_new;
+    };
+
+    const uint64_t tid_legacy4 = build_and_commit4(gen2, 701ULL, stick2, encl2, 10ULL, 51U);
+    for (const auto& cg : tcomm_w2.get(tid_legacy4).committee) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(cg, true);
+        con.ackticket(cg, tid_legacy4);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.setguardcfg2(true, true, 5000U); // flip require_committee_hash = true!
+    eosio::check(expect_throws([&]() {
+        (void)build_and_commit4(gen2, 701ULL, stick2, encl2, 11ULL, 52U);
+    }), "[W2-1] committkt4 must revert once guardcfg2.require_committee_hash is true");
+
+    // -------------------------------------------------------------------------
+    // 4. `guardhb` preserves `consecutive_missed_acks` + Escalating Cooldown
+    //    (`1x` for excess < 3, `6x` for 3 <= excess < 9, `min(max_excl_sec, 24x)` for excess >= 9)
+    // -------------------------------------------------------------------------
+    const eosio::name flaky_g = "w2grdb111111"_n;
+    qrandom_paradice_contract::guardmeta_table gmeta_g(self, self.value);
+
+    // Helper: create a pending V4 ticket whose committee contains `flaky_g`, ack by everyone EXCEPT `flaky_g`,
+    // advance +35s past V4_TICKET_PENDING_TTL_SEC, and call `sweepguardlv`!
+    uint64_t seq_g1 = 1100ULL;
+    uint8_t  salt_g = 60U;
+    auto trigger_one_flaky_miss = [&]() {
+        // Temporarily narrow non-alpha live guardians to exact 5 (`w2grdb111111..3`, `w2grdc111111..2`)
+        // by marking `w2grdc111113` inactive so `flaky_g` (`w2grdb111111`) is deterministically in every committee!
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(admin, true);
+        con.setguardgrp(admin, "w2grdc111113"_n, "w2grp.gamma"_n, false);
+
+        const std::vector<eosio::name> det_comm = {
+            "w2grdb111111"_n, "w2grdb111112"_n, "w2grdb111113"_n, "w2grdc111111"_n, "w2grdc111112"_n
+        };
+        const eosio::checksum256 det_hash = qrandom_paradice::compute_committee_hash(det_comm);
+        const uint64_t tid_m = build_and_commit5(gen1, 700ULL, stick1, encl1, ++seq_g1, ++salt_g, det_hash);
+        for (const auto& cg : det_comm) {
+            if (cg != flaky_g) {
+                eosio::test_env::clear_auth();
+                eosio::test_env::set_auth(cg, true);
+                con.ackticket(cg, tid_m);
+            }
+        }
+        eosio::test_env::mock_now_sec() += 35U;
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(admin, true);
+        con.sweepguardlv(admin, 8U);
+    };
+
+    // Miss #1 -> consecutive_missed_acks == 1 (< miss_cap=2, not yet excluded)
+    trigger_one_flaky_miss();
+    eosio::check(gmeta_g.get(flaky_g.value).consecutive_missed_acks == 1U &&
+                 !gmeta_g.get(flaky_g.value).auto_excluded,
+                 "[W2-4] 1st miss below threshold must record consecutive_missed_acks=1 without excluding");
+
+    // Miss #2 -> consecutive_missed_acks == 2 == miss_cap (excess = 0 < 3 -> 1x = 300s cooldown)
+    trigger_one_flaky_miss();
+    {
+        const auto& gm = gmeta_g.get(flaky_g.value);
+        eosio::check(gm.auto_excluded && gm.consecutive_missed_acks == 2U &&
+                     gm.excluded_until.sec_since_epoch() == eosio::test_env::mock_now_sec() + 300U,
+                     "[W2-4] excess=0 must apply 1x (300s) exclusion cooldown");
+    }
+
+    // `guardhb` clears `auto_excluded` and `excluded_until` WITHOUT resetting `consecutive_missed_acks`!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(flaky_g, true);
+    con.guardhb(flaky_g);
+    {
+        const auto& gm = gmeta_g.get(flaky_g.value);
+        eosio::check(!gm.auto_excluded &&
+                     gm.excluded_until.sec_since_epoch() == 0U &&
+                     gm.consecutive_missed_acks == 2U,
+                     "[W2-4] guardhb must preserve consecutive_missed_acks (only real ackticket resets to 0)");
+    }
+
+    // Just 1 miss after `guardhb` -> consecutive_missed_acks == 3 >= miss_cap -> immediate re-exclusion!
+    trigger_one_flaky_miss();
+    {
+        const auto& gm = gmeta_g.get(flaky_g.value);
+        eosio::check(gm.auto_excluded && gm.consecutive_missed_acks == 3U &&
+                     gm.excluded_until.sec_since_epoch() == eosio::test_env::mock_now_sec() + 300U,
+                     "[W2-4] 1st miss after guardhb must immediately re-exclude broken guardian");
+    }
+
+    // Miss #4 and Miss #5 (after guardhb each time) -> consecutive_missed_acks == 5 (excess = 5 - 2 = 3 -> 6x = 1800s!)
+    for (int k = 0; k < 2; ++k) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(flaky_g, true);
+        con.guardhb(flaky_g);
+        trigger_one_flaky_miss();
+    }
+    {
+        const auto& gm = gmeta_g.get(flaky_g.value);
+        eosio::check(gm.auto_excluded && gm.consecutive_missed_acks == 5U &&
+                     gm.excluded_until.sec_since_epoch() == eosio::test_env::mock_now_sec() + 1800U,
+                     "[W2-4] excess=3 must escalate exclusion cooldown to 6x (1800s)");
+    }
+
+    // 6 more misses -> consecutive_missed_acks == 11 (excess = 11 - 2 = 9 -> min(max_excl_sec=5000, 24*300=7200) = 5000s!)
+    for (int k = 0; k < 6; ++k) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(flaky_g, true);
+        con.guardhb(flaky_g);
+        trigger_one_flaky_miss();
+    }
+    {
+        const auto& gm = gmeta_g.get(flaky_g.value);
+        eosio::check(gm.auto_excluded && gm.consecutive_missed_acks == 11U &&
+                     gm.excluded_until.sec_since_epoch() == eosio::test_env::mock_now_sec() + 5000U,
+                     "[W2-4] excess=9 must cap exclusion cooldown at min(max_exclusion_cooldown_sec=5000, 24*300=7200)");
+    }
+
+    // Real decrypted `ackticket` resets `consecutive_missed_acks` back to 0!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(flaky_g, true);
+    con.guardhb(flaky_g);
+    {
+        const std::vector<eosio::name> det_comm = {
+            "w2grdb111111"_n, "w2grdb111112"_n, "w2grdb111113"_n, "w2grdc111111"_n, "w2grdc111112"_n
+        };
+        const uint64_t tid_ok = build_and_commit5(
+            gen1, 700ULL, stick1, encl1, ++seq_g1, ++salt_g, qrandom_paradice::compute_committee_hash(det_comm)
+        );
+        for (const auto& cg : det_comm) {
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(cg, true);
+            con.ackticket(cg, tid_ok);
+        }
+        eosio::check(gmeta_g.get(flaky_g.value).consecutive_missed_acks == 0U,
+                     "[W2-4] real ackticket must reset consecutive_missed_acks to 0");
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Validator Own-Bond (`eosio::voters.staked`) Weight in `distribute` +
+    //    `DEFAULT_BP_COMMISSION_BPS == 3000` (30%) & Exact Unit Conservation!
+    // -------------------------------------------------------------------------
+    eosio::check(qrandom_paradice::DEFAULT_BP_COMMISSION_BPS == 3000U,
+                 "[W2-5] DEFAULT_BP_COMMISSION_BPS must be 3000 (30%)");
+
+    const eosio::name bp_val = "w2bp11111111"_n;
+    const eosio::name ext_st = "w2extstkr111"_n;
+    // Validator holds 100,050.0000 SPAX (`1,000,500,000` units) in `eosio::voters` (matching `epaceval1111`)
+    evoters.emplace("eosio"_n, [&](auto& vr) {
+        vr.owner  = bp_val;
+        vr.staked = 1000500000LL;
+    });
+    // External staker delegates 100.0000 SPAX (`1,000,000` units) via `bp_stake:w2bp11111111`
+    notify_tok.on_spx_transfer(ext_st, self, eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:w2bp11111111");
+
+    qrandom_paradice_contract::bpstakers_table bpst_w2(self, self.value);
+    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 3000U,
+                 "[W2-5] newly-created bpstakers row must default to 3000 bps (30%) commission");
+
+    // Verify `setbpcomm` accepts 0..4500 bps
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp_val, true);
+    con.setbpcomm(bp_val, 4500U);
+    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 4500U, "[W2-5] setbpcomm must allow 4500 bps");
+    con.setbpcomm(bp_val, 3000U);
+
+    // Seed exact 100.0000 QRC (`1,000,000` units) BP pool + 50.0000 SPAX (`500,000` units) RAM fee pool
+    qrandom_paradice_contract::poolmeta_singleton pm_w2(self, self.value);
+    auto pm_row = pm_w2.get_or_default(qrandom_paradice_contract::pool_meta_row{});
+    pm_row.last_bp_pool_units    = 1000000LL;
+    pm_row.last_gen_pool_units   = 0LL;
+    pm_row.last_guard_pool_units = 0LL;
+    pm_w2.set(pm_row, self);
+
+    qrandom_paradice_contract::qrandcfg2_singleton cfg2_w2(self, self.value);
+    auto cfg2_row = cfg2_w2.get();
+    cfg2_row.ramfee_bp_pool_units = 500000LL;
+    cfg2_w2.set(cfg2_row, self);
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.syncbpstats(admin, bp_val, 100U);
+    const uint64_t ep_w2 = cfg_w2.get().current_epoch_id;
+    con.distribute(ep_w2);
+
+    // Exact expected math for 1,000,000 QRC units across 100,050 SPAX own voter bond + 100 SPAX external bp_stake (30% comm):
+    //   own_direct_qrc = floor(1,000,000 * 1,000,500,000 / 1,001,500,000) = 999,001
+    //   pool_qrc       = 1,000,000 - 999,001 = 999
+    //   comm_qrc       = floor(999 * 3000 / 10000) = 299
+    //   stk_qrc        = 999 - 299 = 700
+    //   bp_qrc_cut     = 999,001 + 299 + 0 = 999,300; external staker = 700; sum = 1,000,000!
+    // Exact expected math for 500,000 SPAX units:
+    //   own_direct_spax = floor(500,000 * 1,000,500,000 / 1,001,500,000) = 499,500
+    //   pool_spax       = 500,000 - 499,500 = 500
+    //   comm_spax       = floor(500 * 3000 / 10000) = 150
+    //   stk_spax        = 500 - 150 = 350
+    //   bp_spax_cut     = 499,500 + 150 + 0 = 499,650; external staker = 350; sum = 500,000!
+    eosio::check(bpst_w2.get(bp_val.value).unclaimed_bp_qrc == 999300LL &&
+                 bpst_w2.get(bp_val.value).unclaimed_bp_spax == 499650LL,
+                 "[W2-5] validator own voter bond must earn pro-rata direct share + 30% commission on external bp_stake");
+
+    auto claim_and_sum = [&](eosio::name actor, int64_t& out_q, int64_t& out_s) {
+        out_q = 0LL;
+        out_s = 0LL;
+        eosio::test_env::clear_dispatched_actions();
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(actor, true);
+        con.claimbpreward(actor, bp_val);
+        for (const auto& a : eosio::test_env::dispatched_actions()) {
+            if (a.act_name == "transfer"_n) {
+                const auto tup = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(a.packed_args);
+                if (std::get<1>(tup) == actor) {
+                    if (std::get<2>(tup).symbol == qrandom_paradice::QRC_SYMBOL) out_q += std::get<2>(tup).amount;
+                    if (std::get<2>(tup).symbol == qrandom_paradice::SPAX_SYMBOL) out_s += std::get<2>(tup).amount;
+                }
+            }
+        }
+    };
+
+    int64_t bp_q = 0LL, bp_s = 0LL, st_q = 0LL, st_s = 0LL;
+    claim_and_sum(bp_val, bp_q, bp_s);
+    claim_and_sum(ext_st, st_q, st_s);
+    eosio::check(bp_q == 999300LL && st_q == 700LL && (bp_q + st_q) == 1000000LL,
+                 "[W2-5] exact QRC conservation: own_direct + comm + staker_div + dust == qrc_share (1,000,000)");
+    eosio::check(bp_s == 499650LL && st_s == 350LL && (bp_s + st_s) == 500000LL,
+                 "[W2-5] exact SPAX RAM-fee conservation: own_direct + comm + staker_div + dust == spax_share (500,000)");
+}
+
 int main() {
     test_real_ecdsa_recovery_and_tamper_rejection();
     test_two_tier_hwbatches_and_multi_generator_beacon();
@@ -3947,6 +4396,7 @@ int main() {
     test_shadow_config_spx_deposit_dispatch();
     test_single_token_spx_waterfall_upgrade_and_mode2_gate();
     test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking();
+    test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond();
     std::cout << "ALL_QRANDOM_PARADICE_HOST_TESTS_PASSED\n";
     return 0;
 }

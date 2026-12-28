@@ -119,7 +119,7 @@ static constexpr uint32_t PROBATION_MIN_CLEAN_FRAMES        = 200U;            /
 static constexpr uint8_t  PROBATION_MIN_TICKET_CYCLES       = 3U;              // >= 3 clean ticket reveals
 static constexpr uint16_t TICKET_POOL_MAX_PER_GEN_BPS       = 2500U;           // 25% per-generator cap
 static constexpr uint16_t TICKET_POOL_MAX_PER_GROUP_BPS     = 4000U;           // 40% per-operator_group_id cap
-static constexpr uint16_t DEFAULT_BP_COMMISSION_BPS         = 2000U;           // 20% BP commission / 80% stakers
+static constexpr uint16_t DEFAULT_BP_COMMISSION_BPS         = 3000U;           // 30% BP commission / 70% stakers
 static constexpr uint16_t DEFAULT_VAULT_OP_CUT_BPS          = 8000U;           // 80% stick operator / 20% SPAX bond backers
 static constexpr uint16_t MAX_VAULT_OP_CUT_BPS              = 9500U;           // Max 95% stick operator cut (>= 5% backer floor)
 static constexpr uint16_t DEFAULT_AMM_FEE_BPS               = 30U;             // 0.30% QRC <-> SPAX AMM fee
@@ -661,6 +661,22 @@ inline eosio::checksum256 compute_qrng_beacon_v2(
     }
     const auto cb = context_32b.extract_as_byte_array();
     std::memcpy(buf.data() + off, cb.data(), 32U);
+    return eosio::sha256(reinterpret_cast<const char*>(buf.data()), static_cast<uint32_t>(buf.size()));
+}
+
+// Per-ticket guardian committee commitment digest (`committkt5` anti-mismatch guard):
+// SHA256("SP8DE_TKT_COMM_HASH_V1" (22B) || LE64(g_0.value) || ... || LE64(g_{m-1}.value))
+inline eosio::checksum256 compute_committee_hash(const std::vector<eosio::name>& sorted_comm) {
+    std::vector<eosio::name> canon = sorted_comm;
+    std::sort(canon.begin(), canon.end());
+    static constexpr char TAG[] = "SP8DE_TKT_COMM_HASH_V1"; // 22 bytes
+    std::vector<uint8_t> buf(22U + 8U * canon.size(), 0U);
+    std::memcpy(buf.data(), TAG, 22U);
+    size_t off = 22U;
+    for (const auto& g : canon) {
+        write_u64_le_hdr(buf.data() + off, g.value);
+        off += 8U;
+    }
     return eosio::sha256(reinterpret_cast<const char*>(buf.data()), static_cast<uint32_t>(buf.size()));
 }
 
@@ -1510,6 +1526,17 @@ public:
         )
     };
 
+    struct [[eosio::table("guardcfg2")]] guardian_committee_cfg2_row {
+        bool     require_committee_hash     = false;
+        bool     exclude_own_group          = true;
+        uint32_t max_exclusion_cooldown_sec = 7200U;
+
+        EOSLIB_SERIALIZE(
+            guardian_committee_cfg2_row,
+            (require_committee_hash)(exclude_own_group)(max_exclusion_cooldown_sec)
+        )
+    };
+
     struct [[eosio::table("guardmeta")]] guardian_meta_row {
         eosio::name           guardian                = {};
         eosio::name           operator_group_id       = {};
@@ -1611,6 +1638,7 @@ public:
     using bpgate_singleton      = eosio::singleton<"bpgate"_n, bp_bond_gate_row>;
     using bpqcstats_table       = eosio::multi_index<"bpqcstats"_n, bp_qc_stats_row>;
     using guardcfg_singleton    = eosio::singleton<"guardcfg"_n, guardian_committee_cfg_row>;
+    using guardcfg2_singleton   = eosio::singleton<"guardcfg2"_n, guardian_committee_cfg2_row>;
     using guardmeta_table       = eosio::multi_index<"guardmeta"_n, guardian_meta_row>;
     using tktcommittee_table    = eosio::multi_index<"tktcommittee"_n, ticket_committee_row>;
 
@@ -2000,6 +2028,21 @@ public:
         eosio::signature                  hw_sig_r1
     );
 
+    [[eosio::action("committkt5")]]
+    void committicket6(
+        eosio::name                       generator,
+        uint64_t                          chip_id,
+        uint64_t                          seq_num,
+        eosio::checksum256                commit_hash,
+        std::vector<eosio::checksum256>   share_commitments,
+        std::vector<std::vector<uint8_t>> encrypted_shamir_shares,
+        std::vector<uint8_t>              encrypted_ticket_payload,
+        std::vector<uint8_t>              qc51_frame_32b,
+        eosio::signature                  qc51_stick_sig_r1,
+        eosio::signature                  hw_sig_r1,
+        eosio::checksum256                committee_hash
+    );
+
     [[eosio::action]]
     void ackticket(eosio::name guardian, uint64_t ticket_id);
 
@@ -2142,6 +2185,13 @@ public:
         uint8_t  max_per_operator_group,
         uint8_t  miss_exclude_threshold,
         uint32_t exclusion_cooldown_sec
+    );
+
+    [[eosio::action]]
+    void setguardcfg2(
+        bool     require_committee_hash,
+        bool     exclude_own_group,
+        uint32_t max_exclusion_cooldown_sec
     );
 
     [[eosio::action]]
@@ -2302,7 +2352,8 @@ private:
         eosio::name           generator,
         uint64_t              chip_id,
         uint64_t              seq_num,
-        eosio::time_point_sec now
+        eosio::time_point_sec now,
+        bool                  use_v2 = false
     ) const;
     void record_ticket_committee_internal(
         const qrandom_config& cfg,

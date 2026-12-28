@@ -9,9 +9,9 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ---
 
-## Pending Cutover (Rehearsed `--network none` `14/14` Green — Awaiting Operator Cutover Window)
+## Wave-2 `qrandom.para` Bundle — **LIVE Since `2026-12-28` (Block `1,820,859`)**
 
-> **Status:** Compiled and verified against full live Chainbase state in `--network none` isolation (`qrandom_paradice.wasm` = `531,645 B`, candidate `sha256 = 8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85`, `89` actions / `51` tables). **Live on-chain `qrandom.para` remains `6566baa0b3ff0dfe8e3b0e71d941bec8b7a30ccb8bcac4f378cbf8e8ab6fb1cc` until the scheduled cutover.** Un-upgraded external `committkt4` generators continue operating without interruption (`guardcfg2.require_committee_hash = false` by default), while upgraded `generator-packet` daemons auto-detect `committkt5` via `/v1/chain/get_abi`.
+> **Status:** **DEPLOYED.** Live on-chain `qrandom.para` `code_hash = 8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85` (`531,645 B`, `89` actions / `51` tables) since the zero-downtime in-place upgrade at chain block `1,820,859` on `2026-12-28` (`14/14` contracts verified unchanged otherwise). `guardcfg2` initialized to `{require_committee_hash = false, exclude_own_group = true, max_exclusion_cooldown_sec = 7200}`: un-upgraded external `committkt4` generators continue operating without interruption during the operator upgrade window, while upgraded `generator-packet` daemons auto-detect `committkt5` via `/v1/chain/get_abi`.
 
 1. **Pre-Commit Committee Binding (`committkt5` + `committee_hash`, `#12`):**
    - Adds `committkt5` (`committkt4` fields + `checksum256 committee_hash = SHA256("SP8DE_TKT_COMM_HASH_V1" || LE64(g_0) || ... || LE64(g_{n-1}))` over the canonical `uint64`-sorted committee). After running the pre-commit expiry sweep, `qrandom.para` recomputes the expected committee and rejects any stale off-chain view atomically (`"committkt5 committee_hash mismatch — refresh guardmeta and retry"`), eliminating unverifiable-share tickets across exclusion boundaries.
@@ -32,7 +32,7 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 |---|---|---|---|
 | `eosio` | `contracts/quantelope_system/` | `26 / 7` | `31cf544f9548da23de2479f52e472ad84295f15a825fe32711afd5cc2817ad0d` |
 | `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `5 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
-| `qrandom.para` | `contracts/qrandom_paradice/` | `87 / 50` | `6566baa0b3ff0dfe8e3b0e71d941bec8b7a30ccb8bcac4f378cbf8e8ab6fb1cc` |
+| `qrandom.para` | `contracts/qrandom_paradice/` | `89 / 51` | `8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85` |
 | `paradice.app` | `contracts/paradice/` | `109 / 30` | `aa3a165537df50898c987e9da20962f448fe5a005ecd63dfde558c06f8bb6a13` |
 | `spade.migr` | `contracts/spade_migr/` | `13 / 7` | `c645361f679e5747dd1890ab77cbf7731c011a1737e243bc634165ec745676de` |
 | `spade.cert` | `contracts/spade_cert/` | `19 / 7` | `9c6c5b1dde65f48b323df259ae44cda1e035f0c71eb951bdd50dc0dd36658f9d` |
