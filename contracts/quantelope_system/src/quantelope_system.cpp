@@ -100,21 +100,6 @@ struct finpol_hash_row {
 };
 using finpol_hash_table = eosio::multi_index<"finpolhash"_n, finpol_hash_row>;
 
-struct qrandom_staker_div_view {
-    eosio::name staker         = {};
-    int64_t     staked_spax    = 0LL;
-    uint64_t    div_debt_e12   = 0ULL;
-    int64_t     unclaimed_qrc  = 0LL;
-    uint64_t    spax_debt_e12  = 0ULL;
-    int64_t     unclaimed_spax = 0LL;
-    uint64_t primary_key() const noexcept { return staker.value; }
-    EOSLIB_SERIALIZE(
-        qrandom_staker_div_view,
-        (staker)(staked_spax)(div_debt_e12)(unclaimed_qrc)(spax_debt_e12)(unclaimed_spax)
-    )
-};
-using qrandom_stakerdivs_view_table = eosio::multi_index<"stakerdivs"_n, qrandom_staker_div_view>;
-
 int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
     int64_t total = 0LL;
     voters_table voters(self_acct, self_acct.value);
@@ -123,7 +108,7 @@ int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
         total = v_it->staked;
     }
     if (eosio::is_account("qrandom.para"_n)) {
-        qrandom_stakerdivs_view_table sdivs("qrandom.para"_n, prod.value);
+        external::qrandom_stakerdivs_view_table sdivs("qrandom.para"_n, prod.value);
         auto sd_it = sdivs.find(prod.value);
         if (sd_it != sdivs.end() && sd_it->staked_spax > 0LL) {
             if (sd_it->staked_spax > eosio::asset::max_amount - total) {
@@ -134,6 +119,19 @@ int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
         }
     }
     return total;
+}
+
+uint64_t get_effective_producer_votes(const producer_info& p) {
+    uint64_t eff = p.total_votes;
+    if (eosio::is_account("qrandom.para"_n)) {
+        external::qrandom_bpstakers_view_table bpst("qrandom.para"_n, "qrandom.para"_n.value);
+        auto bit = bpst.find(p.owner.value);
+        if (bit != bpst.end() && bit->total_staked_spax > 0LL) {
+            const uint64_t pool_w = static_cast<uint64_t>(bit->total_staked_spax);
+            eff = (pool_w > UINT64_MAX - eff) ? UINT64_MAX : (eff + pool_w);
+        }
+    }
+    return eff;
 }
 
 // BLS12-381 prime subgroup order r = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001 (32B LE)
@@ -1310,7 +1308,9 @@ std::vector<producer_info> quantelope_system_contract::collect_scheduled_candida
     }
 
     std::sort(eligible.begin(), eligible.end(), [](const producer_info& a, const producer_info& b) {
-        if (a.total_votes != b.total_votes) return a.total_votes > b.total_votes;
+        const uint64_t va = get_effective_producer_votes(a);
+        const uint64_t vb = get_effective_producer_votes(b);
+        if (va != vb) return va > vb;
         return a.owner < b.owner;
     });
 
@@ -1453,6 +1453,15 @@ void quantelope_system_contract::rexrentres(
     const int64_t next_net = (net_weight_delta == 0LL) ? net_w : apply_delta(net_w, net_weight_delta);
     const int64_t next_cpu = (cpu_weight_delta == 0LL) ? cpu_w : apply_delta(cpu_w, cpu_weight_delta);
     eosio::intrinsics::env_set_resource_limits(receiver.value, ram_bytes, next_net, next_cpu);
+}
+
+void quantelope_system_contract::syncbpvotes(eosio::name caller) {
+    eosio::require_auth(caller);
+    global_state_singleton g_sgt(get_self(), get_self().value);
+    if (g_sgt.exists() && g_sgt.get().savanna_active &&
+        collect_scheduled_candidates(true).size() >= 3U) {
+        push_schedules_internal(caller, true);
+    }
 }
 
 void quantelope_system_contract::noop(eosio::name actor) {

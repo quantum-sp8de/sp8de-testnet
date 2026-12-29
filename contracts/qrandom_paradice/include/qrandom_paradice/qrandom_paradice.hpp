@@ -115,6 +115,50 @@ struct rex_amm_state_view {
 
 using rex_amm_state_singleton = eosio::singleton<"ammstate"_n, rex_amm_state_view>;
 
+struct eosio_global_view {
+    uint64_t      total_activated_stake = 0ULL;
+    eosio::name   core_symbol_contract  = "eosio.token"_n;
+    eosio::symbol core_symbol           = eosio::symbol("SPAX", 4);
+    uint32_t      max_ram_size_mb       = 65536U;
+    bool          savanna_active        = false;
+    uint64_t      policy_generation     = 0ULL;
+
+    EOSLIB_SERIALIZE(
+        eosio_global_view,
+        (total_activated_stake)(core_symbol_contract)(core_symbol)(max_ram_size_mb)(savanna_active)(policy_generation)
+    )
+};
+
+using eosio_global_singleton = eosio::singleton<"global"_n, eosio_global_view>;
+
+struct eosio_valgate_view {
+    bool    enforce_validator_bond     = false;
+    int64_t min_validator_spax_units   = 1000000000LL;
+    bool    enforce_operator_group_cap = false;
+    uint8_t max_validators_per_group   = 1U;
+
+    EOSLIB_SERIALIZE(
+        eosio_valgate_view,
+        (enforce_validator_bond)(min_validator_spax_units)
+        (enforce_operator_group_cap)(max_validators_per_group)
+    )
+};
+
+using eosio_valgate_singleton = eosio::singleton<"valgate"_n, eosio_valgate_view>;
+
+struct eosio_prodmeta_view {
+    eosio::name owner             = {};
+    eosio::name operator_group_id = {};
+    bool        slashed           = false;
+    uint32_t    slash_count       = 0U;
+
+    uint64_t primary_key() const noexcept { return owner.value; }
+
+    EOSLIB_SERIALIZE(eosio_prodmeta_view, (owner)(operator_group_id)(slashed)(slash_count))
+};
+
+using eosio_prodmeta_table = eosio::multi_index<"prodmeta"_n, eosio_prodmeta_view>;
+
 } // namespace external
 
 namespace qrandom_paradice {
@@ -140,6 +184,9 @@ static constexpr uint8_t  PROBATION_MIN_TICKET_CYCLES       = 3U;              /
 static constexpr uint16_t TICKET_POOL_MAX_PER_GEN_BPS       = 2500U;           // 25% per-generator cap
 static constexpr uint16_t TICKET_POOL_MAX_PER_GROUP_BPS     = 4000U;           // 40% per-operator_group_id cap
 static constexpr uint16_t DEFAULT_BP_COMMISSION_BPS         = 3000U;           // 30% BP commission / 70% stakers
+static constexpr uint16_t MAX_BP_COMMISSION_BPS             = 5000U;           // 50% max BP commission
+static constexpr uint16_t MAX_BP_COMMISSION_STEP_BPS        = 1000U;           // max +10% BP commission increase per step
+static constexpr uint32_t BP_COMMISSION_TIMELOCK_SEC        = 345600U;         // 96h (> 72h unbond hold + 24h exit window)
 static constexpr uint16_t DEFAULT_VAULT_OP_CUT_BPS          = 8000U;           // 80% stick operator / 20% SPAX bond backers
 static constexpr uint16_t MAX_VAULT_OP_CUT_BPS              = 9500U;           // Max 95% stick operator cut (>= 5% backer floor)
 static constexpr uint16_t DEFAULT_AMM_FEE_BPS               = 30U;             // 0.30% QRC <-> SPAX AMM fee
@@ -1592,6 +1639,33 @@ public:
         )
     };
 
+    struct [[eosio::table("bppoolcfg")]] bp_pool_cfg_row {
+        eosio::name           bp_account              = {};
+        bool                  accept_external_stake   = true;
+        int64_t               max_external_spax_units = 0LL; // 0 = uncapped when open
+        bool                  has_pending_commission  = false;
+        uint16_t              pending_commission_bps  = 0U;
+        eosio::time_point_sec commission_effective_at = {};
+
+        uint64_t primary_key() const { return bp_account.value; }
+
+        EOSLIB_SERIALIZE(
+            bp_pool_cfg_row,
+            (bp_account)(accept_external_stake)(max_external_spax_units)
+            (has_pending_commission)(pending_commission_bps)(commission_effective_at)
+        )
+    };
+
+    struct [[eosio::table("bpunbonds")]] bp_unbond_row {
+        eosio::name           staker         = {};
+        int64_t               unbonding_spax = 0LL;
+        eosio::time_point_sec unlock_at      = {};
+
+        uint64_t primary_key() const { return staker.value; }
+
+        EOSLIB_SERIALIZE(bp_unbond_row, (staker)(unbonding_spax)(unlock_at))
+    };
+
     using config_singleton      = eosio::singleton<"config"_n, qrandom_config>;
     using pricecfg_singleton    = eosio::singleton<"pricecfg"_n, price_config>;
     using spxpricecfg_singleton = eosio::singleton<"spxpricecfg"_n, spx_price_config>;
@@ -1661,6 +1735,8 @@ public:
     using guardcfg2_singleton   = eosio::singleton<"guardcfg2"_n, guardian_committee_cfg2_row>;
     using guardmeta_table       = eosio::multi_index<"guardmeta"_n, guardian_meta_row>;
     using tktcommittee_table    = eosio::multi_index<"tktcommittee"_n, ticket_committee_row>;
+    using bppoolcfg_table       = eosio::multi_index<"bppoolcfg"_n, bp_pool_cfg_row>;
+    using bpunbonds_table       = eosio::multi_index<"bpunbonds"_n, bp_unbond_row>;
 
     [[eosio::on_notify("*::transfer")]]
     void on_spx_transfer(
@@ -2139,10 +2215,23 @@ public:
     void setbpcomm(eosio::name bp_account, uint16_t commission_bps);
 
     [[eosio::action]]
+    void setbppoolcfg(
+        eosio::name bp_account,
+        bool        accept_external_stake,
+        int64_t     max_external_spax_units
+    );
+
+    [[eosio::action]]
+    void applybpcomm(eosio::name caller, eosio::name bp_account);
+
+    [[eosio::action]]
     void syncbpstats(eosio::name caller, eosio::name bp_account, uint32_t blocks_in_epoch);
 
     [[eosio::action]]
     void unstakebp(eosio::name staker, eosio::name bp_account, int64_t spax_units);
+
+    [[eosio::action]]
+    void claimbpunbnd(eosio::name staker, eosio::name bp_account);
 
     [[eosio::action("claimbprew")]]
     void claimbpreward(eosio::name actor, eosio::name bp_account);
@@ -2365,6 +2454,12 @@ private:
     void require_bonded_guardian(const qrandom_config& cfg, eosio::name guardian) const;
     void require_consumer_spax_stake(const qrandom_config& cfg, eosio::name acct) const;
     int64_t get_bp_own_bond_units(eosio::name bp_account) const;
+    void sync_matured_bp_commission(
+        bpstakers_table&                bpst,
+        bpstakers_table::const_iterator bp_it,
+        eosio::time_point_sec           now
+    );
+    void notify_eosio_bp_votes_changed() const;
     uint32_t tally_expired_pending_committees_internal(
         const qrandom_config& cfg,
         eosio::time_point_sec now,

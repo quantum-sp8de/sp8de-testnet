@@ -2838,6 +2838,52 @@
     {"name": "caller", "type": "name"},
     {"name": "rex_account", "type": "name"}
    ]
+  },
+  {
+   "name": "bp_pool_cfg_row",
+   "base": "",
+   "fields": [
+    {"name": "bp_account", "type": "name"},
+    {"name": "accept_external_stake", "type": "bool"},
+    {"name": "max_external_spax_units", "type": "int64"},
+    {"name": "has_pending_commission", "type": "bool"},
+    {"name": "pending_commission_bps", "type": "uint16"},
+    {"name": "commission_effective_at", "type": "time_point_sec"}
+   ]
+  },
+  {
+   "name": "bp_unbond_row",
+   "base": "",
+   "fields": [
+    {"name": "staker", "type": "name"},
+    {"name": "unbonding_spax", "type": "int64"},
+    {"name": "unlock_at", "type": "time_point_sec"}
+   ]
+  },
+  {
+   "name": "setbppoolcfg",
+   "base": "",
+   "fields": [
+    {"name": "bp_account", "type": "name"},
+    {"name": "accept_external_stake", "type": "bool"},
+    {"name": "max_external_spax_units", "type": "int64"}
+   ]
+  },
+  {
+   "name": "applybpcomm",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "bp_account", "type": "name"}
+   ]
+  },
+  {
+   "name": "claimbpunbnd",
+   "base": "",
+   "fields": [
+    {"name": "staker", "type": "name"},
+    {"name": "bp_account", "type": "name"}
+   ]
   }
  ],
  "actions": [
@@ -3154,7 +3200,10 @@
   {"name": "sweepguardlv", "type": "sweepguardlv", "ricardian_contract": ""},
   {"name": "setguardcfg2", "type": "setguardcfg2", "ricardian_contract": ""},
   {"name": "committkt5", "type": "committkt5", "ricardian_contract": ""},
-  {"name": "migrateamm", "type": "migrateamm", "ricardian_contract": ""}
+  {"name": "migrateamm", "type": "migrateamm", "ricardian_contract": ""},
+  {"name": "setbppoolcfg", "type": "setbppoolcfg", "ricardian_contract": ""},
+  {"name": "applybpcomm", "type": "applybpcomm", "ricardian_contract": ""},
+  {"name": "claimbpunbnd", "type": "claimbpunbnd", "ricardian_contract": ""}
  ],
  "tables": [
   {
@@ -3339,7 +3388,9 @@
   {"name": "guardcfg", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_committee_cfg_row"},
   {"name": "guardcfg2", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_committee_cfg2_row"},
   {"name": "guardmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_meta_row"},
-  {"name": "tktcommittee", "index_type": "i64", "key_names": [], "key_types": [], "type": "ticket_committee_row"}
+  {"name": "tktcommittee", "index_type": "i64", "key_names": [], "key_types": [], "type": "ticket_committee_row"},
+  {"name": "bppoolcfg", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_pool_cfg_row"},
+  {"name": "bpunbonds", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_unbond_row"}
  ],
  "ricardian_clauses": [],
  "error_messages": [],

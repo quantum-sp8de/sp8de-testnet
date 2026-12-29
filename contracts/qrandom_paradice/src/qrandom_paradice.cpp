@@ -1135,14 +1135,48 @@ void qrandom_paradice_contract::on_spx_transfer(
         }
         bpstakers_table bpst(get_self(), get_self().value);
         auto bp_it = bpst.find(bp.value);
+        stakerdivs_table sdivs(get_self(), bp.value);
+        auto sd_it = sdivs.find(from.value);
+
+        if (from != bp) {
+            bppoolcfg_table pcfg(get_self(), get_self().value);
+            auto pc_it = pcfg.find(bp.value);
+            if (pc_it != pcfg.end()) {
+                eosio::check(pc_it->accept_external_stake, "BP external staking pool is closed by producer");
+                if (pc_it->max_external_spax_units > 0LL) {
+                    const int64_t cur_total = (bp_it != bpst.end()) ? bp_it->total_staked_spax : 0LL;
+                    auto sd_bp = sdivs.find(bp.value);
+                    const int64_t cur_own = (sd_bp != sdivs.end() && sd_bp->staked_spax > 0LL)
+                        ? sd_bp->staked_spax
+                        : 0LL;
+                    const int64_t cur_ext = (cur_total > cur_own) ? (cur_total - cur_own) : 0LL;
+                    eosio::check(
+                        cur_ext <= pc_it->max_external_spax_units &&
+                        quantity.amount <= pc_it->max_external_spax_units - cur_ext,
+                        "bp_stake deposit exceeds producer max_external_spax_units cap"
+                    );
+                }
+            }
+        }
+        if (bp_it != bpst.end()) {
+            eosio::check(
+                bp_it->total_staked_spax <= eosio::asset::max_amount - quantity.amount,
+                "BP total_staked_spax overflow"
+            );
+        }
+        if (sd_it != sdivs.end()) {
+            eosio::check(
+                sd_it->staked_spax <= eosio::asset::max_amount - quantity.amount,
+                "staker staked_spax overflow"
+            );
+        }
+
         if (bp_it == bpst.end()) {
             bp_it = bpst.emplace(get_self(), [&](auto& row) {
                 row.bp_account     = bp;
                 row.commission_bps = DEFAULT_BP_COMMISSION_BPS;
             });
         }
-        stakerdivs_table sdivs(get_self(), bp.value);
-        auto sd_it = sdivs.find(from.value);
         if (sd_it == sdivs.end()) {
             sdivs.emplace(get_self(), [&](auto& row) {
                 row.staker        = from;
@@ -1159,19 +1193,7 @@ void qrandom_paradice_contract::on_spx_transfer(
         bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
             row.total_staked_spax += quantity.amount;
         });
-        bpstakemeta_table hmeta(get_self(), bp.value);
-        auto hm_it = hmeta.find(from.value);
-        const eosio::time_point_sec now_st = now_sec();
-        if (hm_it == hmeta.end()) {
-            hmeta.emplace(get_self(), [&](auto& row) {
-                row.staker     = from;
-                row.updated_at = now_st;
-            });
-        } else {
-            hmeta.modify(hm_it, eosio::same_payer, [&](auto& row) {
-                row.updated_at = now_st;
-            });
-        }
+        notify_eosio_bp_votes_changed();
         return;
     }
 
@@ -5651,6 +5673,45 @@ int64_t qrandom_paradice_contract::get_bp_own_bond_units(eosio::name bp_account)
     return total;
 }
 
+void qrandom_paradice_contract::sync_matured_bp_commission(
+    bpstakers_table&                bpst,
+    bpstakers_table::const_iterator bp_it,
+    eosio::time_point_sec           now
+) {
+    if (bp_it == bpst.end()) {
+        return;
+    }
+    bppoolcfg_table pcfg(get_self(), get_self().value);
+    auto pc_it = pcfg.find(bp_it->bp_account.value);
+    if (pc_it != pcfg.end() &&
+        pc_it->has_pending_commission &&
+        now.sec_since_epoch() >= pc_it->commission_effective_at.sec_since_epoch()) {
+        const uint16_t next_comm = std::min<uint16_t>(MAX_BP_COMMISSION_BPS, pc_it->pending_commission_bps);
+        bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
+            row.commission_bps = next_comm;
+        });
+        pcfg.modify(pc_it, eosio::same_payer, [](auto& row) {
+            row.has_pending_commission  = false;
+            row.pending_commission_bps  = 0U;
+            row.commission_effective_at = eosio::time_point_sec{};
+        });
+    }
+}
+
+void qrandom_paradice_contract::notify_eosio_bp_votes_changed() const {
+    if (eosio::is_account("eosio"_n)) {
+        external::eosio_global_singleton gs("eosio"_n, "eosio"_n.value);
+        if (gs.exists() && gs.get().savanna_active) {
+            eosio::action(
+                eosio::permission_level{get_self(), "active"_n},
+                "eosio"_n,
+                "syncbpvotes"_n,
+                std::make_tuple(get_self())
+            ).send();
+        }
+    }
+}
+
 uint32_t qrandom_paradice_contract::tally_expired_pending_committees_internal(
     const qrandom_config& cfg,
     eosio::time_point_sec now,
@@ -6855,6 +6916,10 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
 
         // 3. BP + SPAX Stakers (45% QRC + ramfee_bp_pool SPAX), gated by `bpgate` own-bond & Dual-QC finality score
         bpstakers_table bpst(get_self(), get_self().value);
+        const eosio::time_point_sec dist_now = now_sec();
+        for (auto bp_it = bpst.begin(); bp_it != bpst.end(); ++bp_it) {
+            sync_matured_bp_commission(bpst, bp_it, dist_now);
+        }
         bpgate_singleton bpg_tbl(get_self(), get_self().value);
         const auto bpg = bpg_tbl.get_or_default(bp_bond_gate_row{});
         bpqcstats_table bpqc(get_self(), get_self().value);
@@ -7737,7 +7802,7 @@ void qrandom_paradice_contract::migrateamm(eosio::name caller, eosio::name rex_a
 
 void qrandom_paradice_contract::setbpcomm(eosio::name bp_account, uint16_t commission_bps) {
     require_auth(bp_account);
-    eosio::check(commission_bps <= 5000U, "BP commission_bps must be <= 5000 bps");
+    eosio::check(commission_bps <= MAX_BP_COMMISSION_BPS, "BP commission_bps must be <= 5000 bps");
     {
         external::eosio_producers_table prods_tbl("eosio"_n, "eosio"_n.value);
         if (prods_tbl.begin() != prods_tbl.end()) {
@@ -7747,18 +7812,130 @@ void qrandom_paradice_contract::setbpcomm(eosio::name bp_account, uint16_t commi
             );
         }
     }
+
+    const eosio::time_point_sec now = now_sec();
     bpstakers_table bpst(get_self(), get_self().value);
     auto bp_it = bpst.find(bp_account.value);
+    if (bp_it != bpst.end()) {
+        sync_matured_bp_commission(bpst, bp_it, now);
+        bp_it = bpst.find(bp_account.value);
+    }
+
+    const uint16_t cur_comm = (bp_it != bpst.end()) ? bp_it->commission_bps : DEFAULT_BP_COMMISSION_BPS;
+    if (commission_bps > cur_comm) {
+        eosio::check(
+            commission_bps - cur_comm <= MAX_BP_COMMISSION_STEP_BPS,
+            "BP commission increase exceeds max step of 1000 bps (10%)"
+        );
+    }
+
+    bppoolcfg_table pcfg(get_self(), get_self().value);
+    auto pc_it = pcfg.find(bp_account.value);
+
     if (bp_it == bpst.end()) {
-        bpst.emplace(bp_account, [&](auto& row) {
+        const uint16_t init_comm = (commission_bps <= DEFAULT_BP_COMMISSION_BPS)
+            ? commission_bps
+            : DEFAULT_BP_COMMISSION_BPS;
+        bp_it = bpst.emplace(bp_account, [&](auto& row) {
             row.bp_account     = bp_account;
-            row.commission_bps = commission_bps;
+            row.commission_bps = init_comm;
         });
-    } else {
+    }
+
+    if (commission_bps <= cur_comm) {
         bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
             row.commission_bps = commission_bps;
         });
+        if (pc_it != pcfg.end() && pc_it->has_pending_commission) {
+            pcfg.modify(pc_it, eosio::same_payer, [](auto& row) {
+                row.has_pending_commission  = false;
+                row.pending_commission_bps  = 0U;
+                row.commission_effective_at = eosio::time_point_sec{};
+            });
+        }
+    } else {
+        const eosio::time_point_sec eff_at(now.sec_since_epoch() + BP_COMMISSION_TIMELOCK_SEC);
+        if (pc_it == pcfg.end()) {
+            pcfg.emplace(bp_account, [&](auto& row) {
+                row.bp_account              = bp_account;
+                row.accept_external_stake   = true;
+                row.max_external_spax_units = 0LL;
+                row.has_pending_commission  = true;
+                row.pending_commission_bps  = commission_bps;
+                row.commission_effective_at = eff_at;
+            });
+        } else {
+            pcfg.modify(pc_it, eosio::same_payer, [&](auto& row) {
+                row.has_pending_commission  = true;
+                row.pending_commission_bps  = commission_bps;
+                row.commission_effective_at = eff_at;
+            });
+        }
     }
+}
+
+void qrandom_paradice_contract::setbppoolcfg(
+    eosio::name bp_account,
+    bool        accept_external_stake,
+    int64_t     max_external_spax_units
+) {
+    require_auth(bp_account);
+    eosio::check(
+        max_external_spax_units >= 0LL && max_external_spax_units <= eosio::asset::max_amount,
+        "max_external_spax_units out of range"
+    );
+    {
+        external::eosio_producers_table prods_tbl("eosio"_n, "eosio"_n.value);
+        if (prods_tbl.begin() != prods_tbl.end()) {
+            eosio::check(
+                prods_tbl.find(bp_account.value) != prods_tbl.end(),
+                "bp_account is not a registered producer in eosio::producers"
+            );
+        }
+    }
+
+    bpstakers_table bpst(get_self(), get_self().value);
+    if (bpst.find(bp_account.value) == bpst.end()) {
+        bpst.emplace(bp_account, [&](auto& row) {
+            row.bp_account     = bp_account;
+            row.commission_bps = DEFAULT_BP_COMMISSION_BPS;
+        });
+    }
+
+    bppoolcfg_table pcfg(get_self(), get_self().value);
+    auto pc_it = pcfg.find(bp_account.value);
+    if (pc_it == pcfg.end()) {
+        pcfg.emplace(bp_account, [&](auto& row) {
+            row.bp_account              = bp_account;
+            row.accept_external_stake   = accept_external_stake;
+            row.max_external_spax_units = max_external_spax_units;
+        });
+    } else {
+        pcfg.modify(pc_it, eosio::same_payer, [&](auto& row) {
+            row.accept_external_stake   = accept_external_stake;
+            row.max_external_spax_units = max_external_spax_units;
+        });
+    }
+}
+
+void qrandom_paradice_contract::applybpcomm(eosio::name caller, eosio::name bp_account) {
+    require_auth(caller);
+    bpstakers_table bpst(get_self(), get_self().value);
+    auto bp_it = bpst.find(bp_account.value);
+    eosio::check(bp_it != bpst.end(), "BP staker pool not found");
+
+    bppoolcfg_table pcfg(get_self(), get_self().value);
+    auto pc_it = pcfg.find(bp_account.value);
+    eosio::check(
+        pc_it != pcfg.end() && pc_it->has_pending_commission,
+        "no pending BP commission update"
+    );
+    const eosio::time_point_sec now = now_sec();
+    eosio::check(
+        now.sec_since_epoch() >= pc_it->commission_effective_at.sec_since_epoch(),
+        "96h BP commission timelock has not elapsed"
+    );
+    sync_matured_bp_commission(bpst, bp_it, now);
 }
 
 void qrandom_paradice_contract::syncbpstats(eosio::name caller, eosio::name bp_account, uint32_t blocks_in_epoch) {
@@ -7786,7 +7963,7 @@ void qrandom_paradice_contract::syncbpstats(eosio::name caller, eosio::name bp_a
 
 void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_account, int64_t spax_units) {
     require_auth(staker);
-    eosio::check(spax_units > 0LL, "unstake spax_units must be positive");
+    eosio::check(spax_units >= 0LL, "unstake spax_units cannot be negative");
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
@@ -7797,36 +7974,119 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
 
     stakerdivs_table sdivs(get_self(), bp_account.value);
     auto sd_it = sdivs.find(staker.value);
-    eosio::check(sd_it != sdivs.end() && sd_it->staked_spax >= spax_units, "insufficient BP staked SPAX");
 
-    bpstakemeta_table hmeta(get_self(), bp_account.value);
-    auto hm_it = hmeta.find(staker.value);
-    if (hm_it != hmeta.end()) {
-        eosio::check(
-            now_sec().sec_since_epoch() >= hm_it->updated_at.sec_since_epoch() + MIN_VAULT_UNBOND_SEC,
-            "72h BP stake hold cooldown has not elapsed"
-        );
+    bpunbonds_table unbonds(get_self(), bp_account.value);
+    auto ub_it = unbonds.find(staker.value);
+
+    const eosio::time_point_sec now = now_sec();
+    const bool has_pending_unbond = (ub_it != unbonds.end() && ub_it->unbonding_spax > 0LL);
+    const bool cooldown_elapsed =
+        has_pending_unbond && (now.sec_since_epoch() >= ub_it->unlock_at.sec_since_epoch());
+
+    bool self_bp_approved = false;
+    bool self_bp_slashed  = false;
+    if (staker == bp_account && eosio::is_account("eosio"_n)) {
+        external::eosio_producers_table prods("eosio"_n, "eosio"_n.value);
+        auto pit = prods.find(bp_account.value);
+        if (pit != prods.end() && pit->approved) {
+            self_bp_approved = true;
+        }
+        external::eosio_prodmeta_table pmeta("eosio"_n, "eosio"_n.value);
+        auto mit = pmeta.find(bp_account.value);
+        if (mit != pmeta.end() && mit->slashed) {
+            self_bp_slashed = true;
+        }
     }
+
+    // Step 2: Claim matured 72h exit-unbond request (`claimbpunbnd` or `unstakebp(..., 0)`)
+    if (spax_units == 0LL || (cooldown_elapsed && spax_units <= ub_it->unbonding_spax)) {
+        eosio::check(has_pending_unbond, "no pending BP unbond request");
+        eosio::check(cooldown_elapsed, "72h BP stake hold cooldown has not elapsed");
+        eosio::check(!self_bp_slashed, "slashed validator BP unbond is frozen pending slash resolution");
+
+        const int64_t release_units = (spax_units == 0LL) ? ub_it->unbonding_spax : spax_units;
+        eosio::check(release_units > 0LL && ub_it->unbonding_spax >= release_units, "insufficient matured BP unbond SPAX");
+
+        if (ub_it->unbonding_spax == release_units) {
+            unbonds.erase(ub_it);
+        } else {
+            unbonds.modify(ub_it, eosio::same_payer, [&](auto& row) {
+                row.unbonding_spax -= release_units;
+            });
+        }
+
+        qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
+        const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
+        eosio::action(
+            eosio::permission_level{get_self(), "active"_n},
+            cfg.spx_token_contract,
+            "transfer"_n,
+            std::make_tuple(get_self(), staker, eosio::asset(release_units, resolve_core_symbol(cfg2)), std::string("SP8DE BP unstake SPAX"))
+        ).send();
+        return;
+    }
+
+    if ((sd_it == sdivs.end() || sd_it->staked_spax < spax_units) && has_pending_unbond && !cooldown_elapsed) {
+        eosio::check(false, "72h BP stake hold cooldown has not elapsed");
+    }
+
+    // Step 1: Initiate exit-based 72h unbonding (immediately settles dividends & stops vote/dividend weight)
+    eosio::check(
+        spax_units > 0LL && sd_it != sdivs.end() && sd_it->staked_spax >= spax_units,
+        "insufficient BP staked SPAX"
+    );
+    if (self_bp_approved || self_bp_slashed) {
+        external::eosio_valgate_singleton vg_sgt("eosio"_n, "eosio"_n.value);
+        const auto vg = vg_sgt.get_or_default(external::eosio_valgate_view{});
+        if (vg.enforce_validator_bond && vg.min_validator_spax_units > 0LL) {
+            const int64_t cur_own = get_bp_own_bond_units(bp_account);
+            eosio::check(
+                cur_own >= spax_units && (cur_own - spax_units) >= vg.min_validator_spax_units,
+                "approved or slashed validator cannot unbond below min_validator_spax_units"
+            );
+        }
+    }
+    const int64_t cur_unbonding = (ub_it != unbonds.end()) ? ub_it->unbonding_spax : 0LL;
+    eosio::check(
+        cur_unbonding <= eosio::asset::max_amount - spax_units,
+        "BP unbonding_spax overflow"
+    );
 
     sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
         settle_bp_staker_dividends(*bp_it, row);
         row.staked_spax -= spax_units;
     });
+    bpstakemeta_table hmeta(get_self(), bp_account.value);
+    auto hm_it = hmeta.find(staker.value);
     if (hm_it != hmeta.end() && sd_it->staked_spax == 0LL) {
         hmeta.erase(hm_it);
+    }
+    if (sd_it->staked_spax == 0LL && sd_it->unclaimed_qrc == 0LL && sd_it->unclaimed_spax == 0LL) {
+        sdivs.erase(sd_it);
     }
     bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
         row.total_staked_spax -= spax_units;
     });
 
-    qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
-    const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
-    eosio::action(
-        eosio::permission_level{get_self(), "active"_n},
-        cfg.spx_token_contract,
-        "transfer"_n,
-        std::make_tuple(get_self(), staker, eosio::asset(spax_units, resolve_core_symbol(cfg2)), std::string("SP8DE BP unstake SPAX"))
-    ).send();
+    const eosio::time_point_sec unlock_tp(now.sec_since_epoch() + MIN_VAULT_UNBOND_SEC);
+    if (ub_it == unbonds.end()) {
+        unbonds.emplace(get_self(), [&](auto& row) {
+            row.staker         = staker;
+            row.unbonding_spax = spax_units;
+            row.unlock_at      = unlock_tp;
+        });
+    } else {
+        unbonds.modify(ub_it, eosio::same_payer, [&](auto& row) {
+            row.unbonding_spax += spax_units;
+            row.unlock_at       = unlock_tp;
+        });
+    }
+    notify_eosio_bp_votes_changed();
+}
+
+void qrandom_paradice_contract::claimbpunbnd(eosio::name staker, eosio::name bp_account) {
+    require_auth(staker);
+    unstakebp(staker, bp_account, 0LL);
 }
 
 void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_account) {
@@ -7873,6 +8133,9 @@ void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_
             row.unclaimed_spax = 0LL;
         });
         eosio::check(out_qrc > 0LL || out_spax > 0LL, "no unclaimed staker dividends");
+        if (sd_it->staked_spax == 0LL) {
+            sdivs.erase(sd_it);
+        }
     }
 
     if (out_qrc > 0LL) {
@@ -8215,6 +8478,13 @@ void qrandom_paradice_contract::prunebpstkr(eosio::name bp_account) {
 
     stakerdivs_table sdivs(get_self(), bp_account.value);
     eosio::check(sdivs.begin() == sdivs.end(), "cannot prune bpstakers row with existing stakerdivs rows");
+    bpunbonds_table unbonds(get_self(), bp_account.value);
+    eosio::check(unbonds.begin() == unbonds.end(), "cannot prune bpstakers row with pending bpunbonds rows");
+    bppoolcfg_table pcfg(get_self(), get_self().value);
+    auto pc_it = pcfg.find(bp_account.value);
+    if (pc_it != pcfg.end()) {
+        pcfg.erase(pc_it);
+    }
     bpst.erase(bp_it);
 }
 

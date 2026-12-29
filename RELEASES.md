@@ -9,9 +9,24 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ---
 
+## `#16` BP Election Weight, Pool Consent & `96 h` Commission Timelock Bundle — **LIVE Since `2026-12-29` (`LIB = 2,004,899`)**
+
+> **Status:** **DEPLOYED.** Live on-chain `eosio` (`0f9f4c8726834e4ff7f9e56e7c0b42cd15d61657552fed4594b7a8e4b7e55de6`, `28` actions / `7` tables, `tx f059d8a4ab00043cdb2a21028fe6c4d7029cda0d6aca60f02da87aa90fd9faed`) and `qrandom.para` (`74bfa85347974cf181e8799d840b34517b940614653fb1304f2bb0af995f6661`, `93` actions / `53` tables, `tx bbda76b19dd86214ef5ae239b2601f36ddca198d48353cf6f69b484363d00f9b`).
+
+1. **`bp_stake:<bp>` -> `1:1` Producer Schedule Election Weight (`eosio` + `qrandom.para`, `#16`):**
+   - `quantelope_system::collect_scheduled_candidates` now adds `qrandom.para::bpstakers[bp].total_staked_spax` `1:1` into each candidate's effective election ranking while keeping `eosio::valgate` (`>= 100,000.0000 SPAX`) strictly on the validator's own slashable bond (`eosio::voters[bp].staked + qrandom.para::stakerdivs(bp)[bp].staked_spax`).
+   - Adds `eosio::syncbpvotes(caller)`, automatically dispatched inline by `qrandom.para` whenever `bp_stake:<bp>` or `unstakebp` updates a producer's staked pool while Catalysis consensus is active.
+2. **Producer Pool Consent & Saturation Cap (`bppoolcfg` table, `setbppoolcfg`, `#16`):**
+   - Adds BP-authorized `qrandom.para::setbppoolcfg(bp_account, accept_external_stake, max_external_spax_units)` (`bppoolcfg` table). When `accept_external_stake == false` or an incoming external `bp_stake:<bp>` deposit (`from != bp_account`) would exceed `max_external_spax_units` (`> 0`), `on_spx_transfer` rejects the deposit atomically while always permitting BP self-stake and staker claims/exits.
+3. **`96 h` Timelocked Commission Increases (`<= +1,000 bps` Step) & Exit-Initiated `72 h` Unbonding (`bpunbonds`, `#16`):**
+   - Commission *decreases* (`commission_bps <= current`) apply immediately in `setbpcomm` (and cancel any pending increase), while commission *increases* enforce `commission_bps - current <= 1000` (`+10%` max step) and queue in `bppoolcfg` (`has_pending_commission = true`, `pending_commission_bps`, `commission_effective_at = now + 345,600 s` / `96 h`), promoting automatically in `distribute` or via `applybpcomm(caller, bp_account)` once matured.
+   - Replaces deposit-timestamp locks with 2-step exit-initiated unbonding (`unstakebp(staker, bp_account, spax_units)` -> `bpunbonds` `72 h` queue -> `claimbpunbnd(staker, bp_account)` or `unstakebp(..., 0)`), so top-ups never re-lock existing principal and stakers always have a `>= 24 h` exit margin before any higher commission rate takes effect.
+
+---
+
 ## Quantelope REX (`eosio.rex`) & Built-In `QRC <-> SPAX` AMM Bundle — **LIVE Since `2026-12-28` (`15/15` Deployed WASM32)**
 
-> **Status:** **DEPLOYED.** Live on-chain `eosio.rex` (`952ee5624c20b36abfb5949f2b0338b5aff0f277ff64801ab8fbe56352395986`, `13` actions / `8` tables), `eosio` (`05d73a382c43fa7a7327414ec328fcbc80a96a457139902393caf34a719f2558`, `27` actions / `7` tables), and `qrandom.para` (`a068fe327bf9baf04e402cc82fc803fce25c305c93e24416cac14f42132e956e`, `90` actions / `51` tables).
+> **Status:** **DEPLOYED.** Live on-chain `eosio.rex` (`952ee5624c20b36abfb5949f2b0338b5aff0f277ff64801ab8fbe56352395986`, `13` actions / `8` tables), superseded on `eosio` (`05d73a38… -> 0f9f4c87…`) and `qrandom.para` (`a068fe32… -> 74bfa853…`) by the `#16` bundle above.
 
 1. **Dedicated Quantelope REX + `24h` PowerUp Resource Market (`contracts/quantelope_rex/`, `eosio.rex`):**
    - `SPAX` stakers (`rex_stake` / `buyrex`, `72h` maturity, `1,000` dead REX shares locked to `eosio.null`) earn auto-compounding yield from `24h` PowerUp CPU/NET burst rentals (`powerup`, payable in `SPAX` or `QRC`) plus `20%` of L1 RAM fees (`ramfee_rex_pool`), delegating resources via `eosio::rexrentres` strictly isolated from `eosio::voters` and validator own-bonds.
@@ -38,14 +53,14 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ---
 
-## 0. Current Live `15/15` Contract Release (`2026-12-28` Quantelope REX, Multi-Operator Validator, BLS PoP & Guardian Hardening)
+## 0. Current Live `15/15` Contract Release (`2026-12-29` `#16` BP Election/Pool/Commission Hardening + Quantelope REX)
 
 | On-Chain Account | Source Tree (`contracts/`) | ABI (`act / tbl`) | Live `code_hash` (`/v1/chain/get_code_hash`) |
 |---|---|---|---|
-| `eosio` | `contracts/quantelope_system/` | `27 / 7` | `05d73a382c43fa7a7327414ec328fcbc80a96a457139902393caf34a719f2558` |
+| `eosio` | `contracts/quantelope_system/` | `28 / 7` | `0f9f4c8726834e4ff7f9e56e7c0b42cd15d61657552fed4594b7a8e4b7e55de6` |
 | `eosio.rex` | `contracts/quantelope_rex/` | `13 / 8` | `952ee5624c20b36abfb5949f2b0338b5aff0f277ff64801ab8fbe56352395986` |
 | `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `6 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
-| `qrandom.para` | `contracts/qrandom_paradice/` | `90 / 51` | `a068fe327bf9baf04e402cc82fc803fce25c305c93e24416cac14f42132e956e` |
+| `qrandom.para` | `contracts/qrandom_paradice/` | `93 / 53` | `74bfa85347974cf181e8799d840b34517b940614653fb1304f2bb0af995f6661` |
 | `paradice.app` | `contracts/paradice/` | `109 / 30` | `aa3a165537df50898c987e9da20962f448fe5a005ecd63dfde558c06f8bb6a13` |
 | `spade.migr` | `contracts/spade_migr/` | `13 / 7` | `c645361f679e5747dd1890ab77cbf7731c011a1737e243bc634165ec745676de` |
 | `spade.cert` | `contracts/spade_cert/` | `19 / 7` | `9c6c5b1dde65f48b323df259ae44cda1e035f0c71eb951bdd50dc0dd36658f9d` |

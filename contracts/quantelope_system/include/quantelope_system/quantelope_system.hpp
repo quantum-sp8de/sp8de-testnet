@@ -18,6 +18,47 @@
 #include <eosio/singleton.hpp>
 #include <eosio/system.hpp>
 
+namespace external {
+
+struct qrandom_staker_div_view {
+    eosio::name staker         = {};
+    int64_t     staked_spax    = 0LL;
+    uint64_t    div_debt_e12   = 0ULL;
+    int64_t     unclaimed_qrc  = 0LL;
+    uint64_t    spax_debt_e12  = 0ULL;
+    int64_t     unclaimed_spax = 0LL;
+
+    uint64_t primary_key() const noexcept { return staker.value; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_staker_div_view,
+        (staker)(staked_spax)(div_debt_e12)(unclaimed_qrc)(spax_debt_e12)(unclaimed_spax)
+    )
+};
+using qrandom_stakerdivs_view_table = eosio::multi_index<"stakerdivs"_n, qrandom_staker_div_view>;
+
+struct qrandom_bp_staker_pool_view {
+    eosio::name bp_account            = {};
+    int64_t     total_staked_spax     = 0LL;
+    uint16_t    commission_bps        = 3000U;
+    int64_t     unclaimed_bp_qrc      = 0LL;
+    int64_t     unclaimed_bp_spax     = 0LL;
+    uint64_t    acc_div_per_spax_e12  = 0ULL;
+    uint64_t    acc_spax_div_e12      = 0ULL;
+    uint32_t    blocks_in_epoch       = 0U;
+
+    uint64_t primary_key() const noexcept { return bp_account.value; }
+
+    EOSLIB_SERIALIZE(
+        qrandom_bp_staker_pool_view,
+        (bp_account)(total_staked_spax)(commission_bps)(unclaimed_bp_qrc)
+        (unclaimed_bp_spax)(acc_div_per_spax_e12)(acc_spax_div_e12)(blocks_in_epoch)
+    )
+};
+using qrandom_bpstakers_view_table = eosio::multi_index<"bpstakers"_n, qrandom_bp_staker_pool_view>;
+
+} // namespace external
+
 namespace quantelope_system {
 
 static constexpr eosio::symbol SPAX_SYMBOL             = eosio::symbol("SPAX", 4);
@@ -254,6 +295,9 @@ public:
         int64_t     net_weight_delta,
         int64_t     cpu_weight_delta
     );
+
+    [[eosio::action]]
+    void syncbpvotes(eosio::name caller);
 
     [[eosio::action]]
     void noop(eosio::name actor);

@@ -3409,19 +3409,23 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
             notify_tok.on_spx_transfer(papp, self, eosio::asset(50000LL, qrandom_paradice::SPX_SYMBOL), "buycred");
         }), "[SC-MED-05] post-migration on_spx_transfer must reject legacy 4,SPX deposits");
 
-        // SC-CRIT-05c: 72h hold on unstakebp prevents 0-second flash-stake distribution sniping!
+        // SC-CRIT-05c: Exit-initiated 72h unbonding on unstakebp + claimbpunbnd prevents 0-second flash-stake sniping!
         const eosio::name flash_staker = "flashstkr111"_n;
         notify_tok.on_spx_transfer(flash_staker, self, eosio::asset(500000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:val.guard111");
         eosio::test_env::clear_auth();
         eosio::test_env::set_auth(flash_staker, true);
-        eosio::check(expect_throws([&]() {
-            con.unstakebp(flash_staker, vals[0], 500000LL);
-        }), "[SC-CRIT-05c] unstakebp before 72h hold must revert");
-        eosio::test_env::mock_now_sec() += qrandom_paradice_contract::MIN_VAULT_UNBOND_SEC;
         eosio::test_env::clear_dispatched_actions();
         con.unstakebp(flash_staker, vals[0], 500000LL);
+        eosio::check(eosio::test_env::dispatched_actions().size() == 0U,
+                     "[SC-CRIT-05c] Step-1 unstakebp must queue 72h exit unbond without immediate transfer");
+        eosio::check(expect_throws([&]() {
+            con.claimbpunbnd(flash_staker, vals[0]);
+        }), "[SC-CRIT-05c] claimbpunbnd before 72h hold must revert");
+        eosio::test_env::mock_now_sec() += qrandom_paradice_contract::MIN_VAULT_UNBOND_SEC;
+        eosio::test_env::clear_dispatched_actions();
+        con.claimbpunbnd(flash_staker, vals[0]);
         eosio::check(eosio::test_env::dispatched_actions().size() == 1U,
-                     "[SC-CRIT-05c] unstakebp after 72h hold must transfer SPAX");
+                     "[SC-CRIT-05c] claimbpunbnd after 72h hold must transfer SPAX");
 
         // SC-CRIT-04c: Promo-credit-funded assignbeacon MUST record paid_ratio_bps == 0 in promotkts,
         // earn 0 earned_qrc_tickets on revealtkt2, drain 0 guard_fee on recovticket, and erase promotkts!
@@ -4251,12 +4255,21 @@ void test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond() {
     eosio::check(bpst_w2.get(bp_val.value).commission_bps == 3000U,
                  "[W2-5] newly-created bpstakers row must default to 3000 bps (30%) commission");
 
-    // Verify `setbpcomm` accepts 0..4500 bps
+    // Verify `setbpcomm` enforces <= +1000 bps step + 96h pending timelock on increases and instant cancellation
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth(bp_val, true);
-    con.setbpcomm(bp_val, 4500U);
-    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 4500U, "[W2-5] setbpcomm must allow 4500 bps");
+    eosio::check(expect_throws([&]() {
+        con.setbpcomm(bp_val, 4500U); // +1500 bps > 1000 bps step cap
+    }), "[W2-5] setbpcomm > +1000 bps step must revert");
+    con.setbpcomm(bp_val, 4000U);
+    qrandom_paradice_contract::bppoolcfg_table pcfg_w2(self, self.value);
+    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 3000U &&
+                 pcfg_w2.get(bp_val.value).has_pending_commission &&
+                 pcfg_w2.get(bp_val.value).pending_commission_bps == 4000U,
+                 "[W2-5] setbpcomm increase must queue in bppoolcfg without mutating live commission_bps");
     con.setbpcomm(bp_val, 3000U);
+    eosio::check(!pcfg_w2.get(bp_val.value).has_pending_commission,
+                 "[W2-5] setbpcomm <= cur_comm must cancel pending commission hike");
 
     // Seed exact 100.0000 QRC (`1,000,000` units) BP pool + 50.0000 SPAX (`500,000` units) RAM fee pool
     qrandom_paradice_contract::poolmeta_singleton pm_w2(self, self.value);
@@ -4460,6 +4473,131 @@ void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
     external::rex_amm_state_singleton(rex, rex.value).remove();
 }
 
+static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1798500000U;
+
+    const eosio::name self  = "qrand.iss16"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name tok   = "eosio.token"_n;
+    const eosio::name papp  = "paradice.app"_n;
+    const eosio::name bp    = "iss16bp11111"_n;
+    const eosio::name whale = "whalestkr111"_n;
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_tok(self, tok);
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, admin, "spade.treas"_n, tok, papp, 0U);
+    con.migratesym(admin);
+
+    external::eosio_producers_table eprods("eosio"_n, "eosio"_n.value);
+    if (eprods.find(bp.value) == eprods.end()) {
+        eprods.emplace("eosio"_n, [&](auto& r) {
+            r.owner     = bp;
+            r.is_active = true;
+            r.approved  = true;
+        });
+    } else {
+        eprods.modify(eprods.find(bp.value), eosio::same_payer, [](auto& r) {
+            r.is_active = true;
+            r.approved  = true;
+        });
+    }
+    external::eosio_global_singleton eglob("eosio"_n, "eosio"_n.value);
+    {
+        external::eosio_global_view gv{};
+        gv.savanna_active = true;
+        eglob.set(gv, "eosio"_n);
+    }
+
+    // 1. Producer closes external staking (`accept_external_stake = false`): external whale blocked, self-stake allowed!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp, true);
+    con.setbppoolcfg(bp, false, 0LL);
+
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(whale, self, eosio::asset(5000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
+    }), "[#16-B] closed BP pool must reject unconsented external bp_stake");
+
+    eosio::test_env::clear_dispatched_actions();
+    notify_tok.on_spx_transfer(bp, self, eosio::asset(1000000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
+    eosio::check(eosio::test_env::dispatched_actions().size() == 1U &&
+                 eosio::test_env::dispatched_actions()[0].act_name == "syncbpvotes"_n,
+                 "[#16-1] bp_stake while savanna_active must dispatch inline eosio::syncbpvotes");
+
+    // 2. Producer opens pool with `max_external_spax_units = 500.0000 SPAX` (5,000,000 units)
+    con.setbppoolcfg(bp, true, 5000000LL);
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(whale, self, eosio::asset(5000001LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
+    }), "[#16-B] external bp_stake above max_external_spax_units must revert");
+
+    // Two top-ups within cap (300 SPAX at t=0, 200 SPAX at t=48h): top-up MUST NOT lock earlier principal on exit!
+    notify_tok.on_spx_transfer(whale, self, eosio::asset(3000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
+    eosio::test_env::mock_now_sec() += 172800U; // +48h
+    notify_tok.on_spx_transfer(whale, self, eosio::asset(2000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
+
+    // 3. Commission cut (30% -> 20%) applies immediately; increase > +10% rejected; +10% (20% -> 30%) timelocked 96h!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp, true);
+    con.setbpcomm(bp, 2000U);
+    qrandom_paradice_contract::bpstakers_table bpst(self, self.value);
+    eosio::check(bpst.get(bp.value).commission_bps == 2000U, "[#16-A] commission decrease must apply immediately");
+
+    eosio::check(expect_throws([&]() {
+        con.setbpcomm(bp, 3001U);
+    }), "[#16-A] commission increase > 1000 bps step must revert");
+    con.setbpcomm(bp, 3000U);
+    eosio::check(bpst.get(bp.value).commission_bps == 2000U, "[#16-A] live commission must remain 2000 during 96h timelock");
+
+    eosio::check(expect_throws([&]() {
+        con.applybpcomm(bp, bp);
+    }), "[#16-A] applybpcomm before 96h timelock must revert");
+
+    // 4. Staker sees pending hike and immediately initiates exit via `unstakebp` (72h < 96h -> exits BEFORE hike applies!)
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(whale, true);
+    eosio::test_env::clear_dispatched_actions();
+    con.unstakebp(whale, bp, 5000000LL);
+    eosio::check(eosio::test_env::dispatched_actions().size() == 1U &&
+                 eosio::test_env::dispatched_actions()[0].act_name == "syncbpvotes"_n,
+                 "[#16-1] unstakebp must immediately decrement active stake and notify eosio::syncbpvotes");
+
+    eosio::test_env::mock_now_sec() += qrandom_paradice_contract::MIN_VAULT_UNBOND_SEC; // +72h (< 96h!)
+    eosio::check(bpst.get(bp.value).commission_bps == 2000U, "[#16-A] at +72h commission is still 2000 bps");
+    eosio::test_env::clear_dispatched_actions();
+    con.claimbpunbnd(whale, bp);
+    eosio::check(eosio::test_env::dispatched_actions().size() == 1U &&
+                 eosio::test_env::dispatched_actions()[0].act_name == "transfer"_n,
+                 "[#16-A] staker exits 100% of principal at +72h before +96h commission hike activates");
+
+    // At +96h, `applybpcomm` promotes pending commission to 3000 bps cleanly!
+    eosio::test_env::mock_now_sec() += 86400U; // +24h (total +96h)
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(whale, true);
+    con.applybpcomm(whale, bp);
+    eosio::check(bpst.get(bp.value).commission_bps == 3000U, "[#16-A] applybpcomm at +96h must promote commission to 3000 bps");
+
+    // 5. Approved validator self-staked own-bond in `stakerdivs[bp]` enforces `valgate` 100k SPAX floor!
+    external::eosio_valgate_singleton evg("eosio"_n, "eosio"_n.value);
+    {
+        external::eosio_valgate_view vgv{};
+        vgv.enforce_validator_bond   = true;
+        vgv.min_validator_spax_units = 1000000000LL; // 100,000.0000 SPAX
+        evg.set(vgv, "eosio"_n);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp, true);
+    eosio::check(expect_throws([&]() {
+        con.unstakebp(bp, bp, 10000LL);
+    }), "[#16] approved validator self-staked in bp_stake:<self> must not unbond below valgate floor");
+
+    evg.remove();
+    eglob.remove();
+}
+
 int main() {
     test_real_ecdsa_recovery_and_tamper_rejection();
     test_two_tier_hwbatches_and_multi_generator_beacon();
@@ -4478,6 +4616,7 @@ int main() {
     test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking();
     test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond();
     test_rex_twap_pricing_spax_buycred_lock_and_migrateamm();
+    test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond();
     std::cout << "ALL_QRANDOM_PARADICE_HOST_TESTS_PASSED\n";
     return 0;
 }

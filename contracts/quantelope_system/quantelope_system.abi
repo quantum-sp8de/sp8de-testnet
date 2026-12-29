@@ -370,6 +370,13 @@
         { "name": "net_weight_delta", "type": "int64" },
         { "name": "cpu_weight_delta", "type": "int64" }
       ]
+    },
+    {
+      "name": "syncbpvotes",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" }
+      ]
     }
   ],
   "actions": [
@@ -399,6 +406,7 @@
     { "name": "setprodgroup", "type": "setprodgroup", "ricardian_contract": "" },
     { "name": "slashprod", "type": "slashprod", "ricardian_contract": "" },
     { "name": "rexrentres", "type": "rexrentres", "ricardian_contract": "" },
+    { "name": "syncbpvotes", "type": "syncbpvotes", "ricardian_contract": "" },
     { "name": "noop", "type": "noop", "ricardian_contract": "" }
   ],
   "tables": [

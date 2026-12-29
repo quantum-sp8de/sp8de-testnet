@@ -1412,6 +1412,93 @@ void test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing() {
     }
 }
 
+void test_bp_stake_election_vote_weight_and_syncbpvotes() {
+    reset_chain_state();
+    const eosio::name sys_acct = "eosio"_n;
+    const eosio::name qrp_acct = "qrandom.para"_n;
+    const eosio::name bp1      = "spadebp11111"_n;
+    const eosio::name bp2      = "spadebp11112"_n;
+    const eosio::name bp3      = "spadebp11113"_n;
+    const eosio::name ext1     = "epaceval1111"_n;
+    const eosio::name ext2     = "epaceval2222"_n;
+    const eosio::name ext3     = "epaceval3333"_n;
+
+    quantelope_system_contract sys_c(sys_acct, sys_acct);
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.init(0U, SPAX_SYMBOL);
+
+    register_full_pq_producer(sys_c, bp1, 1U);
+    register_full_pq_producer(sys_c, bp2, 2U);
+    register_full_pq_producer(sys_c, bp3, 3U);
+    register_full_pq_producer(sys_c, ext1, 4U);
+    register_full_pq_producer(sys_c, ext2, 5U);
+    register_full_pq_producer(sys_c, ext3, 6U);
+
+    for (const auto& ep : {ext1, ext2, ext3}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(ep);
+        sys_c.setprodgroup(ep, ep, "epace.group"_n);
+    }
+
+    // Bond bp1..3, ext1, ext2 with 100,000 SPAX own bond; leave ext3 under-bonded (50 SPAX)
+    for (const auto& bonded : {bp1, bp2, bp3, ext1, ext2}) {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(bonded);
+        sys_c.delegatebw(bonded, bonded, eosio::asset(500000000LL, SPAX_SYMBOL), eosio::asset(500000000LL, SPAX_SYMBOL), false);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(ext3);
+    sys_c.delegatebw(ext3, ext3, eosio::asset(250000LL, SPAX_SYMBOL), eosio::asset(250000LL, SPAX_SYMBOL), false);
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.approveprod(bp1, true);
+    sys_c.approveprod(bp2, true);
+    sys_c.approveprod(bp3, true);
+    sys_c.switchtosvnn();
+    sys_c.setvalgate(true, 1000000000LL, true, 1U);
+    sys_c.approveprod(ext1, true);
+    sys_c.approveprod(ext2, true);
+    sys_c.approveprod(ext3, true);
+
+    // Initially ext1 wins epace.group tie-break (0 == 0, ext1 < ext2)
+    external::qrandom_bpstakers_view_table bpst(qrp_acct, qrp_acct.value);
+    bpst.emplace(qrp_acct, [&](auto& r) {
+        r.bp_account        = ext2;
+        r.total_staked_spax = 250000000LL; // 25,000.0000 SPAX external bp_stake
+    });
+    // Giving huge external bp_stake to under-bonded ext3 MUST NOT bypass valgate 100k own-bond floor!
+    bpst.emplace(qrp_acct, [&](auto& r) {
+        r.bp_account        = ext3;
+        r.total_staked_spax = 9000000000LL; // 900,000.0000 SPAX external bp_stake, but only 50 SPAX own bond
+    });
+
+    // Missing caller auth on syncbpvotes MUST revert
+    eosio::test_env::clear_auth();
+    eosio::check(expect_throws([&]() {
+        sys_c.syncbpvotes(qrp_acct);
+    }), "[#16] syncbpvotes without caller auth must revert");
+
+    // Authorized syncbpvotes rotates ext2 ahead of ext1 inside epace.group while keeping under-bonded ext3 out!
+    eosio::test_env::set_auth(qrp_acct);
+    sys_c.syncbpvotes(qrp_acct);
+    {
+        const auto sched = eosio::unpack<std::vector<wire_producer_authority>>(
+            eosio::test_intrinsics_state::pushed_producer_schedules().back()
+        );
+        bool saw_ext1 = false;
+        bool saw_ext2 = false;
+        bool saw_ext3 = false;
+        for (const auto& pa : sched) {
+            if (pa.producer_name == ext1) saw_ext1 = true;
+            if (pa.producer_name == ext2) saw_ext2 = true;
+            if (pa.producer_name == ext3) saw_ext3 = true;
+        }
+        eosio::check(!saw_ext1 && saw_ext2 && !saw_ext3 && sched.size() == 4U,
+                     "[#16] bp_stake must count 1:1 toward producer election without bypassing valgate own-bond floor");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -1439,6 +1526,8 @@ int main() {
     std::cout << "[PASS] test_regpqfinkey2_bls_pop_and_subgroup_guards\n";
     test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing();
     std::cout << "[PASS] test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing\n";
-    std::cout << "ALL 12 quantelope_system HOST TESTS PASSED.\n";
+    test_bp_stake_election_vote_weight_and_syncbpvotes();
+    std::cout << "[PASS] test_bp_stake_election_vote_weight_and_syncbpvotes\n";
+    std::cout << "ALL 13 quantelope_system HOST TESTS PASSED.\n";
     return 0;
 }
