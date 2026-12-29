@@ -95,6 +95,26 @@ struct l1_guardian_view {
 
 using l1_guardians_view_table = eosio::multi_index<"guardians"_n, l1_guardian_view>;
 
+struct rex_amm_state_view {
+    bool                  initialized          = false;
+    int64_t               qrc_reserve          = 0LL;
+    int64_t               spax_reserve         = 0LL;
+    int64_t               total_lp_shares      = 0LL;
+    uint16_t              fee_bps              = 30U;
+    uint64_t              cum_qrc_price_q32    = 0ULL;
+    uint64_t              cum_spax_price_q32   = 0ULL;
+    eosio::time_point_sec last_twap_ts         = {};
+    uint64_t              twap_qrc_per_spax_e8 = 0ULL;
+
+    EOSLIB_SERIALIZE(
+        rex_amm_state_view,
+        (initialized)(qrc_reserve)(spax_reserve)(total_lp_shares)(fee_bps)
+        (cum_qrc_price_q32)(cum_spax_price_q32)(last_twap_ts)(twap_qrc_per_spax_e8)
+    )
+};
+
+using rex_amm_state_singleton = eosio::singleton<"ammstate"_n, rex_amm_state_view>;
+
 } // namespace external
 
 namespace qrandom_paradice {
@@ -2110,6 +2130,9 @@ public:
 
     [[eosio::action]]
     void reconcileamm(eosio::name caller, eosio::name target_account);
+
+    [[eosio::action]]
+    void migrateamm(eosio::name caller, eosio::name rex_account);
 
     // BP Stakers + RAM Fee Pool + Jackpots
     [[eosio::action]]

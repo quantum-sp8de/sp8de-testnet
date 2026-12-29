@@ -746,13 +746,13 @@ void test_buyrambytes_cap_and_fee() {
     }), "buyrambytes(> 1048576) must throw");
 
     // Non-`eosio` payer buying 1 byte -> rounds up to 1 KiB -> charges 100 units (0.0100 SPAX/SPX)
-    // Split 80% (80 units) to qrandom.para ("ramfee_bp_pool") + 20% (20 units) to eosio.ram ("buy ram")
+    // Split 80% (80 units) to qrandom.para ("ramfee_bp_pool") + 20% (20 units) to eosio.rex ("ramfee_rex_pool")
     eosio::test_env::clear_dispatched_actions();
     sys_c.buyrambytes(alice, bob, 1U);
     eosio::check(eosio::test_intrinsics_state::resource_limits()[bob.value].ram_bytes == 65537LL,
                  "bob RAM must increase by 1 byte");
     eosio::check(eosio::test_env::dispatched_actions().size() == 2U,
-                 "non-eosio buyrambytes must dispatch 2 inline transfers (80% qrandom.para + 20% eosio.ram)");
+                 "non-eosio buyrambytes must dispatch 2 inline transfers (80% qrandom.para + 20% eosio.rex)");
     {
         const auto& act0 = eosio::test_env::dispatched_actions()[0];
         const auto& act1 = eosio::test_env::dispatched_actions()[1];
@@ -762,7 +762,7 @@ void test_buyrambytes_cap_and_fee() {
         const auto tr1 = eosio::unpack<unpacked_transfer>(act1.packed_args);
         eosio::check(tr0.from == alice && tr0.to == "qrandom.para"_n && tr0.memo == "ramfee_bp_pool", "expected 80% -> qrandom.para");
         eosio::check(tr0.quantity == eosio::asset(80LL, SPX_SYMBOL), "expected 80% = 0.0080 for 1 KiB");
-        eosio::check(tr1.from == alice && tr1.to == "eosio.ram"_n, "expected 20% -> eosio.ram");
+        eosio::check(tr1.from == alice && tr1.to == "eosio.rex"_n && tr1.memo == "ramfee_rex_pool", "expected 20% -> eosio.rex");
         eosio::check(tr1.quantity == eosio::asset(20LL, SPX_SYMBOL), "expected 20% = 0.0020 for 1 KiB");
     }
 
@@ -873,7 +873,7 @@ void test_migratesym_delband_and_spax_delegatebw() {
     const auto tr0 = eosio::unpack<unpacked_transfer>(eosio::test_env::dispatched_actions()[0].packed_args);
     const auto tr1 = eosio::unpack<unpacked_transfer>(eosio::test_env::dispatched_actions()[1].packed_args);
     eosio::check(tr0.quantity == eosio::asset(8000LL, SPAX_SYMBOL) && tr0.to == "qrandom.para"_n, "buyram 80% mismatch");
-    eosio::check(tr1.quantity == eosio::asset(2000LL, SPAX_SYMBOL) && tr1.to == "eosio.ram"_n, "buyram 20% mismatch");
+    eosio::check(tr1.quantity == eosio::asset(2000LL, SPAX_SYMBOL) && tr1.to == "eosio.rex"_n && tr1.memo == "ramfee_rex_pool", "buyram 20% mismatch");
 }
 
 // ----------------------------------------------------------------------------
@@ -1362,6 +1362,56 @@ void test_regpqfinkey2_bls_pop_and_subgroup_guards() {
                  "regpqfinkey2 must persist verified BLS + ML-DSA-65 finalizer keys");
 }
 
+void test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing() {
+    reset_chain_state();
+    const eosio::name sys_acct = "eosio"_n;
+    const eosio::name alice    = "alice1111111"_n;
+    const eosio::name rex_acct = "eosio.rex"_n;
+
+    quantelope_system_contract sys_c(sys_acct, sys_acct);
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.init(0U, SPAX_SYMBOL);
+
+    // 1. buyrambytes splits RAM fee 80% -> qrandom.para (`ramfee_bp_pool`) and 20% -> eosio.rex (`ramfee_rex_pool`)!
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(alice);
+    sys_c.buyrambytes(alice, alice, 10240U); // 10 KiB = 1,000 units (0.1000 SPAX) -> 800 BP + 200 REX
+    const auto& acts = eosio::test_env::dispatched_actions();
+    eosio::check(acts.size() == 2U, "buyrambytes must emit 80% BP + 20% REX transfers");
+    auto tr0 = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0].packed_args);
+    auto tr1 = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[1].packed_args);
+    eosio::check(std::get<1>(tr0) == "qrandom.para"_n && std::get<2>(tr0).amount == 800LL && std::get<3>(tr0) == "ramfee_bp_pool",
+                 "80% RAM fee must route to qrandom.para ramfee_bp_pool");
+    eosio::check(std::get<1>(tr1) == rex_acct && std::get<2>(tr1).amount == 200LL && std::get<3>(tr1) == "ramfee_rex_pool",
+                 "20% RAM fee must route to eosio.rex ramfee_rex_pool");
+
+    // 2. Non-eosio.rex caller to rexrentres MUST revert
+    eosio::check(expect_throws([&]() {
+        sys_c.rexrentres(alice, 500000LL, 1000000LL);
+    }), "non-eosio.rex caller to rexrentres must revert");
+
+    // 3. eosio.rex adjusts resource limits cleanly WITHOUT touching voters.staked or delband!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(rex_acct);
+    sys_c.rexrentres(alice, 500000LL, 1000000LL);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(alice.value, &ram, &net, &cpu);
+        eosio::check(net == 500000LL && cpu == 1000000LL, "rexrentres must grant rented NET/CPU weight");
+        voters_table voters(sys_acct, sys_acct.value);
+        eosio::check(voters.find(alice.value) == voters.end(), "rexrentres must NOT touch voters.staked");
+    }
+
+    // 4. Negative delta release clamps cleanly at 0 (never underflows)
+    sys_c.rexrentres(alice, -900000LL, -1000000LL);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(alice.value, &ram, &net, &cpu);
+        eosio::check(net == 0LL && cpu == 0LL, "rexrentres negative release must clamp at 0");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -1387,6 +1437,8 @@ int main() {
     std::cout << "[PASS] test_undelegatebw_72h_refund_and_valgate_floor\n";
     test_regpqfinkey2_bls_pop_and_subgroup_guards();
     std::cout << "[PASS] test_regpqfinkey2_bls_pop_and_subgroup_guards\n";
-    std::cout << "ALL 11 quantelope_system HOST TESTS PASSED.\n";
+    test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing();
+    std::cout << "[PASS] test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing\n";
+    std::cout << "ALL 12 quantelope_system HOST TESTS PASSED.\n";
     return 0;
 }

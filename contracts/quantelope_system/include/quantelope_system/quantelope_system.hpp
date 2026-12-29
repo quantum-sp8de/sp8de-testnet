@@ -30,7 +30,7 @@ static constexpr size_t        MAX_FINALIZERS          = 7U;
 static constexpr uint32_t      MAX_BUYRAMBYTES_PER_TX  = 1048576U;
 static constexpr uint32_t      REFUND_DELAY_SEC        = 259200U; // 72 hours
 static constexpr int64_t       RAM_PRICE_UNITS_PER_KIB = 100LL; // 0.0100 SPAX / KiB
-static constexpr uint16_t      RAM_FEE_BP_POOL_BPS     = 8000U; // 80% of RAM fee -> qrandom.para ramfee_bp_pool
+static constexpr uint16_t      RAM_FEE_BP_POOL_BPS     = 8000U; // 80% -> qrandom.para ramfee_bp_pool; 20% -> eosio.rex ramfee_rex_pool
 
 struct [[eosio::table("global")]] global_state {
     uint64_t    total_activated_stake = 0ULL;
@@ -246,6 +246,13 @@ public:
     void slashprod(
         eosio::name producer,
         bool        slashed
+    );
+
+    [[eosio::action]]
+    void rexrentres(
+        eosio::name receiver,
+        int64_t     net_weight_delta,
+        int64_t     cpu_weight_delta
     );
 
     [[eosio::action]]

@@ -5,7 +5,18 @@ Canonical `chain_id`: `225325e62dbf0a968ff3fdda0f6c02a1a0730a121183dd6f8c6c402fe
 Public RPC: <https://rpc-testnet.sp8de.com>
 Public Explorer & Live Contract Audit: <https://explorer-testnet.sp8de.com> (`/api/v2/contracts-audit`)
 
-Each SP8DE-compiled contract below builds deterministically from `contracts/` via `zig 0.14.0` (`wasm32-freestanding -std=c++17 -O2 -fno-exceptions -fno-rtti -Wl,--no-entry -Wl,--export=apply`) to the **exact** live `/v1/chain/get_code_hash` SHA-256 digest on-chain (`14/14` deployed accounts).
+Each SP8DE-compiled contract below builds deterministically from `contracts/` via `zig 0.14.0` (`wasm32-freestanding -std=c++17 -O2 -fno-exceptions -fno-rtti -Wl,--no-entry -Wl,--export=apply`) to the **exact** live `/v1/chain/get_code_hash` SHA-256 digest on-chain (`15/15` deployed accounts).
+
+---
+
+## Quantelope REX (`eosio.rex`) & Built-In `QRC <-> SPAX` AMM Bundle — **LIVE Since `2026-12-28` (`15/15` Deployed WASM32)**
+
+> **Status:** **DEPLOYED.** Live on-chain `eosio.rex` (`952ee5624c20b36abfb5949f2b0338b5aff0f277ff64801ab8fbe56352395986`, `13` actions / `8` tables), `eosio` (`05d73a382c43fa7a7327414ec328fcbc80a96a457139902393caf34a719f2558`, `27` actions / `7` tables), and `qrandom.para` (`a068fe327bf9baf04e402cc82fc803fce25c305c93e24416cac14f42132e956e`, `90` actions / `51` tables).
+
+1. **Dedicated Quantelope REX + `24h` PowerUp Resource Market (`contracts/quantelope_rex/`, `eosio.rex`):**
+   - `SPAX` stakers (`rex_stake` / `buyrex`, `72h` maturity, `1,000` dead REX shares locked to `eosio.null`) earn auto-compounding yield from `24h` PowerUp CPU/NET burst rentals (`powerup`, payable in `SPAX` or `QRC`) plus `20%` of L1 RAM fees (`ramfee_rex_pool`), delegating resources via `eosio::rexrentres` strictly isolated from `eosio::voters` and validator own-bonds.
+2. **Canonical `QRC <-> SPAX` `30-bps` Constant-Product AMM & `1h` Pre-Swap EMA-TWAP Oracle (`eosio.rex` + `qrandom.para`):**
+   - Moves the canonical `QRC <-> SPAX` `30-bps` AMM into `eosio.rex` (`1,000` dead LP shares locked to `eosio.null`), computes manipulation-resistant `1h` pre-swap integer EMA-TWAP (`twap_qrc_per_spax_e8`) + Q32 cumulative price accumulators, adds 1-step `refillqrc` (`SPAX -> AMM -> QRC -> qrandom.para::buycred_auto`), closes direct `SPAX` `buycred`, and removes the dead legacy `"issue"_n` branch from `qrandom.para` (`0` `issue` calls).
 
 ---
 
@@ -27,13 +38,14 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ---
 
-## 0. Current Live `14/14` Contract Release (`2026-12-27` Multi-Operator Validator, BLS PoP & Guardian Hardening)
+## 0. Current Live `15/15` Contract Release (`2026-12-28` Quantelope REX, Multi-Operator Validator, BLS PoP & Guardian Hardening)
 
 | On-Chain Account | Source Tree (`contracts/`) | ABI (`act / tbl`) | Live `code_hash` (`/v1/chain/get_code_hash`) |
 |---|---|---|---|
-| `eosio` | `contracts/quantelope_system/` | `26 / 7` | `31cf544f9548da23de2479f52e472ad84295f15a825fe32711afd5cc2817ad0d` |
-| `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `5 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
-| `qrandom.para` | `contracts/qrandom_paradice/` | `89 / 51` | `8b6c56a1050086609e6f813fde1a7491ccfe5610a189a90cd44854694b2c9e85` |
+| `eosio` | `contracts/quantelope_system/` | `27 / 7` | `05d73a382c43fa7a7327414ec328fcbc80a96a457139902393caf34a719f2558` |
+| `eosio.rex` | `contracts/quantelope_rex/` | `13 / 8` | `952ee5624c20b36abfb5949f2b0338b5aff0f277ff64801ab8fbe56352395986` |
+| `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `6 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
+| `qrandom.para` | `contracts/qrandom_paradice/` | `90 / 51` | `a068fe327bf9baf04e402cc82fc803fce25c305c93e24416cac14f42132e956e` |
 | `paradice.app` | `contracts/paradice/` | `109 / 30` | `aa3a165537df50898c987e9da20962f448fe5a005ecd63dfde558c06f8bb6a13` |
 | `spade.migr` | `contracts/spade_migr/` | `13 / 7` | `c645361f679e5747dd1890ab77cbf7731c011a1737e243bc634165ec745676de` |
 | `spade.cert` | `contracts/spade_cert/` | `19 / 7` | `9c6c5b1dde65f48b323df259ae44cda1e035f0c71eb951bdd50dc0dd36658f9d` |

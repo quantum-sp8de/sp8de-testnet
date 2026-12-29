@@ -361,6 +361,15 @@
         { "name": "producer", "type": "name" },
         { "name": "slashed", "type": "bool" }
       ]
+    },
+    {
+      "name": "rexrentres",
+      "base": "",
+      "fields": [
+        { "name": "receiver", "type": "name" },
+        { "name": "net_weight_delta", "type": "int64" },
+        { "name": "cpu_weight_delta", "type": "int64" }
+      ]
     }
   ],
   "actions": [
@@ -389,6 +398,7 @@
     { "name": "setvalgate", "type": "setvalgate", "ricardian_contract": "" },
     { "name": "setprodgroup", "type": "setprodgroup", "ricardian_contract": "" },
     { "name": "slashprod", "type": "slashprod", "ricardian_contract": "" },
+    { "name": "rexrentres", "type": "rexrentres", "ricardian_contract": "" },
     { "name": "noop", "type": "noop", "ricardian_contract": "" }
   ],
   "tables": [

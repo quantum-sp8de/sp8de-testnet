@@ -2830,6 +2830,14 @@
     {"name": "hw_sig_r1", "type": "signature"},
     {"name": "committee_hash", "type": "checksum256"}
    ]
+  },
+  {
+   "name": "migrateamm",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "rex_account", "type": "name"}
+   ]
   }
  ],
  "actions": [
@@ -3145,7 +3153,8 @@
   {"name": "guardhb", "type": "guardhb", "ricardian_contract": ""},
   {"name": "sweepguardlv", "type": "sweepguardlv", "ricardian_contract": ""},
   {"name": "setguardcfg2", "type": "setguardcfg2", "ricardian_contract": ""},
-  {"name": "committkt5", "type": "committkt5", "ricardian_contract": ""}
+  {"name": "committkt5", "type": "committkt5", "ricardian_contract": ""},
+  {"name": "migrateamm", "type": "migrateamm", "ricardian_contract": ""}
  ],
  "tables": [
   {

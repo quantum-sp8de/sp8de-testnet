@@ -1,0 +1,248 @@
+{
+  "version": "eosio::abi/1.2",
+  "types": [],
+  "structs": [
+    {
+      "name": "rex_config_row",
+      "base": "",
+      "fields": [
+        { "name": "admin_account", "type": "name" },
+        { "name": "system_contract", "type": "name" },
+        { "name": "token_contract", "type": "name" },
+        { "name": "qrandom_contract", "type": "name" },
+        { "name": "rental_period_sec", "type": "uint32" },
+        { "name": "maturity_sec", "type": "uint32" },
+        { "name": "min_rex_deposit_units", "type": "int64" },
+        { "name": "cpu_rental_fee_bps", "type": "uint16" },
+        { "name": "net_rental_fee_bps", "type": "uint16" },
+        { "name": "max_utilization_bps", "type": "uint16" },
+        { "name": "paused", "type": "bool" }
+      ]
+    },
+    {
+      "name": "rex_pool_row",
+      "base": "",
+      "fields": [
+        { "name": "total_lent_spax", "type": "int64" },
+        { "name": "total_unlent_spax", "type": "int64" },
+        { "name": "total_rent_fees_spax", "type": "int64" },
+        { "name": "total_ram_fees_spax", "type": "int64" },
+        { "name": "total_rex_shares", "type": "int64" },
+        { "name": "active_loans_count", "type": "uint64" },
+        { "name": "next_loan_id", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "rex_balance_row",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "rex_shares", "type": "int64" },
+        { "name": "deposit_spax", "type": "int64" },
+        { "name": "matured_at", "type": "time_point_sec" }
+      ]
+    },
+    {
+      "name": "rex_loan_row",
+      "base": "",
+      "fields": [
+        { "name": "loan_id", "type": "uint64" },
+        { "name": "payer", "type": "name" },
+        { "name": "receiver", "type": "name" },
+        { "name": "cpu_weight_spax", "type": "int64" },
+        { "name": "net_weight_spax", "type": "int64" },
+        { "name": "fee_paid_spax", "type": "int64" },
+        { "name": "created_at", "type": "time_point_sec" },
+        { "name": "expires_at", "type": "time_point_sec" }
+      ]
+    },
+    {
+      "name": "amm_state_row",
+      "base": "",
+      "fields": [
+        { "name": "initialized", "type": "bool" },
+        { "name": "qrc_reserve", "type": "int64" },
+        { "name": "spax_reserve", "type": "int64" },
+        { "name": "total_lp_shares", "type": "int64" },
+        { "name": "fee_bps", "type": "uint16" },
+        { "name": "cum_qrc_price_q32", "type": "uint64" },
+        { "name": "cum_spax_price_q32", "type": "uint64" },
+        { "name": "last_twap_ts", "type": "time_point_sec" },
+        { "name": "twap_qrc_per_spax_e8", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "amm_stats_row",
+      "base": "",
+      "fields": [
+        { "name": "volume_qrc_total", "type": "int64" },
+        { "name": "volume_spax_total", "type": "int64" },
+        { "name": "fee_qrc_total", "type": "int64" },
+        { "name": "fee_spax_total", "type": "int64" },
+        { "name": "swap_count", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "amm_lp_row",
+      "base": "",
+      "fields": [
+        { "name": "provider", "type": "name" },
+        { "name": "lp_shares", "type": "int64" }
+      ]
+    },
+    {
+      "name": "amm_escrow_row",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "qrc_units", "type": "int64" },
+        { "name": "spax_units", "type": "int64" }
+      ]
+    },
+    {
+      "name": "initrex",
+      "base": "",
+      "fields": [
+        { "name": "admin_account", "type": "name" },
+        { "name": "system_contract", "type": "name" },
+        { "name": "token_contract", "type": "name" },
+        { "name": "qrandom_contract", "type": "name" }
+      ]
+    },
+    {
+      "name": "setrexcfg",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "rental_period_sec", "type": "uint32" },
+        { "name": "maturity_sec", "type": "uint32" },
+        { "name": "min_rex_deposit_units", "type": "int64" },
+        { "name": "cpu_rental_fee_bps", "type": "uint16" },
+        { "name": "net_rental_fee_bps", "type": "uint16" },
+        { "name": "max_utilization_bps", "type": "uint16" }
+      ]
+    },
+    {
+      "name": "setrexpause",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "paused", "type": "bool" }
+      ]
+    },
+    {
+      "name": "buyrex",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "amount_spax", "type": "asset" }
+      ]
+    },
+    {
+      "name": "sellrex",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "rex_shares", "type": "int64" }
+      ]
+    },
+    {
+      "name": "withdrawrex",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "amount_spax", "type": "asset" }
+      ]
+    },
+    {
+      "name": "powerup",
+      "base": "",
+      "fields": [
+        { "name": "payer", "type": "name" },
+        { "name": "receiver", "type": "name" },
+        { "name": "cpu_weight_spax", "type": "int64" },
+        { "name": "net_weight_spax", "type": "int64" },
+        { "name": "max_fee_spax", "type": "asset" }
+      ]
+    },
+    {
+      "name": "expireloans",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "max_count", "type": "uint32" }
+      ]
+    },
+    {
+      "name": "amminit",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" },
+        { "name": "init_qrc", "type": "asset" },
+        { "name": "init_spax", "type": "asset" },
+        { "name": "fee_bps", "type": "uint16" }
+      ]
+    },
+    {
+      "name": "swapqrc",
+      "base": "",
+      "fields": [
+        { "name": "trader", "type": "name" },
+        { "name": "quantity_in", "type": "asset" },
+        { "name": "min_out", "type": "asset" }
+      ]
+    },
+    {
+      "name": "addammliq",
+      "base": "",
+      "fields": [
+        { "name": "provider", "type": "name" },
+        { "name": "max_qrc", "type": "asset" },
+        { "name": "max_spax", "type": "asset" }
+      ]
+    },
+    {
+      "name": "remammliq",
+      "base": "",
+      "fields": [
+        { "name": "provider", "type": "name" },
+        { "name": "lp_shares", "type": "int64" }
+      ]
+    },
+    {
+      "name": "withdrawesc",
+      "base": "",
+      "fields": [
+        { "name": "owner", "type": "name" },
+        { "name": "quantity", "type": "asset" }
+      ]
+    }
+  ],
+  "actions": [
+    { "name": "initrex", "type": "initrex", "ricardian_contract": "" },
+    { "name": "setrexcfg", "type": "setrexcfg", "ricardian_contract": "" },
+    { "name": "setrexpause", "type": "setrexpause", "ricardian_contract": "" },
+    { "name": "buyrex", "type": "buyrex", "ricardian_contract": "" },
+    { "name": "sellrex", "type": "sellrex", "ricardian_contract": "" },
+    { "name": "withdrawrex", "type": "withdrawrex", "ricardian_contract": "" },
+    { "name": "powerup", "type": "powerup", "ricardian_contract": "" },
+    { "name": "expireloans", "type": "expireloans", "ricardian_contract": "" },
+    { "name": "amminit", "type": "amminit", "ricardian_contract": "" },
+    { "name": "swapqrc", "type": "swapqrc", "ricardian_contract": "" },
+    { "name": "addammliq", "type": "addammliq", "ricardian_contract": "" },
+    { "name": "remammliq", "type": "remammliq", "ricardian_contract": "" },
+    { "name": "withdrawesc", "type": "withdrawesc", "ricardian_contract": "" }
+  ],
+  "tables": [
+    { "name": "rexconfig", "index_type": "i64", "key_names": [], "key_types": [], "type": "rex_config_row" },
+    { "name": "rexpool", "index_type": "i64", "key_names": [], "key_types": [], "type": "rex_pool_row" },
+    { "name": "rexbal", "index_type": "i64", "key_names": [], "key_types": [], "type": "rex_balance_row" },
+    { "name": "rexloans", "index_type": "i64", "key_names": [], "key_types": [], "type": "rex_loan_row" },
+    { "name": "ammstate", "index_type": "i64", "key_names": [], "key_types": [], "type": "amm_state_row" },
+    { "name": "ammstats", "index_type": "i64", "key_names": [], "key_types": [], "type": "amm_stats_row" },
+    { "name": "ammlps", "index_type": "i64", "key_names": [], "key_types": [], "type": "amm_lp_row" },
+    { "name": "ammescrow", "index_type": "i64", "key_names": [], "key_types": [], "type": "amm_escrow_row" }
+  ],
+  "ricardian_clauses": [],
+  "variants": []
+}

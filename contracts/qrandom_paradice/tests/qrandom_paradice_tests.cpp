@@ -801,59 +801,16 @@ void test_40_30_20_10_conservation_and_inline_dispatch() {
     con.draw5(player, 42ULL);       // consumes 5 paid credits (retires 25.0000 QRNG + emits evdraw5)
     con.redeemcred(player, 15ULL);  // consumes 15 paid credits (retires 75.0000 QRNG) -> total_fee = 1,000,000 units!
 
-    // Crank epoch 1 distribution and inspect every inline `quant.token` action!
+    // Legacy 4,QRNG inflationary minting (`eosio.token::issue`) is permanently retired:
+    // calling distribute() prior to migrated_to_qrc / single_token_spx_mode MUST revert fail-closed!
     eosio::test_env::clear_dispatched_actions();
     callback_invocations = 0U;
     eosio::test_env::set_auth(verif, true);
-    con.distribute(1ULL);
-
-    eosio::check(callback_invocations == 3U, "distribute must invoke 3 inline actions");
-    const auto& acts = eosio::test_env::dispatched_actions();
-    eosio::check(acts.size() == 3U, "dispatched actions size must be 3");
-
-    eosio::check(acts[0U].account == tok && acts[0U].act_name == "issue"_n, "inline 0 must be issue");
-    const auto issue_args = eosio::unpack<std::tuple<eosio::name, eosio::asset, std::string>>(acts[0U].packed_args);
-    eosio::check(std::get<0>(issue_args) == self, "issue recipient mismatch");
-    eosio::check(std::get<1>(issue_args) == eosio::asset(900000LL, qrandom_paradice::QRNG_SYMBOL), "issue amount mismatch");
-
-    eosio::check(acts[1U].account == tok && acts[1U].act_name == "retire"_n, "inline 1 must be retire");
-    const auto retire_args = eosio::unpack<std::tuple<eosio::asset, std::string>>(acts[1U].packed_args);
-    eosio::check(std::get<0>(retire_args) == eosio::asset(100000LL, qrandom_paradice::QRNG_SYMBOL), "retire amount mismatch");
-
-    eosio::check(acts[2U].account == tok && acts[2U].act_name == "transfer"_n, "inline 2 must be transfer");
-    const auto treas_args = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[2U].packed_args);
-    eosio::check(std::get<0>(treas_args) == self && std::get<1>(treas_args) == treas, "treasury transfer actor mismatch");
-    eosio::check(std::get<2>(treas_args) == eosio::asset(100000LL, qrandom_paradice::QRNG_SYMBOL), "treasury transfer amount mismatch");
-
-    eosio::test_env::clear_dispatched_actions();
-    for (const auto& actor : {g1, g2, v1, v2}) {
-        eosio::test_env::set_auth(actor, true);
-        con.claimreward(actor);
-    }
-    eosio::check(eosio::test_env::dispatched_actions().size() == 4U, "claimreward must dispatch 4 transfers");
-    int64_t claimed_gen = 0LL;
-    int64_t claimed_val = 0LL;
-    for (size_t i = 0U; i < 4U; ++i) {
-        const auto& a = eosio::test_env::dispatched_actions()[i];
-        const auto tr = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(a.packed_args);
-        if (i < 2U) claimed_gen += std::get<2>(tr).amount;
-        else        claimed_val += std::get<2>(tr).amount;
-    }
-
-    qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
-    const auto final_cfg = cfg_tbl.get();
-    const int64_t effective_burn = final_cfg.cumulative_burned_units;
-    const int64_t net_treasury   = std::get<2>(treas_args).amount;
-
-    eosio::check(claimed_gen    == 400000LL, "40% gen reward mismatch");
-    eosio::check(claimed_val    == 300000LL, "30% val reward mismatch");
-    eosio::check(effective_burn == 200000LL, "20% effective burn mismatch");
-    eosio::check(net_treasury   == 100000LL, "10% net treasury mismatch");
-    eosio::check(claimed_gen + claimed_val + effective_burn + net_treasury == 1000000LL, "40/30/20/10 conservation failed");
-
-    qrandom_paradice_contract::validators_table vtbl(self, self.value);
-    eosio::check(vtbl.get(v1.value).blocks_in_epoch == 0U, "v1 blocks_in_epoch not reset");
-    eosio::check(vtbl.get(v2.value).blocks_in_epoch == 0U, "v2 blocks_in_epoch not reset");
+    eosio::check(expect_throws([&]() {
+        con.distribute(1ULL);
+    }), "legacy 4,QRNG inflationary distribute must revert fail-closed");
+    eosio::check(callback_invocations == 0U && eosio::test_env::dispatched_actions().empty(),
+                 "retired 4,QRNG distribute must emit zero issue actions");
 
     eosio::test_env::clear_inline_dispatcher();
 }
@@ -1463,16 +1420,12 @@ void test_c02_c05_rekeygen_24h_cooldown_and_buycred_burn_on_use() {
     eosio::test_env::clear_dispatched_actions();
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth(verif, true);
-    con.distribute(1ULL);
-    {
-        const auto& acts = eosio::test_env::dispatched_actions();
-        eosio::check(acts.size() == 3U, "distribute must emit issue + retire + transfer");
-        const auto i_args = eosio::unpack<std::tuple<eosio::name, eosio::asset, std::string>>(acts[0U].packed_args);
-        const auto r_args = eosio::unpack<std::tuple<eosio::asset, std::string>>(acts[1U].packed_args);
-        eosio::check(std::get<1>(i_args).amount == 900000LL, "90.0000 QRNG gross issue");
-        eosio::check(std::get<0>(r_args).amount == 100000LL, "10.0000 QRNG Mechanism C retire");
-    }
+    eosio::check(expect_throws([&]() {
+        con.distribute(1ULL);
+    }), "retired legacy 4,QRNG distribute must revert without issuing tokens");
+    eosio::check(eosio::test_env::dispatched_actions().empty(), "zero issue actions permitted in retired 4,QRNG path");
 
+    const int64_t pool_before_spx = qrandom_paradice_contract::config_singleton(self, self.value).get().epoch_fee_pool_units;
     notify_spx.on_spx_transfer(buyer2, self, eosio::asset(500000LL, qrandom_paradice::SPX_SYMBOL), "cred_escrow");
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth(papp, true);
@@ -1483,7 +1436,7 @@ void test_c02_c05_rekeygen_24h_cooldown_and_buycred_burn_on_use() {
         qrandom_paradice_contract::credledger_table cled(self, self.value);
         eosio::check(cled.get(buyer2.value).burned_spx_on_use_units == 100000LL, "20% (10.0000 SPX) burned on use");
         qrandom_paradice_contract::config_singleton cfg_tbl(self, self.value);
-        eosio::check(cfg_tbl.get().epoch_fee_pool_units == 0LL, "[QRNG-03] SPX credits must not mint unbacked QRNG");
+        eosio::check(cfg_tbl.get().epoch_fee_pool_units == pool_before_spx, "[QRNG-03] SPX credits must not mint unbacked QRNG");
     }
 }
 
@@ -1846,28 +1799,15 @@ void test_redteam_wave_r1_qrng_03_to_10_and_hw_01_03() {
                      "[QRNG-09] ring-buffer TTL eviction must preserve exact 4096 active/unconsumed count");
     }
 
-    // --- 8E. [QRNG-03] `distribute` Enforces `quant.token` `max_supply - supply` Headroom ---
+    // --- 8E. [QRNG-03] Legacy 4,QRNG Inflationary Minting Permanently Retired (Zero `issue` Actions) ---
     {
-        ::external::currency_stats_table stats(tok, qrandom_paradice::QRNG_SYMBOL.code().raw());
-        stats.emplace(tok, [&](auto& row) {
-            row.supply     = eosio::asset(999999990000LL, qrandom_paradice::QRNG_SYMBOL);
-            row.max_supply = eosio::asset(1000000000000LL, qrandom_paradice::QRNG_SYMBOL); // only 1.0000 QRNG (10,000 units) headroom!
-            row.issuer     = self;
-        });
-
         eosio::test_env::clear_dispatched_actions();
         eosio::test_env::clear_auth();
         eosio::test_env::set_auth(verif, true);
-        con.distribute(1ULL); // val_base = 60,000,000 + fee_pool > 0, MUST clamp gross_issue <= 10,000 units!
-
-        int64_t issued = 0LL;
-        for (const auto& act : eosio::test_env::dispatched_actions()) {
-            if (act.account == tok && act.act_name == "issue"_n) {
-                const auto i_args = eosio::unpack<std::tuple<eosio::name, eosio::asset, std::string>>(act.packed_args);
-                issued += std::get<1>(i_args).amount;
-            }
-        }
-        eosio::check(issued > 0LL && issued <= 10000LL, "[QRNG-03] distribute must clamp gross_issue to remaining max_supply");
+        eosio::check(expect_throws([&]() {
+            con.distribute(1ULL);
+        }), "[QRNG-03] legacy 4,QRNG inflationary distribute must revert permanently");
+        eosio::check(eosio::test_env::dispatched_actions().empty(), "[QRNG-03] zero issue actions permitted");
     }
 }
 
@@ -4380,6 +4320,146 @@ void test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond() {
                  "[W2-5] exact SPAX RAM-fee conservation: own_direct + comm + staker_div + dust == spax_share (500,000)");
 }
 
+void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1790000000U;
+
+    const eosio::name self  = "qrand.rextwp"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name verif = "spade.verif"_n;
+    const eosio::name treas = "spade.treas"_n;
+    const eosio::name tok   = "eosio.token"_n;
+    const eosio::name papp  = "paradice.app"_n;
+    const eosio::name buyer = "rexuser11111"_n;
+    const eosio::name rex   = "eosio.rex"_n;
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_tok(self, tok);
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, verif, treas, tok, papp, 0U); // INTERNAL_SCHEDULE
+    con.migratesym(admin);
+
+    // 1. Direct SPAX burn-on-use `buycred` MUST revert post-migrated_to_qrc (both transfer & escrow buycred)!
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(buyer, self, eosio::asset(50000LL, qrandom_paradice::SPAX_SYMBOL), "buycred");
+    }), "[REX-FIX] direct SPAX buycred transfer must revert post-QRC migration");
+
+    notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "cred_escrow");
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(buyer, true);
+    eosio::check(expect_throws([&]() {
+        con.buycred(buyer, buyer, 1ULL);
+    }), "[REX-FIX] escrow SPAX buycred fallback must revert post-QRC migration");
+
+    // 2. Without eosio.rex::ammstate initialized, INTERNAL_SCHEDULE post-QRC uses clean base_schedule_price (5.0000 QRC, NOT +15% 5.7500!)
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin, true);
+    con.syncschedprc(admin);
+    {
+        qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
+        eosio::check(cfg_t.get().random_price == eosio::asset(50000LL, qrandom_paradice::QRC_SYMBOL),
+                     "[REX-FIX] empty randpool post-QRC must NOT pin random_price at +15% (5.7500 QRC)");
+    }
+
+    // 3. Seed eosio.rex::ammstate EMA-TWAP = 0.86327363 QRC/SPAX (live testnet ratio!) -> random_price scales to 4.3163 QRC!
+    {
+        external::rex_amm_state_singleton rex_amm(rex, rex.value);
+        external::rex_amm_state_view v{};
+        v.initialized          = true;
+        v.qrc_reserve          = 929227739LL;
+        v.spax_reserve         = 1076400000LL;
+        v.total_lp_shares      = 1000109551LL;
+        v.twap_qrc_per_spax_e8 = 86327363ULL;
+        rex_amm.set(v, rex);
+    }
+    con.syncschedprc(admin);
+    {
+        qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
+        eosio::check(cfg_t.get().random_price == eosio::asset(43163LL, qrandom_paradice::QRC_SYMBOL),
+                     "[REX-FIX] eosio.rex AMM-TWAP must price 1 credit at 4.3163 QRC");
+    }
+
+    // 4. `buycred_auto:<buyer>` with 10.0000 QRC -> buys 2 credits (8.6326 QRC) and refunds exact 1.3674 QRC change!
+    eosio::test_env::clear_dispatched_actions();
+    notify_tok.on_spx_transfer(rex, self, eosio::asset(100000LL, qrandom_paradice::QRC_SYMBOL), "buycred_auto:rexuser11111");
+    {
+        qrandom_paradice_contract::credits_table creds(self, self.value);
+        eosio::check(creds.get(buyer.value).balance_credits == 2ULL, "[REX-FIX] buycred_auto must mint 2 credits");
+        const auto& acts = eosio::test_env::dispatched_actions();
+        eosio::check(acts.size() == 1U && acts[0].act_name == "transfer"_n, "[REX-FIX] buycred_auto must refund exact change");
+        const auto tup = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0].packed_args);
+        eosio::check(std::get<1>(tup) == buyer && std::get<2>(tup) == eosio::asset(13674LL, qrandom_paradice::QRC_SYMBOL),
+                     "[REX-FIX] buycred_auto change refund must equal exact 1.3674 QRC");
+    }
+
+    // 5. Simulate 2x QRC appreciation from 12% burn (twap drops to 0.43163 QRC/SPAX) -> price drops smoothly to 2.1581 QRC!
+    {
+        external::rex_amm_state_singleton rex_amm(rex, rex.value);
+        auto v = rex_amm.get();
+        v.twap_qrc_per_spax_e8 = 43163681ULL;
+        rex_amm.set(v, rex);
+    }
+    con.syncschedprc(admin);
+    {
+        qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
+        eosio::check(cfg_t.get().random_price == eosio::asset(21581LL, qrandom_paradice::QRC_SYMBOL),
+                     "[REX-FIX] 2x QRC appreciation must automatically halve QRC credit cost (anti-deflation squeeze)");
+    }
+
+    // Clean up external singleton so subsequent tests remain isolated
+    external::rex_amm_state_singleton(rex, rex.value).remove();
+
+    // 6. `migrateamm(admin, "eosio.rex"_n)` drains local AMM reserves -> eosio.rex (`amm_seed`) and zeroes local AMM!
+    notify_tok.on_spx_transfer(admin, self, eosio::asset(929227739LL, qrandom_paradice::QRC_SYMBOL), "amm_seed");
+    notify_tok.on_spx_transfer(admin, self, eosio::asset(1076400000LL, qrandom_paradice::SPAX_SYMBOL), "amm_seed");
+    con.amm_init(admin, eosio::asset(929227739LL, qrandom_paradice::QRC_SYMBOL), eosio::asset(1076400000LL, qrandom_paradice::SPAX_SYMBOL), 30U);
+
+    eosio::test_env::clear_dispatched_actions();
+    con.migrateamm(admin, rex);
+    {
+        qrandom_paradice_contract::ammstate_singleton amm_t(self, self.value);
+        const auto a = amm_t.get();
+        eosio::check(!a.initialized && a.qrc_reserve == 0LL && a.spax_reserve == 0LL && a.total_lp_shares == 0LL,
+                     "[REX-FIX] migrateamm must zero local AMM state");
+        const auto& acts = eosio::test_env::dispatched_actions();
+        eosio::check(acts.size() == 2U, "[REX-FIX] migrateamm must send QRC + SPAX amm_seed transfers to eosio.rex");
+        const auto qtr = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0].packed_args);
+        const auto str = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[1].packed_args);
+        eosio::check(std::get<1>(qtr) == rex && std::get<2>(qtr) == eosio::asset(929227739LL, qrandom_paradice::QRC_SYMBOL) && std::get<3>(qtr) == "amm_seed",
+                     "[REX-FIX] migrateamm QRC transfer mismatch");
+        eosio::check(std::get<1>(str) == rex && std::get<2>(str) == eosio::asset(1076400000LL, qrandom_paradice::SPAX_SYMBOL) && std::get<3>(str) == "amm_seed",
+                     "[REX-FIX] migrateamm SPAX transfer mismatch");
+    }
+
+    // 7. Legacy game/keeper `refillqrc:<ben>` sent to `qrandom.para` after `migrateamm` transparently routes to `eosio.rex`!
+    {
+        external::rex_amm_state_singleton rex_amm(rex, rex.value);
+        external::rex_amm_state_view v{};
+        v.initialized          = true;
+        v.qrc_reserve          = 929227739LL;
+        v.spax_reserve         = 1076400000LL;
+        v.total_lp_shares      = 1000109551LL;
+        v.twap_qrc_per_spax_e8 = 86327363ULL;
+        rex_amm.set(v, rex);
+    }
+    eosio::test_env::clear_dispatched_actions();
+    notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "refillqrc:rexuser11111");
+    {
+        const auto& acts = eosio::test_env::dispatched_actions();
+        eosio::check(acts.size() == 1U && acts[0].act_name == "transfer"_n,
+                     "[REX-FIX] post-migrateamm refillqrc on qrandom.para must forward inline to eosio.rex");
+        const auto ftr = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0].packed_args);
+        eosio::check(std::get<1>(ftr) == rex &&
+                     std::get<2>(ftr) == eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL) &&
+                     std::get<3>(ftr) == "refillqrc:rexuser11111",
+                     "[REX-FIX] forwarded refillqrc payload mismatch");
+    }
+    external::rex_amm_state_singleton(rex, rex.value).remove();
+}
+
 int main() {
     test_real_ecdsa_recovery_and_tamper_rejection();
     test_two_tier_hwbatches_and_multi_generator_beacon();
@@ -4397,6 +4477,7 @@ int main() {
     test_single_token_spx_waterfall_upgrade_and_mode2_gate();
     test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking();
     test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond();
+    test_rex_twap_pricing_spax_buycred_lock_and_migrateamm();
     std::cout << "ALL_QRANDOM_PARADICE_HOST_TESTS_PASSED\n";
     return 0;
 }

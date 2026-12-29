@@ -410,13 +410,22 @@ void quantelope_system_contract::buyrambytes(eosio::name payer, eosio::name rece
                     std::make_tuple(payer, "qrandom.para"_n, eosio::asset(bp_fee, active_sym), std::string("ramfee_bp_pool"))
                 ).send();
             }
-            if (ram_fee > 0LL && eosio::is_account("eosio.ram"_n)) {
-                eosio::action(
-                    eosio::permission_level{payer, "active"_n},
-                    "eosio.token"_n,
-                    "transfer"_n,
-                    std::make_tuple(payer, "eosio.ram"_n, eosio::asset(ram_fee, active_sym), std::string("buy ram"))
-                ).send();
+            if (ram_fee > 0LL) {
+                if (eosio::is_account("eosio.rex"_n)) {
+                    eosio::action(
+                        eosio::permission_level{payer, "active"_n},
+                        "eosio.token"_n,
+                        "transfer"_n,
+                        std::make_tuple(payer, "eosio.rex"_n, eosio::asset(ram_fee, active_sym), std::string("ramfee_rex_pool"))
+                    ).send();
+                } else if (eosio::is_account("eosio.ram"_n)) {
+                    eosio::action(
+                        eosio::permission_level{payer, "active"_n},
+                        "eosio.token"_n,
+                        "transfer"_n,
+                        std::make_tuple(payer, "eosio.ram"_n, eosio::asset(ram_fee, active_sym), std::string("buy ram"))
+                    ).send();
+                }
             }
         } else if (eosio::is_account("eosio.ram"_n)) {
             eosio::action(
@@ -469,13 +478,22 @@ void quantelope_system_contract::buyram(eosio::name payer, eosio::name receiver,
                     std::make_tuple(payer, "qrandom.para"_n, eosio::asset(bp_fee, active_sym), std::string("ramfee_bp_pool"))
                 ).send();
             }
-            if (ram_fee > 0LL && eosio::is_account("eosio.ram"_n)) {
-                eosio::action(
-                    eosio::permission_level{payer, "active"_n},
-                    "eosio.token"_n,
-                    "transfer"_n,
-                    std::make_tuple(payer, "eosio.ram"_n, eosio::asset(ram_fee, active_sym), std::string("buy ram"))
-                ).send();
+            if (ram_fee > 0LL) {
+                if (eosio::is_account("eosio.rex"_n)) {
+                    eosio::action(
+                        eosio::permission_level{payer, "active"_n},
+                        "eosio.token"_n,
+                        "transfer"_n,
+                        std::make_tuple(payer, "eosio.rex"_n, eosio::asset(ram_fee, active_sym), std::string("ramfee_rex_pool"))
+                    ).send();
+                } else if (eosio::is_account("eosio.ram"_n)) {
+                    eosio::action(
+                        eosio::permission_level{payer, "active"_n},
+                        "eosio.token"_n,
+                        "transfer"_n,
+                        std::make_tuple(payer, "eosio.ram"_n, eosio::asset(ram_fee, active_sym), std::string("buy ram"))
+                    ).send();
+                }
             }
         } else if (eosio::is_account("eosio.ram"_n)) {
             eosio::action(
@@ -1397,6 +1415,44 @@ void quantelope_system_contract::push_schedules_internal(eosio::name ram_payer, 
         }
     }
     (void)eosio::intrinsics::env_set_proposed_producers_ex(1ULL, packed_prod.data(), static_cast<uint32_t>(packed_prod.size()));
+}
+
+void quantelope_system_contract::rexrentres(
+    eosio::name receiver,
+    int64_t     net_weight_delta,
+    int64_t     cpu_weight_delta
+) {
+    eosio::require_auth("eosio.rex"_n);
+    eosio::check(eosio::is_account(receiver), "receiver account does not exist");
+    eosio::check(
+        net_weight_delta != 0LL || cpu_weight_delta != 0LL,
+        "rexrentres requires non-zero net or cpu weight delta"
+    );
+    eosio::check(
+        net_weight_delta >= -eosio::asset::max_amount && net_weight_delta <= eosio::asset::max_amount &&
+        cpu_weight_delta >= -eosio::asset::max_amount && cpu_weight_delta <= eosio::asset::max_amount,
+        "rexrentres weight delta out of bounds"
+    );
+
+    int64_t ram_bytes = -1LL;
+    int64_t net_w     = -1LL;
+    int64_t cpu_w     = -1LL;
+    eosio::intrinsics::env_get_resource_limits(receiver.value, &ram_bytes, &net_w, &cpu_w);
+    auto apply_delta = [](int64_t cur, int64_t delta) -> int64_t {
+        const int64_t base = (cur < 0LL) ? 0LL : cur;
+        if (delta > 0LL) {
+            eosio::check(base <= INT64_MAX - delta, "resource weight overflow");
+            return base + delta;
+        }
+        if (delta < 0LL) {
+            const int64_t mag = -delta;
+            return (base > mag) ? (base - mag) : 0LL;
+        }
+        return cur;
+    };
+    const int64_t next_net = (net_weight_delta == 0LL) ? net_w : apply_delta(net_w, net_weight_delta);
+    const int64_t next_cpu = (cpu_weight_delta == 0LL) ? cpu_w : apply_delta(cpu_w, cpu_weight_delta);
+    eosio::intrinsics::env_set_resource_limits(receiver.value, ram_bytes, next_net, next_cpu);
 }
 
 void quantelope_system_contract::noop(eosio::name actor) {
