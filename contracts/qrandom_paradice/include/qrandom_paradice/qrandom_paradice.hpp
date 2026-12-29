@@ -183,7 +183,7 @@ static constexpr uint32_t PROBATION_MIN_CLEAN_FRAMES        = 200U;            /
 static constexpr uint8_t  PROBATION_MIN_TICKET_CYCLES       = 3U;              // >= 3 clean ticket reveals
 static constexpr uint16_t TICKET_POOL_MAX_PER_GEN_BPS       = 2500U;           // 25% per-generator cap
 static constexpr uint16_t TICKET_POOL_MAX_PER_GROUP_BPS     = 4000U;           // 40% per-operator_group_id cap
-static constexpr uint16_t DEFAULT_BP_COMMISSION_BPS         = 3000U;           // 30% BP commission / 70% stakers
+static constexpr uint16_t DEFAULT_BP_COMMISSION_BPS         = 5000U;           // 50% default (= ceiling until BP lowers rate)
 static constexpr uint16_t MAX_BP_COMMISSION_BPS             = 5000U;           // 50% max BP commission
 static constexpr uint16_t MAX_BP_COMMISSION_STEP_BPS        = 1000U;           // max +10% BP commission increase per step
 static constexpr uint32_t BP_COMMISSION_TIMELOCK_SEC        = 345600U;         // 96h (> 72h unbond hold + 24h exit window)
@@ -1641,7 +1641,7 @@ public:
 
     struct [[eosio::table("bppoolcfg")]] bp_pool_cfg_row {
         eosio::name           bp_account              = {};
-        bool                  accept_external_stake   = true;
+        bool                  accept_external_stake   = false;
         int64_t               max_external_spax_units = 0LL; // 0 = uncapped when open
         bool                  has_pending_commission  = false;
         uint16_t              pending_commission_bps  = 0U;

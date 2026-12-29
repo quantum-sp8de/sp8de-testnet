@@ -1141,21 +1141,22 @@ void qrandom_paradice_contract::on_spx_transfer(
         if (from != bp) {
             bppoolcfg_table pcfg(get_self(), get_self().value);
             auto pc_it = pcfg.find(bp.value);
-            if (pc_it != pcfg.end()) {
-                eosio::check(pc_it->accept_external_stake, "BP external staking pool is closed by producer");
-                if (pc_it->max_external_spax_units > 0LL) {
-                    const int64_t cur_total = (bp_it != bpst.end()) ? bp_it->total_staked_spax : 0LL;
-                    auto sd_bp = sdivs.find(bp.value);
-                    const int64_t cur_own = (sd_bp != sdivs.end() && sd_bp->staked_spax > 0LL)
-                        ? sd_bp->staked_spax
-                        : 0LL;
-                    const int64_t cur_ext = (cur_total > cur_own) ? (cur_total - cur_own) : 0LL;
-                    eosio::check(
-                        cur_ext <= pc_it->max_external_spax_units &&
-                        quantity.amount <= pc_it->max_external_spax_units - cur_ext,
-                        "bp_stake deposit exceeds producer max_external_spax_units cap"
-                    );
-                }
+            eosio::check(
+                pc_it != pcfg.end() && pc_it->accept_external_stake,
+                "BP external staking pool is closed by producer"
+            );
+            if (pc_it->max_external_spax_units > 0LL) {
+                const int64_t cur_total = (bp_it != bpst.end()) ? bp_it->total_staked_spax : 0LL;
+                auto sd_bp = sdivs.find(bp.value);
+                const int64_t cur_own = (sd_bp != sdivs.end() && sd_bp->staked_spax > 0LL)
+                    ? sd_bp->staked_spax
+                    : 0LL;
+                const int64_t cur_ext = (cur_total > cur_own) ? (cur_total - cur_own) : 0LL;
+                eosio::check(
+                    cur_ext <= pc_it->max_external_spax_units &&
+                    quantity.amount <= pc_it->max_external_spax_units - cur_ext,
+                    "bp_stake deposit exceeds producer max_external_spax_units cap"
+                );
             }
         }
         if (bp_it != bpst.end()) {
@@ -7858,7 +7859,7 @@ void qrandom_paradice_contract::setbpcomm(eosio::name bp_account, uint16_t commi
         if (pc_it == pcfg.end()) {
             pcfg.emplace(bp_account, [&](auto& row) {
                 row.bp_account              = bp_account;
-                row.accept_external_stake   = true;
+                row.accept_external_stake   = false;
                 row.max_external_spax_units = 0LL;
                 row.has_pending_commission  = true;
                 row.pending_commission_bps  = commission_bps;
@@ -7999,21 +8000,15 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
     }
 
     // Step 2: Claim matured 72h exit-unbond request (`claimbpunbnd` or `unstakebp(..., 0)`)
-    if (spax_units == 0LL || (cooldown_elapsed && spax_units <= ub_it->unbonding_spax)) {
+    if (spax_units == 0LL) {
         eosio::check(has_pending_unbond, "no pending BP unbond request");
         eosio::check(cooldown_elapsed, "72h BP stake hold cooldown has not elapsed");
         eosio::check(!self_bp_slashed, "slashed validator BP unbond is frozen pending slash resolution");
 
-        const int64_t release_units = (spax_units == 0LL) ? ub_it->unbonding_spax : spax_units;
-        eosio::check(release_units > 0LL && ub_it->unbonding_spax >= release_units, "insufficient matured BP unbond SPAX");
+        const int64_t release_units = ub_it->unbonding_spax;
+        eosio::check(release_units > 0LL, "insufficient matured BP unbond SPAX");
 
-        if (ub_it->unbonding_spax == release_units) {
-            unbonds.erase(ub_it);
-        } else {
-            unbonds.modify(ub_it, eosio::same_payer, [&](auto& row) {
-                row.unbonding_spax -= release_units;
-            });
-        }
+        unbonds.erase(ub_it);
 
         qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
         const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
@@ -8026,11 +8021,7 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
         return;
     }
 
-    if ((sd_it == sdivs.end() || sd_it->staked_spax < spax_units) && has_pending_unbond && !cooldown_elapsed) {
-        eosio::check(false, "72h BP stake hold cooldown has not elapsed");
-    }
-
-    // Step 1: Initiate exit-based 72h unbonding (immediately settles dividends & stops vote/dividend weight)
+    // Step 1: `spax_units > 0` ALWAYS initiates a new exit-based 72h unbonding from active `staked_spax`
     eosio::check(
         spax_units > 0LL && sd_it != sdivs.end() && sd_it->staked_spax >= spax_units,
         "insufficient BP staked SPAX"
@@ -8052,16 +8043,20 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
         "BP unbonding_spax overflow"
     );
 
+    bool zero_active_stake = false;
+    bool erase_sdiv        = false;
     sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
         settle_bp_staker_dividends(*bp_it, row);
-        row.staked_spax -= spax_units;
+        row.staked_spax  -= spax_units;
+        zero_active_stake = (row.staked_spax == 0LL);
+        erase_sdiv        = (row.staked_spax == 0LL && row.unclaimed_qrc == 0LL && row.unclaimed_spax == 0LL);
     });
     bpstakemeta_table hmeta(get_self(), bp_account.value);
     auto hm_it = hmeta.find(staker.value);
-    if (hm_it != hmeta.end() && sd_it->staked_spax == 0LL) {
+    if (hm_it != hmeta.end() && zero_active_stake) {
         hmeta.erase(hm_it);
     }
-    if (sd_it->staked_spax == 0LL && sd_it->unclaimed_qrc == 0LL && sd_it->unclaimed_spax == 0LL) {
+    if (erase_sdiv) {
         sdivs.erase(sd_it);
     }
     bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
@@ -8105,6 +8100,7 @@ void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_
     auto sd_it = sdivs.find(actor.value);
 
     if (actor == bp_account) {
+        bool erase_self_sdiv = false;
         if (sd_it != sdivs.end()) {
             sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
                 settle_bp_staker_dividends(*bp_it, row);
@@ -8112,11 +8108,15 @@ void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_
                 out_spax += row.unclaimed_spax;
                 row.unclaimed_qrc  = 0LL;
                 row.unclaimed_spax = 0LL;
+                erase_self_sdiv    = (row.staked_spax == 0LL);
             });
         }
         out_qrc  += bp_it->unclaimed_bp_qrc;
         out_spax += bp_it->unclaimed_bp_spax;
         eosio::check(out_qrc > 0LL || out_spax > 0LL, "no unclaimed BP rewards");
+        if (erase_self_sdiv) {
+            sdivs.erase(sd_it);
+        }
         if (bp_it->unclaimed_bp_qrc > 0LL || bp_it->unclaimed_bp_spax > 0LL) {
             bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
                 row.unclaimed_bp_qrc  = 0LL;
@@ -8125,15 +8125,17 @@ void qrandom_paradice_contract::claimbpreward(eosio::name actor, eosio::name bp_
         }
     } else {
         eosio::check(sd_it != sdivs.end(), "staker row not found");
+        bool erase_sdiv = false;
         sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
             settle_bp_staker_dividends(*bp_it, row);
-            out_qrc  = row.unclaimed_qrc;
-            out_spax = row.unclaimed_spax;
+            out_qrc    = row.unclaimed_qrc;
+            out_spax   = row.unclaimed_spax;
             row.unclaimed_qrc  = 0LL;
             row.unclaimed_spax = 0LL;
+            erase_sdiv = (row.staked_spax == 0LL);
         });
         eosio::check(out_qrc > 0LL || out_spax > 0LL, "no unclaimed staker dividends");
-        if (sd_it->staked_spax == 0LL) {
+        if (erase_sdiv) {
             sdivs.erase(sd_it);
         }
     }
