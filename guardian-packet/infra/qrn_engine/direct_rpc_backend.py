@@ -26,6 +26,7 @@ import pathlib
 import threading
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+import weakref
 
 log = logging.getLogger("sp8de.direct_rpc_backend")
 
@@ -196,6 +197,7 @@ class RpcEndpointPool:
         self._failback_lock = threading.Lock()
         self._failback_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        self._finalizer = weakref.finalize(self, self._stop_event.set)
 
     @property
     def active(self) -> str:
@@ -207,14 +209,15 @@ class RpcEndpointPool:
 
     def note_success(self, endpoint: str) -> None:
         idx = self.endpoints.index(endpoint)
-        start_probe = False
         with self._failback_lock:
             if idx != self._active_idx:
                 self._active_idx = idx
-                if idx != 0 and self.failback_probe_interval_sec > 0.0 and len(self.endpoints) > 1:
-                    start_probe = True
-        if start_probe:
-            self._start_failback_probe()
+            if (
+                self._active_idx != 0
+                and self.failback_probe_interval_sec > 0.0
+                and len(self.endpoints) > 1
+            ):
+                self._ensure_failback_probe_locked()
 
     def stop_failback_probe(self, join_timeout: float = 1.0) -> None:
         self._stop_event.set()
@@ -222,18 +225,29 @@ class RpcEndpointPool:
             t = self._failback_thread
         if t is not None and t.is_alive() and t is not threading.current_thread():
             t.join(timeout=max(0.0, float(join_timeout)))
+        with self._failback_lock:
+            if self._failback_thread is t and (t is None or not t.is_alive()):
+                self._failback_thread = None
 
     close = stop_failback_probe
 
+    def _ensure_failback_probe_locked(self) -> None:
+        t = self._failback_thread
+        if t is not None and t.is_alive():
+            return
+        self._stop_event.clear()
+        t = threading.Thread(
+            target=RpcEndpointPool._failback_thread_entry,
+            args=(weakref.ref(self), self._stop_event),
+            name="rpc-failback",
+            daemon=True,
+        )
+        self._failback_thread = t
+        t.start()
+
     def _start_failback_probe(self) -> None:
         with self._failback_lock:
-            t = self._failback_thread
-            if t is not None and t.is_alive():
-                return
-            self._stop_event.clear()
-            t = threading.Thread(target=self._failback_loop, name="rpc-failback", daemon=True)
-            self._failback_thread = t
-            t.start()
+            self._ensure_failback_probe_locked()
 
     def _probe_healthy(self, endpoint: str, timeout: Optional[float] = None) -> Tuple[bool, str]:
         from datetime import datetime, timezone
@@ -270,35 +284,84 @@ class RpcEndpointPool:
         return results
 
     def _failback_loop(self) -> None:
+        RpcEndpointPool._failback_thread_entry(weakref.ref(self), self._stop_event)
+
+    @staticmethod
+    def _failback_thread_entry(
+        pool_ref: "weakref.ReferenceType[RpcEndpointPool]",
+        stop_event: threading.Event,
+    ) -> None:
         streak: Dict[int, int] = {}
-        while not self._stop_event.wait(self.failback_probe_interval_sec):
-            active = self._active_idx
-            if active == 0:
-                return
-            for idx in list(streak):
-                if idx >= active:
-                    del streak[idx]
-            for idx in range(active):
-                ok, _detail = self._probe_healthy(self.endpoints[idx])
-                streak[idx] = streak.get(idx, 0) + 1 if ok else 0
-            for idx in range(active):
-                if streak.get(idx, 0) >= self.failback_required_ok:
-                    promoted = False
-                    with self._failback_lock:
-                        if self._active_idx == active:
-                            self._active_idx = idx
-                            promoted = True
-                    if promoted:
-                        log.warning(
-                            "rpc failback: endpoint %s healthy for %d probes — leaving %s",
-                            self.endpoints[idx],
-                            streak[idx],
-                            self.endpoints[active],
-                        )
-                    streak.clear()
-                    if idx == 0:
+        try:
+            while True:
+                pool = pool_ref()
+                if pool is None:
+                    return
+                interval = pool.failback_probe_interval_sec
+                del pool
+                if stop_event.wait(interval):
+                    return
+                pool = pool_ref()
+                if pool is None:
+                    return
+                with pool._failback_lock:
+                    active = pool._active_idx
+                    if active == 0:
+                        if pool._failback_thread is threading.current_thread():
+                            pool._failback_thread = None
                         return
-                    break
+                    endpoints_snapshot = list(pool.endpoints[:active])
+                    required_ok = pool.failback_required_ok
+                for idx in list(streak):
+                    if idx >= active:
+                        del streak[idx]
+                for idx, ep in enumerate(endpoints_snapshot):
+                    if stop_event.is_set():
+                        return
+                    ok, _detail = pool._probe_healthy(ep)
+                    streak[idx] = streak.get(idx, 0) + 1 if ok else 0
+                for idx, ep in enumerate(endpoints_snapshot):
+                    if streak.get(idx, 0) >= required_ok:
+                        promoted = False
+                        should_exit = False
+                        with pool._failback_lock:
+                            if pool._active_idx == active:
+                                pool._active_idx = idx
+                                promoted = True
+                            if promoted and idx == 0 and pool._active_idx == 0:
+                                if pool._failback_thread is threading.current_thread():
+                                    pool._failback_thread = None
+                                should_exit = True
+                            elif pool._active_idx == 0:
+                                if pool._failback_thread is threading.current_thread():
+                                    pool._failback_thread = None
+                                should_exit = True
+                        if promoted:
+                            log.warning(
+                                "rpc failback: endpoint %s healthy for %d probes — leaving %s",
+                                ep,
+                                streak[idx],
+                                pool.endpoints[active],
+                            )
+                        streak.clear()
+                        if should_exit:
+                            return
+                        break
+                del pool
+        finally:
+            pool = pool_ref()
+            if pool is not None:
+                with pool._failback_lock:
+                    cur = threading.current_thread()
+                    if pool._failback_thread is cur:
+                        pool._failback_thread = None
+                        if (
+                            not stop_event.is_set()
+                            and pool._active_idx != 0
+                            and pool.failback_probe_interval_sec > 0.0
+                            and len(pool.endpoints) > 1
+                        ):
+                            pool._ensure_failback_probe_locked()
 
     def post(self, path: str, payload: Dict[str, Any], timeout: float = 20.0) -> Dict[str, Any]:
         from infra.testnet.antelope_tx_signer import rpc_post
