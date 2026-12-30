@@ -202,6 +202,16 @@
       ]
     },
     {
+      "name": "addammliq2",
+      "base": "",
+      "fields": [
+        { "name": "provider", "type": "name" },
+        { "name": "max_qrc", "type": "asset" },
+        { "name": "max_spax", "type": "asset" },
+        { "name": "min_shares", "type": "int64" }
+      ]
+    },
+    {
       "name": "remammliq",
       "base": "",
       "fields": [
@@ -210,11 +220,35 @@
       ]
     },
     {
+      "name": "remammliq2",
+      "base": "",
+      "fields": [
+        { "name": "provider", "type": "name" },
+        { "name": "lp_shares", "type": "int64" },
+        { "name": "min_qrc", "type": "asset" },
+        { "name": "min_spax", "type": "asset" }
+      ]
+    },
+    {
       "name": "withdrawesc",
       "base": "",
       "fields": [
         { "name": "owner", "type": "name" },
         { "name": "quantity", "type": "asset" }
+      ]
+    },
+    {
+      "name": "sampletwap",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" }
+      ]
+    },
+    {
+      "name": "auditrex",
+      "base": "",
+      "fields": [
+        { "name": "caller", "type": "name" }
       ]
     }
   ],
@@ -230,8 +264,12 @@
     { "name": "amminit", "type": "amminit", "ricardian_contract": "" },
     { "name": "swapqrc", "type": "swapqrc", "ricardian_contract": "" },
     { "name": "addammliq", "type": "addammliq", "ricardian_contract": "" },
+    { "name": "addammliq2", "type": "addammliq2", "ricardian_contract": "" },
     { "name": "remammliq", "type": "remammliq", "ricardian_contract": "" },
-    { "name": "withdrawesc", "type": "withdrawesc", "ricardian_contract": "" }
+    { "name": "remammliq2", "type": "remammliq2", "ricardian_contract": "" },
+    { "name": "withdrawesc", "type": "withdrawesc", "ricardian_contract": "" },
+    { "name": "sampletwap", "type": "sampletwap", "ricardian_contract": "" },
+    { "name": "auditrex", "type": "auditrex", "ricardian_contract": "" }
   ],
   "tables": [
     { "name": "rexconfig", "index_type": "i64", "key_names": [], "key_types": [], "type": "rex_config_row" },

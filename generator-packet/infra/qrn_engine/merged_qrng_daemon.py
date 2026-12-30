@@ -116,7 +116,16 @@ class MergedQrngDaemon:
         self._default_fetch_chain_pool_state = fetch_chain_pool_state
         self._fetch_chain_pool_state = fetch_chain_pool_state
         self.ssl_ctx = make_verified_ssl_context()
-        self._rpc_pool = RpcEndpointPool(self.rpc_endpoints, ssl_context=self.ssl_ctx)
+        self._rpc_pool = RpcEndpointPool(
+            self.rpc_endpoints,
+            ssl_context=self.ssl_ctx,
+            failback_probe_interval_sec=float(cfg.get("rpc_failback_interval_sec", RpcEndpointPool.DEFAULT_FAILBACK_PROBE_INTERVAL_SEC)),
+            failback_required_ok=int(cfg.get("rpc_failback_required_ok", RpcEndpointPool.DEFAULT_FAILBACK_REQUIRED_OK)),
+            failback_max_head_lag_sec=float(cfg.get("rpc_failback_max_head_lag_sec", RpcEndpointPool.DEFAULT_FAILBACK_MAX_HEAD_LAG_SEC)),
+            failback_probe_timeout_sec=float(cfg.get("rpc_failback_probe_timeout_sec", RpcEndpointPool.DEFAULT_FAILBACK_PROBE_TIMEOUT_SEC)),
+        )
+        if len(self.rpc_endpoints) > 1 and bool(cfg.get("rpc_preflight_on_startup", True)):
+            self._rpc_pool.preflight_endpoints()
         self.health_gate = SP80090BHealthGate()
 
         # ---- serial ownership (the one and only consumer) ----

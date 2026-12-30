@@ -57,12 +57,32 @@ struct qrandom_bp_staker_pool_view {
 };
 using qrandom_bpstakers_view_table = eosio::multi_index<"bpstakers"_n, qrandom_bp_staker_pool_view>;
 
+struct rex_loan_view_row {
+    uint64_t              loan_id         = 0ULL;
+    eosio::name           payer           = {};
+    eosio::name           receiver        = {};
+    int64_t               cpu_weight_spax = 0LL;
+    int64_t               net_weight_spax = 0LL;
+    int64_t               fee_paid_spax   = 0LL;
+    eosio::time_point_sec created_at      = {};
+    eosio::time_point_sec expires_at      = {};
+
+    uint64_t primary_key() const noexcept { return loan_id; }
+
+    EOSLIB_SERIALIZE(
+        rex_loan_view_row,
+        (loan_id)(payer)(receiver)(cpu_weight_spax)(net_weight_spax)(fee_paid_spax)(created_at)(expires_at)
+    )
+};
+using rex_loans_view_table = eosio::multi_index<"rexloans"_n, rex_loan_view_row>;
+
 } // namespace external
 
 namespace quantelope_system {
 
 static constexpr eosio::symbol SPAX_SYMBOL             = eosio::symbol("SPAX", 4);
 static constexpr eosio::symbol SPX_SYMBOL              = eosio::symbol("SPX", 4);
+static constexpr int64_t       SPAX_MAX_SUPPLY_UNITS   = 88888888880000LL; // 8,888,888,888.0000 SPAX hard cap
 static constexpr size_t        BLS_G1_AFFINE_BYTES     = 96U;
 static constexpr size_t        BLS_G2_AFFINE_BYTES     = 192U;
 static constexpr size_t        MLDSA65_PK_BYTES        = 1952U;
@@ -173,6 +193,62 @@ struct [[eosio::table("refunds")]] refund_request {
     EOSLIB_SERIALIZE(refund_request, (owner)(request_time)(net_amount)(cpu_amount))
 };
 using refunds_table = eosio::multi_index<"refunds"_n, refund_request>;
+
+struct [[eosio::table("finpolhash")]] finpol_hash_row {
+    uint64_t             id           = 0ULL;
+    std::vector<uint8_t> digest_bytes = {};
+
+    uint64_t primary_key() const noexcept { return id; }
+
+    EOSLIB_SERIALIZE(finpol_hash_row, (id)(digest_bytes))
+};
+using finpol_hash_table = eosio::multi_index<"finpolhash"_n, finpol_hash_row>;
+
+struct [[eosio::table("prodschhash")]] prodsch_hash_row {
+    uint64_t             id           = 0ULL;
+    std::vector<uint8_t> digest_bytes = {};
+
+    uint64_t primary_key() const noexcept { return id; }
+
+    EOSLIB_SERIALIZE(prodsch_hash_row, (id)(digest_bytes))
+};
+using prodsch_hash_table = eosio::multi_index<"prodschhash"_n, prodsch_hash_row>;
+
+struct [[eosio::table("inbnddel")]] inbound_delegation_row {
+    eosio::name receiver   = {};
+    int64_t     net_weight = 0LL;
+    int64_t     cpu_weight = 0LL;
+
+    uint64_t primary_key() const noexcept { return receiver.value; }
+
+    EOSLIB_SERIALIZE(inbound_delegation_row, (receiver)(net_weight)(cpu_weight))
+};
+using inbound_del_table = eosio::multi_index<"inbnddel"_n, inbound_delegation_row>;
+
+// Scoped by `receiver.value`, keyed by `delegator.value`: tracks exact per-(delegator, receiver)
+// non-transfer inbound delegation already accounted in `inbnddel[receiver]` so `syncinbnd` is
+// strictly additive + idempotent even when new post-Wave-2 delegations precede legacy backfill.
+struct [[eosio::table("inbndsrc")]] inbound_source_row {
+    eosio::name delegator  = {};
+    int64_t     net_weight = 0LL;
+    int64_t     cpu_weight = 0LL;
+
+    uint64_t primary_key() const noexcept { return delegator.value; }
+
+    EOSLIB_SERIALIZE(inbound_source_row, (delegator)(net_weight)(cpu_weight))
+};
+using inbound_src_table = eosio::multi_index<"inbndsrc"_n, inbound_source_row>;
+
+struct [[eosio::table("unlimsnap")]] unlimited_snapshot_row {
+    eosio::name account              = {};
+    int64_t     untracked_net_weight = 0LL;
+    int64_t     untracked_cpu_weight = 0LL;
+
+    uint64_t primary_key() const noexcept { return account.value; }
+
+    EOSLIB_SERIALIZE(unlimited_snapshot_row, (account)(untracked_net_weight)(untracked_cpu_weight))
+};
+using unlim_snap_table = eosio::multi_index<"unlimsnap"_n, unlimited_snapshot_row>;
 
 class [[eosio::contract("quantelope_system")]] quantelope_system_contract : public eosio::contract {
 public:
@@ -294,6 +370,25 @@ public:
         eosio::name receiver,
         int64_t     net_weight_delta,
         int64_t     cpu_weight_delta
+    );
+
+    [[eosio::action]]
+    void setunlimited(
+        eosio::name account,
+        bool        unlimited
+    );
+
+    [[eosio::action]]
+    void setacctwgt(
+        eosio::name account,
+        int64_t     net_weight,
+        int64_t     cpu_weight
+    );
+
+    [[eosio::action]]
+    void syncinbnd(
+        eosio::name              receiver,
+        std::vector<eosio::name> delegators
     );
 
     [[eosio::action]]

@@ -92,27 +92,32 @@ struct wire_finalizer_policy {
     EOSLIB_SERIALIZE(wire_finalizer_policy, (threshold)(finalizers))
 };
 
-struct finpol_hash_row {
-    uint64_t             id           = 0ULL;
-    std::vector<uint8_t> digest_bytes = {};
-    uint64_t primary_key() const noexcept { return id; }
-    EOSLIB_SERIALIZE(finpol_hash_row, (id)(digest_bytes))
-};
-using finpol_hash_table = eosio::multi_index<"finpolhash"_n, finpol_hash_row>;
+bool has_active_rex_loans_for_receiver(eosio::name account) {
+    if (!eosio::is_account("eosio.rex"_n)) {
+        return false;
+    }
+    external::rex_loans_view_table loans("eosio.rex"_n, "eosio.rex"_n.value);
+    for (auto it = loans.begin(); it != loans.end(); ++it) {
+        if (it->receiver == account && (it->net_weight_spax > 0LL || it->cpu_weight_spax > 0LL)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
     int64_t total = 0LL;
     voters_table voters(self_acct, self_acct.value);
     auto v_it = voters.find(prod.value);
     if (v_it != voters.end() && v_it->staked > 0LL) {
-        total = v_it->staked;
+        total = (v_it->staked > SPAX_MAX_SUPPLY_UNITS) ? SPAX_MAX_SUPPLY_UNITS : v_it->staked;
     }
     if (eosio::is_account("qrandom.para"_n)) {
         external::qrandom_stakerdivs_view_table sdivs("qrandom.para"_n, prod.value);
         auto sd_it = sdivs.find(prod.value);
-        if (sd_it != sdivs.end() && sd_it->staked_spax > 0LL) {
-            if (sd_it->staked_spax > eosio::asset::max_amount - total) {
-                total = eosio::asset::max_amount;
+        if (sd_it != sdivs.end() && sd_it->staked_spax > 0LL && sd_it->staked_spax <= SPAX_MAX_SUPPLY_UNITS) {
+            if (sd_it->staked_spax > SPAX_MAX_SUPPLY_UNITS - total) {
+                total = SPAX_MAX_SUPPLY_UNITS;
             } else {
                 total += sd_it->staked_spax;
             }
@@ -122,13 +127,43 @@ int64_t get_producer_own_bond_units(eosio::name self_acct, eosio::name prod) {
 }
 
 uint64_t get_effective_producer_votes(const producer_info& p) {
+    static constexpr uint32_t MAX_CONSENSUS_BP_STAKER_ROWS = 256U;
     uint64_t eff = p.total_votes;
     if (eosio::is_account("qrandom.para"_n)) {
         external::qrandom_bpstakers_view_table bpst("qrandom.para"_n, "qrandom.para"_n.value);
         auto bit = bpst.find(p.owner.value);
-        if (bit != bpst.end() && bit->total_staked_spax > 0LL) {
-            const uint64_t pool_w = static_cast<uint64_t>(bit->total_staked_spax);
-            eff = (pool_w > UINT64_MAX - eff) ? UINT64_MAX : (eff + pool_w);
+        if (bit != bpst.end()) {
+            const int64_t raw_spax = bit->total_staked_spax;
+            // Reject/clamp negative, zero, or over-supply values; never cast a negative int64_t to uint64_t.
+            if (raw_spax > 0LL && raw_spax <= SPAX_MAX_SUPPLY_UNITS) {
+                external::qrandom_stakerdivs_view_table sdivs("qrandom.para"_n, p.owner.value);
+                // Consensus safety: refuse unbacked raw_spax > 0 when stakerdivs is empty, and conservatively
+                // refuse unverified pool weight if stakerdivs exceeds the 256-row bounded consensus scan.
+                if (sdivs.begin() == sdivs.end()) {
+                    return eff;
+                }
+                int64_t  sum_stakers = 0LL;
+                bool     valid_rows  = true;
+                uint32_t scanned     = 0U;
+                auto     sit         = sdivs.begin();
+                for (; sit != sdivs.end(); ++sit) {
+                    if (scanned >= MAX_CONSENSUS_BP_STAKER_ROWS) {
+                        valid_rows = false;
+                        break;
+                    }
+                    if (sit->staked_spax < 0LL || sit->staked_spax > SPAX_MAX_SUPPLY_UNITS - sum_stakers) {
+                        valid_rows = false;
+                        break;
+                    }
+                    sum_stakers += sit->staked_spax;
+                    ++scanned;
+                }
+                if (!valid_rows || sit != sdivs.end() || sum_stakers != raw_spax) {
+                    return eff;
+                }
+                const uint64_t pool_w = static_cast<uint64_t>(raw_spax);
+                eff = (pool_w > UINT64_MAX - eff) ? UINT64_MAX : (eff + pool_w);
+            }
         }
     }
     return eff;
@@ -577,6 +612,48 @@ void quantelope_system_contract::delegatebw(
         });
     }
 
+    if (!transfer && from != receiver) {
+        inbound_del_table inbnd_tbl(get_self(), get_self().value);
+        auto ib_it = inbnd_tbl.find(receiver.value);
+        if (ib_it == inbnd_tbl.end()) {
+            inbnd_tbl.emplace(from, [&](auto& r) {
+                r.receiver   = receiver;
+                r.net_weight = stake_net_quantity.amount;
+                r.cpu_weight = stake_cpu_quantity.amount;
+            });
+        } else {
+            eosio::check(
+                ib_it->net_weight <= eosio::asset::max_amount - stake_net_quantity.amount &&
+                ib_it->cpu_weight <= eosio::asset::max_amount - stake_cpu_quantity.amount,
+                "inbound delegated bandwidth overflow"
+            );
+            inbnd_tbl.modify(ib_it, eosio::same_payer, [&](auto& r) {
+                r.net_weight += stake_net_quantity.amount;
+                r.cpu_weight += stake_cpu_quantity.amount;
+            });
+        }
+
+        inbound_src_table src_tbl(get_self(), receiver.value);
+        auto src_it = src_tbl.find(from.value);
+        if (src_it == src_tbl.end()) {
+            src_tbl.emplace(from, [&](auto& r) {
+                r.delegator  = from;
+                r.net_weight = stake_net_quantity.amount;
+                r.cpu_weight = stake_cpu_quantity.amount;
+            });
+        } else {
+            eosio::check(
+                src_it->net_weight <= eosio::asset::max_amount - stake_net_quantity.amount &&
+                src_it->cpu_weight <= eosio::asset::max_amount - stake_cpu_quantity.amount,
+                "inbound source delegated bandwidth overflow"
+            );
+            src_tbl.modify(src_it, eosio::same_payer, [&](auto& r) {
+                r.net_weight += stake_net_quantity.amount;
+                r.cpu_weight += stake_cpu_quantity.amount;
+            });
+        }
+    }
+
     voters_table voters(get_self(), get_self().value);
     auto vit = voters.find(owner.value);
     std::vector<eosio::name> active_voted_prods;
@@ -614,9 +691,21 @@ void quantelope_system_contract::delegatebw(
     int64_t net_w     = -1LL;
     int64_t cpu_w     = -1LL;
     eosio::intrinsics::env_get_resource_limits(receiver.value, &ram_bytes, &net_w, &cpu_w);
-    const int64_t next_net = (net_w < 0LL) ? stake_net_quantity.amount : (net_w + stake_net_quantity.amount);
-    const int64_t next_cpu = (cpu_w < 0LL) ? stake_cpu_quantity.amount : (cpu_w + stake_cpu_quantity.amount);
-    eosio::intrinsics::env_set_resource_limits(receiver.value, ram_bytes, next_net, next_cpu);
+    // Ordinary delegation MUST NEVER materialize or reduce an existing negative/unlimited (-1) weight dimension.
+    // Intentional conversion of PQC/system accounts from -1 to finite weights uses eosio::setunlimited(false) or eosio::setacctwgt.
+    int64_t next_net = net_w;
+    if (net_w >= 0LL) {
+        eosio::check(net_w <= INT64_MAX - stake_net_quantity.amount, "resource net_weight overflow");
+        next_net = net_w + stake_net_quantity.amount;
+    }
+    int64_t next_cpu = cpu_w;
+    if (cpu_w >= 0LL) {
+        eosio::check(cpu_w <= INT64_MAX - stake_cpu_quantity.amount, "resource cpu_weight overflow");
+        next_cpu = cpu_w + stake_cpu_quantity.amount;
+    }
+    if (next_net != net_w || next_cpu != cpu_w) {
+        eosio::intrinsics::env_set_resource_limits(receiver.value, ram_bytes, next_net, next_cpu);
+    }
 
     if (from != get_self() && eosio::is_account("eosio.stake"_n) && eosio::is_account("eosio.token"_n)) {
         eosio::action(
@@ -725,6 +814,72 @@ void quantelope_system_contract::undelegatebw(
             r.net_weight.amount = rem_net;
             r.cpu_weight.amount = rem_cpu;
         });
+    }
+
+    if (from != receiver) {
+        int64_t deducted_inb_net = 0LL;
+        int64_t deducted_inb_cpu = 0LL;
+        inbound_src_table src_tbl(get_self(), receiver.value);
+        auto src_it = src_tbl.find(from.value);
+        if (src_it != src_tbl.end()) {
+            deducted_inb_net = (src_it->net_weight >= unstake_net_quantity.amount)
+                ? unstake_net_quantity.amount
+                : (src_it->net_weight > 0LL ? src_it->net_weight : 0LL);
+            deducted_inb_cpu = (src_it->cpu_weight >= unstake_cpu_quantity.amount)
+                ? unstake_cpu_quantity.amount
+                : (src_it->cpu_weight > 0LL ? src_it->cpu_weight : 0LL);
+            const int64_t next_src_net = src_it->net_weight - deducted_inb_net;
+            const int64_t next_src_cpu = src_it->cpu_weight - deducted_inb_cpu;
+            if (next_src_net == 0LL && next_src_cpu == 0LL) {
+                src_tbl.erase(src_it);
+            } else {
+                src_tbl.modify(src_it, eosio::same_payer, [&](auto& r) {
+                    r.net_weight = next_src_net;
+                    r.cpu_weight = next_src_cpu;
+                });
+            }
+
+            inbound_del_table inbnd_tbl(get_self(), get_self().value);
+            auto ib_it = inbnd_tbl.find(receiver.value);
+            if (ib_it != inbnd_tbl.end()) {
+                const int64_t next_ib_net = (ib_it->net_weight > deducted_inb_net)
+                    ? (ib_it->net_weight - deducted_inb_net)
+                    : 0LL;
+                const int64_t next_ib_cpu = (ib_it->cpu_weight > deducted_inb_cpu)
+                    ? (ib_it->cpu_weight - deducted_inb_cpu)
+                    : 0LL;
+                if (next_ib_net == 0LL && next_ib_cpu == 0LL) {
+                    inbnd_tbl.erase(ib_it);
+                } else {
+                    inbnd_tbl.modify(ib_it, eosio::same_payer, [&](auto& r) {
+                        r.net_weight = next_ib_net;
+                        r.cpu_weight = next_ib_cpu;
+                    });
+                }
+            }
+        }
+        const int64_t rem_untracked_net = unstake_net_quantity.amount - deducted_inb_net;
+        const int64_t rem_untracked_cpu = unstake_cpu_quantity.amount - deducted_inb_cpu;
+        if (rem_untracked_net > 0LL || rem_untracked_cpu > 0LL) {
+            unlim_snap_table snap_tbl(get_self(), get_self().value);
+            auto sn_it = snap_tbl.find(receiver.value);
+            if (sn_it != snap_tbl.end()) {
+                const int64_t next_sn_net = (sn_it->untracked_net_weight > rem_untracked_net)
+                    ? (sn_it->untracked_net_weight - rem_untracked_net)
+                    : 0LL;
+                const int64_t next_sn_cpu = (sn_it->untracked_cpu_weight > rem_untracked_cpu)
+                    ? (sn_it->untracked_cpu_weight - rem_untracked_cpu)
+                    : 0LL;
+                if (next_sn_net == 0LL && next_sn_cpu == 0LL) {
+                    snap_tbl.erase(sn_it);
+                } else {
+                    snap_tbl.modify(sn_it, eosio::same_payer, [&](auto& r) {
+                        r.untracked_net_weight = next_sn_net;
+                        r.untracked_cpu_weight = next_sn_cpu;
+                    });
+                }
+            }
+        }
     }
 
     // Mutate `voters` and propagate reduced vote weight
@@ -1414,7 +1569,24 @@ void quantelope_system_contract::push_schedules_internal(eosio::name ram_payer, 
             });
         }
     }
-    (void)eosio::intrinsics::env_set_proposed_producers_ex(1ULL, packed_prod.data(), static_cast<uint32_t>(packed_prod.size()));
+
+    const eosio::checksum256 prod_dig = eosio::sha256(packed_prod.data(), static_cast<uint32_t>(packed_prod.size()));
+    std::vector<uint8_t> prod_dig_vec(prod_dig.data(), prod_dig.data() + 32U);
+    prodsch_hash_table psh_tbl(get_self(), get_self().value);
+    auto psh_it = psh_tbl.find(0ULL);
+    if (psh_it == psh_tbl.end() || psh_it->digest_bytes != prod_dig_vec) {
+        (void)eosio::intrinsics::env_set_proposed_producers_ex(1ULL, packed_prod.data(), static_cast<uint32_t>(packed_prod.size()));
+        if (psh_it == psh_tbl.end()) {
+            psh_tbl.emplace(get_self(), [&](auto& r) {
+                r.id           = 0ULL;
+                r.digest_bytes = std::move(prod_dig_vec);
+            });
+        } else {
+            psh_tbl.modify(psh_it, eosio::same_payer, [&](auto& r) {
+                r.digest_bytes = std::move(prod_dig_vec);
+            });
+        }
+    }
 }
 
 void quantelope_system_contract::rexrentres(
@@ -1438,15 +1610,19 @@ void quantelope_system_contract::rexrentres(
     int64_t net_w     = -1LL;
     int64_t cpu_w     = -1LL;
     eosio::intrinsics::env_get_resource_limits(receiver.value, &ram_bytes, &net_w, &cpu_w);
+    eosio::check(
+        net_w >= 0LL && cpu_w >= 0LL,
+        "cannot rent PowerUp resources for unlimited-weight system/contract account"
+    );
     auto apply_delta = [](int64_t cur, int64_t delta) -> int64_t {
-        const int64_t base = (cur < 0LL) ? 0LL : cur;
+        eosio::check(cur >= 0LL, "cannot mutate negative unlimited resource weight");
         if (delta > 0LL) {
-            eosio::check(base <= INT64_MAX - delta, "resource weight overflow");
-            return base + delta;
+            eosio::check(cur <= INT64_MAX - delta, "resource weight overflow");
+            return cur + delta;
         }
         if (delta < 0LL) {
             const int64_t mag = -delta;
-            return (base > mag) ? (base - mag) : 0LL;
+            return (cur > mag) ? (cur - mag) : 0LL;
         }
         return cur;
     };
@@ -1455,8 +1631,287 @@ void quantelope_system_contract::rexrentres(
     eosio::intrinsics::env_set_resource_limits(receiver.value, ram_bytes, next_net, next_cpu);
 }
 
+void quantelope_system_contract::setunlimited(eosio::name account, bool unlimited) {
+    eosio::require_auth(get_self());
+    eosio::check(eosio::is_account(account), "account does not exist");
+    eosio::check(
+        !has_active_rex_loans_for_receiver(account),
+        "cannot setunlimited while account has active REX PowerUp loans; expire loans first"
+    );
+
+    int64_t ram_bytes = -1LL;
+    int64_t net_w     = -1LL;
+    int64_t cpu_w     = -1LL;
+    eosio::intrinsics::env_get_resource_limits(account.value, &ram_bytes, &net_w, &cpu_w);
+
+    int64_t tracked_net = 0LL;
+    int64_t tracked_cpu = 0LL;
+    del_bandwidth_table del_tbl(get_self(), account.value);
+    auto dit = del_tbl.find(account.value);
+    if (dit != del_tbl.end()) {
+        tracked_net = dit->net_weight.amount;
+        tracked_cpu = dit->cpu_weight.amount;
+    }
+    inbound_del_table inbnd_tbl(get_self(), get_self().value);
+    auto ib_it = inbnd_tbl.find(account.value);
+    if (ib_it != inbnd_tbl.end()) {
+        eosio::check(
+            ib_it->net_weight >= 0LL && tracked_net <= INT64_MAX - ib_it->net_weight &&
+            ib_it->cpu_weight >= 0LL && tracked_cpu <= INT64_MAX - ib_it->cpu_weight,
+            "restored delegated bandwidth overflow"
+        );
+        tracked_net += ib_it->net_weight;
+        tracked_cpu += ib_it->cpu_weight;
+    }
+
+    unlim_snap_table snap_tbl(get_self(), get_self().value);
+    auto sn_it = snap_tbl.find(account.value);
+
+    if (unlimited) {
+        // Snapshot any pre-Wave-2 legacy inbound delegation weight above (delband[self] + inbnddel)
+        // before setting (-1, -1); preserve existing snapshot on dimensions already < 0.
+        const int64_t prev_snap_net = (sn_it != snap_tbl.end()) ? sn_it->untracked_net_weight : 0LL;
+        const int64_t prev_snap_cpu = (sn_it != snap_tbl.end()) ? sn_it->untracked_cpu_weight : 0LL;
+        const int64_t untracked_net = (net_w >= 0LL)
+            ? ((net_w > tracked_net) ? (net_w - tracked_net) : 0LL)
+            : prev_snap_net;
+        const int64_t untracked_cpu = (cpu_w >= 0LL)
+            ? ((cpu_w > tracked_cpu) ? (cpu_w - tracked_cpu) : 0LL)
+            : prev_snap_cpu;
+
+        if (untracked_net > 0LL || untracked_cpu > 0LL) {
+            if (sn_it == snap_tbl.end()) {
+                snap_tbl.emplace(get_self(), [&](auto& r) {
+                    r.account              = account;
+                    r.untracked_net_weight = untracked_net;
+                    r.untracked_cpu_weight = untracked_cpu;
+                });
+            } else {
+                snap_tbl.modify(sn_it, eosio::same_payer, [&](auto& r) {
+                    r.untracked_net_weight = untracked_net;
+                    r.untracked_cpu_weight = untracked_cpu;
+                });
+            }
+        } else if (sn_it != snap_tbl.end()) {
+            snap_tbl.erase(sn_it);
+        }
+        eosio::intrinsics::env_set_resource_limits(account.value, ram_bytes, -1LL, -1LL);
+        return;
+    }
+
+    int64_t restored_net = tracked_net;
+    int64_t restored_cpu = tracked_cpu;
+    if (sn_it != snap_tbl.end()) {
+        eosio::check(
+            sn_it->untracked_net_weight >= 0LL && restored_net <= INT64_MAX - sn_it->untracked_net_weight &&
+            sn_it->untracked_cpu_weight >= 0LL && restored_cpu <= INT64_MAX - sn_it->untracked_cpu_weight,
+            "restored snapshot bandwidth overflow"
+        );
+        restored_net += sn_it->untracked_net_weight;
+        restored_cpu += sn_it->untracked_cpu_weight;
+        snap_tbl.erase(sn_it);
+    }
+    eosio::intrinsics::env_set_resource_limits(account.value, ram_bytes, restored_net, restored_cpu);
+}
+
+void quantelope_system_contract::setacctwgt(
+    eosio::name account,
+    int64_t     net_weight,
+    int64_t     cpu_weight
+) {
+    eosio::require_auth(get_self());
+    eosio::check(eosio::is_account(account), "account does not exist");
+    eosio::check(
+        net_weight >= -1LL && net_weight <= eosio::asset::max_amount &&
+        cpu_weight >= -1LL && cpu_weight <= eosio::asset::max_amount,
+        "setacctwgt weights must be -1 or in [0..asset::max_amount]"
+    );
+    eosio::check(
+        !has_active_rex_loans_for_receiver(account),
+        "cannot setacctwgt while account has active REX PowerUp loans; expire loans first"
+    );
+
+    if (net_weight >= 0LL && cpu_weight >= 0LL) {
+        unlim_snap_table snap_tbl(get_self(), get_self().value);
+        auto sn_it = snap_tbl.find(account.value);
+        if (sn_it != snap_tbl.end()) {
+            snap_tbl.erase(sn_it);
+        }
+    }
+
+    int64_t ram_bytes = -1LL;
+    int64_t cur_net   = -1LL;
+    int64_t cur_cpu   = -1LL;
+    eosio::intrinsics::env_get_resource_limits(account.value, &ram_bytes, &cur_net, &cur_cpu);
+    eosio::intrinsics::env_set_resource_limits(account.value, ram_bytes, net_weight, cpu_weight);
+}
+
+void quantelope_system_contract::syncinbnd(
+    eosio::name              receiver,
+    std::vector<eosio::name> delegators
+) {
+    eosio::require_auth(get_self());
+    eosio::check(eosio::is_account(receiver), "receiver account does not exist");
+    eosio::check(delegators.size() <= 128U, "syncinbnd delegators batch exceeds 128");
+
+    std::sort(delegators.begin(), delegators.end());
+    delegators.erase(std::unique(delegators.begin(), delegators.end()), delegators.end());
+
+    struct src_sync_plan {
+        eosio::name delegator;
+        int64_t     actual_net;
+        int64_t     actual_cpu;
+        int64_t     delta_net;
+        int64_t     delta_cpu;
+    };
+
+    // Pass 1 (100% Read-Only Check): validate all per-delegator and aggregate bounds BEFORE mutating any table.
+    inbound_src_table src_tbl(get_self(), receiver.value);
+    std::vector<src_sync_plan> plans;
+    plans.reserve(delegators.size());
+    int64_t total_delta_net  = 0LL;
+    int64_t total_delta_cpu  = 0LL;
+    int64_t pos_backfill_net = 0LL;
+    int64_t pos_backfill_cpu = 0LL;
+
+    for (const auto& d : delegators) {
+        if (d == receiver || d == eosio::name(0ULL)) {
+            continue;
+        }
+        del_bandwidth_table del_tbl(get_self(), d.value);
+        auto dit = del_tbl.find(receiver.value);
+        int64_t actual_net = 0LL;
+        int64_t actual_cpu = 0LL;
+        if (dit != del_tbl.end()) {
+            eosio::check(
+                dit->net_weight.amount >= 0LL && dit->net_weight.amount <= eosio::asset::max_amount &&
+                dit->cpu_weight.amount >= 0LL && dit->cpu_weight.amount <= eosio::asset::max_amount,
+                "syncinbnd delegated bandwidth invalid"
+            );
+            actual_net = dit->net_weight.amount;
+            actual_cpu = dit->cpu_weight.amount;
+        }
+
+        auto src_it = src_tbl.find(d.value);
+        const int64_t prev_src_net = (src_it != src_tbl.end()) ? src_it->net_weight : 0LL;
+        const int64_t prev_src_cpu = (src_it != src_tbl.end()) ? src_it->cpu_weight : 0LL;
+        eosio::check(prev_src_net >= 0LL && prev_src_cpu >= 0LL, "syncinbnd corrupt negative inbndsrc");
+
+        const int64_t delta_net = actual_net - prev_src_net;
+        const int64_t delta_cpu = actual_cpu - prev_src_cpu;
+
+        if (delta_net > 0LL) {
+            eosio::check(
+                total_delta_net <= eosio::asset::max_amount - delta_net &&
+                pos_backfill_net <= eosio::asset::max_amount - delta_net,
+                "syncinbnd delta_net overflow"
+            );
+            pos_backfill_net += delta_net;
+        } else if (delta_net < 0LL) {
+            eosio::check(
+                total_delta_net >= -eosio::asset::max_amount - delta_net,
+                "syncinbnd delta_net underflow"
+            );
+        }
+        if (delta_cpu > 0LL) {
+            eosio::check(
+                total_delta_cpu <= eosio::asset::max_amount - delta_cpu &&
+                pos_backfill_cpu <= eosio::asset::max_amount - delta_cpu,
+                "syncinbnd delta_cpu overflow"
+            );
+            pos_backfill_cpu += delta_cpu;
+        } else if (delta_cpu < 0LL) {
+            eosio::check(
+                total_delta_cpu >= -eosio::asset::max_amount - delta_cpu,
+                "syncinbnd delta_cpu underflow"
+            );
+        }
+        total_delta_net += delta_net;
+        total_delta_cpu += delta_cpu;
+        plans.push_back(src_sync_plan{d, actual_net, actual_cpu, delta_net, delta_cpu});
+    }
+
+    inbound_del_table inbnd_tbl(get_self(), get_self().value);
+    auto ib_it = inbnd_tbl.find(receiver.value);
+    const int64_t prev_inb_net = (ib_it != inbnd_tbl.end()) ? ib_it->net_weight : 0LL;
+    const int64_t prev_inb_cpu = (ib_it != inbnd_tbl.end()) ? ib_it->cpu_weight : 0LL;
+    eosio::check(prev_inb_net >= 0LL && prev_inb_cpu >= 0LL, "syncinbnd corrupt negative inbnddel");
+    if (total_delta_net > 0LL) {
+        eosio::check(prev_inb_net <= eosio::asset::max_amount - total_delta_net, "syncinbnd inbound net overflow");
+    }
+    if (total_delta_cpu > 0LL) {
+        eosio::check(prev_inb_cpu <= eosio::asset::max_amount - total_delta_cpu, "syncinbnd inbound cpu overflow");
+    }
+    const int64_t next_inb_net = (prev_inb_net + total_delta_net > 0LL) ? (prev_inb_net + total_delta_net) : 0LL;
+    const int64_t next_inb_cpu = (prev_inb_cpu + total_delta_cpu > 0LL) ? (prev_inb_cpu + total_delta_cpu) : 0LL;
+
+    // Pass 2 (Effects): all validation passed — now apply per-source, aggregate inbound, and snapshot updates.
+    for (const auto& p : plans) {
+        auto src_it = src_tbl.find(p.delegator.value);
+        if (p.actual_net == 0LL && p.actual_cpu == 0LL) {
+            if (src_it != src_tbl.end()) {
+                src_tbl.erase(src_it);
+            }
+        } else if (src_it == src_tbl.end()) {
+            src_tbl.emplace(get_self(), [&](auto& r) {
+                r.delegator  = p.delegator;
+                r.net_weight = p.actual_net;
+                r.cpu_weight = p.actual_cpu;
+            });
+        } else if (p.delta_net != 0LL || p.delta_cpu != 0LL) {
+            src_tbl.modify(src_it, eosio::same_payer, [&](auto& r) {
+                r.net_weight = p.actual_net;
+                r.cpu_weight = p.actual_cpu;
+            });
+        }
+    }
+
+    if (next_inb_net == 0LL && next_inb_cpu == 0LL) {
+        if (ib_it != inbnd_tbl.end()) {
+            inbnd_tbl.erase(ib_it);
+        }
+    } else if (ib_it == inbnd_tbl.end()) {
+        inbnd_tbl.emplace(get_self(), [&](auto& r) {
+            r.receiver   = receiver;
+            r.net_weight = next_inb_net;
+            r.cpu_weight = next_inb_cpu;
+        });
+    } else {
+        inbnd_tbl.modify(ib_it, eosio::same_payer, [&](auto& r) {
+            r.net_weight = next_inb_net;
+            r.cpu_weight = next_inb_cpu;
+        });
+    }
+
+    // Deduct newly-backfilled inbound weight from unlimsnap so setunlimited(false) never double-counts.
+    if (pos_backfill_net > 0LL || pos_backfill_cpu > 0LL) {
+        unlim_snap_table snap_tbl(get_self(), get_self().value);
+        auto sn_it = snap_tbl.find(receiver.value);
+        if (sn_it != snap_tbl.end()) {
+            const int64_t rem_sn_net = (sn_it->untracked_net_weight > pos_backfill_net)
+                ? (sn_it->untracked_net_weight - pos_backfill_net)
+                : 0LL;
+            const int64_t rem_sn_cpu = (sn_it->untracked_cpu_weight > pos_backfill_cpu)
+                ? (sn_it->untracked_cpu_weight - pos_backfill_cpu)
+                : 0LL;
+            if (rem_sn_net == 0LL && rem_sn_cpu == 0LL) {
+                snap_tbl.erase(sn_it);
+            } else {
+                snap_tbl.modify(sn_it, eosio::same_payer, [&](auto& r) {
+                    r.untracked_net_weight = rem_sn_net;
+                    r.untracked_cpu_weight = rem_sn_cpu;
+                });
+            }
+        }
+    }
+}
+
 void quantelope_system_contract::syncbpvotes(eosio::name caller) {
     eosio::require_auth(caller);
+    eosio::check(
+        caller == "qrandom.para"_n || caller == get_self() || caller == "spade.admin"_n,
+        "syncbpvotes restricted to qrandom.para, eosio, or spade.admin"
+    );
     global_state_singleton g_sgt(get_self(), get_self().value);
     if (g_sgt.exists() && g_sgt.get().savanna_active &&
         collect_scheduled_candidates(true).size() >= 3U) {

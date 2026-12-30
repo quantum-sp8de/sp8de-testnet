@@ -372,6 +372,74 @@
       ]
     },
     {
+      "name": "setunlimited",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "unlimited", "type": "bool" }
+      ]
+    },
+    {
+      "name": "setacctwgt",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "net_weight", "type": "int64" },
+        { "name": "cpu_weight", "type": "int64" }
+      ]
+    },
+    {
+      "name": "finpol_hash_row",
+      "base": "",
+      "fields": [
+        { "name": "id", "type": "uint64" },
+        { "name": "digest_bytes", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "prodsch_hash_row",
+      "base": "",
+      "fields": [
+        { "name": "id", "type": "uint64" },
+        { "name": "digest_bytes", "type": "bytes" }
+      ]
+    },
+    {
+      "name": "inbound_delegation_row",
+      "base": "",
+      "fields": [
+        { "name": "receiver", "type": "name" },
+        { "name": "net_weight", "type": "int64" },
+        { "name": "cpu_weight", "type": "int64" }
+      ]
+    },
+    {
+      "name": "inbound_source_row",
+      "base": "",
+      "fields": [
+        { "name": "delegator", "type": "name" },
+        { "name": "net_weight", "type": "int64" },
+        { "name": "cpu_weight", "type": "int64" }
+      ]
+    },
+    {
+      "name": "unlimited_snapshot_row",
+      "base": "",
+      "fields": [
+        { "name": "account", "type": "name" },
+        { "name": "untracked_net_weight", "type": "int64" },
+        { "name": "untracked_cpu_weight", "type": "int64" }
+      ]
+    },
+    {
+      "name": "syncinbnd",
+      "base": "",
+      "fields": [
+        { "name": "receiver", "type": "name" },
+        { "name": "delegators", "type": "name[]" }
+      ]
+    },
+    {
       "name": "syncbpvotes",
       "base": "",
       "fields": [
@@ -406,6 +474,9 @@
     { "name": "setprodgroup", "type": "setprodgroup", "ricardian_contract": "" },
     { "name": "slashprod", "type": "slashprod", "ricardian_contract": "" },
     { "name": "rexrentres", "type": "rexrentres", "ricardian_contract": "" },
+    { "name": "setunlimited", "type": "setunlimited", "ricardian_contract": "" },
+    { "name": "setacctwgt", "type": "setacctwgt", "ricardian_contract": "" },
+    { "name": "syncinbnd", "type": "syncinbnd", "ricardian_contract": "" },
     { "name": "syncbpvotes", "type": "syncbpvotes", "ricardian_contract": "" },
     { "name": "noop", "type": "noop", "ricardian_contract": "" }
   ],
@@ -416,7 +487,12 @@
     { "name": "delband", "index_type": "i64", "key_names": [], "key_types": [], "type": "delegated_bandwidth" },
     { "name": "valgate", "index_type": "i64", "key_names": [], "key_types": [], "type": "validator_gate_config" },
     { "name": "prodmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "producer_meta_row" },
-    { "name": "refunds", "index_type": "i64", "key_names": [], "key_types": [], "type": "refund_request" }
+    { "name": "refunds", "index_type": "i64", "key_names": [], "key_types": [], "type": "refund_request" },
+    { "name": "finpolhash", "index_type": "i64", "key_names": [], "key_types": [], "type": "finpol_hash_row" },
+    { "name": "prodschhash", "index_type": "i64", "key_names": [], "key_types": [], "type": "prodsch_hash_row" },
+    { "name": "inbnddel", "index_type": "i64", "key_names": [], "key_types": [], "type": "inbound_delegation_row" },
+    { "name": "inbndsrc", "index_type": "i64", "key_names": [], "key_types": [], "type": "inbound_source_row" },
+    { "name": "unlimsnap", "index_type": "i64", "key_names": [], "key_types": [], "type": "unlimited_snapshot_row" }
   ],
   "ricardian_clauses": [],
   "variants": []

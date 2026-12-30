@@ -32,6 +32,16 @@ bool expect_throws(Fn&& fn) {
     }
 }
 
+template <typename Fn>
+bool expect_throws_containing(Fn&& fn, const char* substr) {
+    try {
+        fn();
+        return false;
+    } catch (const std::exception& ex) {
+        return std::string(ex.what()).find(substr) != std::string::npos;
+    }
+}
+
 struct EphemeralStickKey {
     std::string          label;
     eosio::public_key    pub_r1;
@@ -2847,6 +2857,9 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth(g_ep2, true);
     con.openvault(g_ep2, qrandom_paradice::DEFAULT_VAULT_OP_CUT_BPS);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(vals[0], true);
+    con.setbppoolcfg(vals[0], true, 0LL);
     notify_tok.on_spx_transfer(backer1, self, eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), "vault_back:epacegen2222");
     notify_tok.on_spx_transfer(staker1, self, eosio::asset(2000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:val.guard111");
     notify_tok.on_spx_transfer("eosio.ramfee"_n, self, eosio::asset(100000LL, qrandom_paradice::SPAX_SYMBOL), "ramfee_bp_pool");
@@ -2889,6 +2902,21 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
     eosio::check(eosio::test_env::dispatched_actions().size() == 2U, "[M1] BP staker claims QRC + SPAX RAM fee");
 
     // AMM init with amm_in MUST debit credledger (zero double-withdraw), amm_seed skips credledger, SPAX strictly required
+    {
+        external::token_accounts_view_table t_accts(tok, self.value);
+        auto sq = t_accts.find(qrandom_paradice::QRC_SYMBOL.code().raw());
+        if (sq == t_accts.end()) {
+            t_accts.emplace(tok, [&](auto& r) { r.balance = eosio::asset(50000000000LL, qrandom_paradice::QRC_SYMBOL); });
+        } else {
+            t_accts.modify(sq, eosio::same_payer, [&](auto& r) { r.balance = eosio::asset(50000000000LL, qrandom_paradice::QRC_SYMBOL); });
+        }
+        auto ss = t_accts.find(qrandom_paradice::SPAX_SYMBOL.code().raw());
+        if (ss == t_accts.end()) {
+            t_accts.emplace(tok, [&](auto& r) { r.balance = eosio::asset(50000000000LL, qrandom_paradice::SPAX_SYMBOL); });
+        } else {
+            t_accts.modify(ss, eosio::same_payer, [&](auto& r) { r.balance = eosio::asset(50000000000LL, qrandom_paradice::SPAX_SYMBOL); });
+        }
+    }
     notify_tok.on_spx_transfer(admin, self, eosio::asset(10000000LL, qrandom_paradice::QRC_SYMBOL), "amm_in");
     notify_tok.on_spx_transfer(admin, self, eosio::asset(50000000LL, qrandom_paradice::SPAX_SYMBOL), "amm_in");
     eosio::test_env::clear_auth();
@@ -3391,13 +3419,19 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
         }), "[MED-05] reconcileamm targeting non-admin must revert");
 
         qrandom_paradice_contract::ammstate_singleton amm_t(self, self.value);
+        qrandom_paradice_contract::ammlps_table lps_t(self, self.value);
         const int64_t total_lp_now = amm_t.get().total_lp_shares;
+        eosio::check(lps_t.get("eosio.null"_n.value).lp_shares == 1000LL,
+                     "[WAVE2-P1] amminit must lock 1,000 dead LP shares to eosio.null");
         eosio::check(expect_throws([&]() {
-            con.remammliq(admin, total_lp_now - 500LL);
-        }), "[MED-05] remammliq leaving 1..999 dust LP shares must revert");
-        con.remammliq(admin, total_lp_now); // 100% full withdrawal resets amm.initialized = false
-        eosio::check(!amm_t.get().initialized && amm_t.get().total_lp_shares == 0LL,
-                     "[MED-05] full remammliq withdrawal must reset amm.initialized = false");
+            con.remammliq(admin, total_lp_now);
+        }), "[WAVE2-P1] remammliq must reject withdrawing eosio.null's 1,000 dead LP shares");
+        eosio::check(expect_throws([&]() {
+            con.remammliq("eosio.null"_n, 1000LL);
+        }), "[WAVE2-P1] remammliq must reject eosio.null caller");
+        con.remammliq(admin, total_lp_now - 1000LL);
+        eosio::check(amm_t.get().initialized && amm_t.get().total_lp_shares == 1000LL,
+                     "[WAVE2-P1] full admin LP withdrawal must retain 1,000 dead LP shares locked to eosio.null");
 
         eosio::check(expect_throws([&]() {
             con.queuespxprc(admin, eosio::asset(250000LL, qrandom_paradice::SPX_SYMBOL), 20ULL, 1800U, qrandom_paradice::MIN_ADMIN_TIMELOCK_SEC);
@@ -3816,7 +3850,10 @@ void test_m1_spax_qrc_v4_lafortuna_vaults_amm_staking() {
             }
             // Self-stake 100,000.0000 SPAX from `bp_self` onto `bp_self` (`bp_stake:spadebp11111`)!
             notify_tok.on_spx_transfer(bp_self, self, eosio::asset(1000000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:spadebp11111");
-            // Third-party stakes 100,000.0000 SPAX on `bp_lazy`, while `bp_lazy` itself holds 0 own-bond!
+            // Third-party stakes 100,000.0000 SPAX on `bp_lazy` (once `bp_lazy` opens external staking), while `bp_lazy` itself holds 0 own-bond!
+            eosio::test_env::clear_auth();
+            eosio::test_env::set_auth(bp_lazy, true);
+            con.setbppoolcfg(bp_lazy, true, 0LL);
             notify_tok.on_spx_transfer(papp, self, eosio::asset(1000000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:spadebp11112");
 
             // Enable `bpgate`: 100,000.0000 SPAX own-bond + 50% QC weight + >= 50% QC participation
@@ -4236,10 +4273,10 @@ void test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond() {
 
     // -------------------------------------------------------------------------
     // 5. Validator Own-Bond (`eosio::voters.staked`) Weight in `distribute` +
-    //    `DEFAULT_BP_COMMISSION_BPS == 3000` (30%) & Exact Unit Conservation!
+    //    `DEFAULT_BP_COMMISSION_BPS == 5000` (50% max -> initial rate instant) & Default-Closed Pool!
     // -------------------------------------------------------------------------
-    eosio::check(qrandom_paradice::DEFAULT_BP_COMMISSION_BPS == 3000U,
-                 "[W2-5] DEFAULT_BP_COMMISSION_BPS must be 3000 (30%)");
+    eosio::check(qrandom_paradice::DEFAULT_BP_COMMISSION_BPS == 5000U,
+                 "[W2-5] DEFAULT_BP_COMMISSION_BPS must be 5000 (50% max so initial BP rate choice is instant)");
 
     const eosio::name bp_val = "w2bp11111111"_n;
     const eosio::name ext_st = "w2extstkr111"_n;
@@ -4248,12 +4285,24 @@ void test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond() {
         vr.owner  = bp_val;
         vr.staked = 1000500000LL;
     });
+    // Unconfigured BP pool defaults to CLOSED (`accept_external_stake = false`) so unconsented external deposits fail!
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(ext_st, self, eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:w2bp11111111");
+    }), "[W2-5] unconfigured BP pool must default to closed against external bp_stake");
+
+    // BP opens external pool (defaults to 5000 bps) and chooses 30% (3000 bps) immediately (decrease from 5000 -> instant!)
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp_val, true);
+    con.setbppoolcfg(bp_val, true, 0LL);
+    qrandom_paradice_contract::bpstakers_table bpst_w2(self, self.value);
+    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 5000U,
+                 "[W2-5] newly-created bpstakers row must default to 5000 bps (50%) commission");
+    con.setbpcomm(bp_val, 3000U);
+    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 3000U,
+                 "[W2-5] initial commission choice <= 5000 bps must apply immediately");
+
     // External staker delegates 100.0000 SPAX (`1,000,000` units) via `bp_stake:w2bp11111111`
     notify_tok.on_spx_transfer(ext_st, self, eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:w2bp11111111");
-
-    qrandom_paradice_contract::bpstakers_table bpst_w2(self, self.value);
-    eosio::check(bpst_w2.get(bp_val.value).commission_bps == 3000U,
-                 "[W2-5] newly-created bpstakers row must default to 3000 bps (30%) commission");
 
     // Verify `setbpcomm` enforces <= +1000 bps step + 96h pending timelock on increases and instant cancellation
     eosio::test_env::clear_auth();
@@ -4378,6 +4427,7 @@ void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
     }
 
     // 3. Seed eosio.rex::ammstate EMA-TWAP = 0.86327363 QRC/SPAX (live testnet ratio!) -> random_price scales to 4.3163 QRC!
+    eosio::test_env::mock_now_sec() += 60U;
     {
         external::rex_amm_state_singleton rex_amm(rex, rex.value);
         external::rex_amm_state_view v{};
@@ -4385,6 +4435,7 @@ void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
         v.qrc_reserve          = 929227739LL;
         v.spax_reserve         = 1076400000LL;
         v.total_lp_shares      = 1000109551LL;
+        v.last_twap_ts         = eosio::time_point_sec(eosio::test_env::mock_now_sec());
         v.twap_qrc_per_spax_e8 = 86327363ULL;
         rex_amm.set(v, rex);
     }
@@ -4407,28 +4458,97 @@ void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
         eosio::check(std::get<1>(tup) == buyer && std::get<2>(tup) == eosio::asset(13674LL, qrandom_paradice::QRC_SYMBOL),
                      "[REX-FIX] buycred_auto change refund must equal exact 1.3674 QRC");
     }
+    // 4b. `buycred_auto:<buyer>:<min_credits>` enforces minimum credit floor!
+    eosio::check(expect_throws_containing([&]() {
+        notify_tok.on_spx_transfer(rex, self, eosio::asset(100000LL, qrandom_paradice::QRC_SYMBOL), "buycred_auto:rexuser11111:3");
+    }, "min_credits"), "[W2-P1] buycred_auto must revert when minted credits < min_credits");
+    notify_tok.on_spx_transfer(rex, self, eosio::asset(100000LL, qrandom_paradice::QRC_SYMBOL), "buycred_auto:rexuser11111:2");
 
-    // 5. Simulate 2x QRC appreciation from 12% burn (twap drops to 0.43163 QRC/SPAX) -> price drops smoothly to 2.1581 QRC!
+    // 5. Simulate 2x QRC appreciation from 12% burn (twap drops to 0.43163 QRC/SPAX):
+    //    - First 60s update is capped by the 15% per-update anti-manipulation step cap (43163 -> 36688)!
+    //    - Same-second spam call cannot step again!
+    //    - Across 5 spaced >=60s epochs, price converges smoothly to exact 2.1581 QRC!
+    eosio::test_env::mock_now_sec() += 60U;
     {
         external::rex_amm_state_singleton rex_amm(rex, rex.value);
         auto v = rex_amm.get();
         v.twap_qrc_per_spax_e8 = 43163681ULL;
+        v.last_twap_ts         = eosio::time_point_sec(eosio::test_env::mock_now_sec());
         rex_amm.set(v, rex);
     }
     con.syncschedprc(admin);
     {
         qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
+        eosio::check(cfg_t.get().random_price == eosio::asset(36688LL, qrandom_paradice::QRC_SYMBOL),
+                     "[W2-TWAP] first update must respect 15% per-update price-change cap (43163 -> 36688)");
+    }
+    con.syncschedprc(admin); // same-second spam call -> must NOT step!
+    {
+        qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
+        eosio::check(cfg_t.get().random_price == eosio::asset(36688LL, qrandom_paradice::QRC_SYMBOL),
+                     "[W2-TWAP] same-second syncschedprc spam must not bypass per-update price cap");
+    }
+    for (int step = 0; step < 5; ++step) {
+        eosio::test_env::mock_now_sec() += 60U;
+        external::rex_amm_state_singleton rex_amm(rex, rex.value);
+        auto v = rex_amm.get();
+        v.last_twap_ts = eosio::time_point_sec(eosio::test_env::mock_now_sec());
+        rex_amm.set(v, rex);
+        con.syncschedprc(admin);
+    }
+    {
+        qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
         eosio::check(cfg_t.get().random_price == eosio::asset(21581LL, qrandom_paradice::QRC_SYMBOL),
-                     "[REX-FIX] 2x QRC appreciation must automatically halve QRC credit cost (anti-deflation squeeze)");
+                     "[REX-FIX] 2x QRC appreciation must converge smoothly to 2.1581 QRC across epochs");
+    }
+
+    // 5b. Stale REX TWAP (> 1h old) MUST fall back safely to last validated QRC random_price instead of trusting stale/poisoned value!
+    {
+        external::rex_amm_state_singleton rex_amm(rex, rex.value);
+        auto v = rex_amm.get();
+        v.twap_qrc_per_spax_e8 = 1000000ULL; // poisoned/extreme value on stale timestamp!
+        v.last_twap_ts         = eosio::time_point_sec(eosio::test_env::mock_now_sec() - 7200U); // 2h stale
+        rex_amm.set(v, rex);
+    }
+    eosio::test_env::mock_now_sec() += 60U;
+    con.syncschedprc(admin);
+    {
+        qrandom_paradice_contract::config_singleton cfg_t(self, self.value);
+        eosio::check(cfg_t.get().random_price == eosio::asset(21581LL, qrandom_paradice::QRC_SYMBOL),
+                     "[W2-TWAP] stale REX TWAP must retain last validated QRC price");
     }
 
     // Clean up external singleton so subsequent tests remain isolated
     external::rex_amm_state_singleton(rex, rex.value).remove();
 
-    // 6. `migrateamm(admin, "eosio.rex"_n)` drains local AMM reserves -> eosio.rex (`amm_seed`) and zeroes local AMM!
+    // 6. `migrateamm(admin, "eosio.rex"_n)` rejects non-eosio.rex target, rejects non-caller/non-null `ammlps`, sets one-way `ammmig`, and blocks re-init!
+    {
+        external::token_accounts_view_table t_accts(tok, self.value);
+        t_accts.emplace(tok, [&](auto& r) { r.balance = eosio::asset(2000000000LL, qrandom_paradice::QRC_SYMBOL); });
+        t_accts.emplace(tok, [&](auto& r) { r.balance = eosio::asset(2000000000LL, qrandom_paradice::SPAX_SYMBOL); });
+    }
     notify_tok.on_spx_transfer(admin, self, eosio::asset(929227739LL, qrandom_paradice::QRC_SYMBOL), "amm_seed");
     notify_tok.on_spx_transfer(admin, self, eosio::asset(1076400000LL, qrandom_paradice::SPAX_SYMBOL), "amm_seed");
     con.amm_init(admin, eosio::asset(929227739LL, qrandom_paradice::QRC_SYMBOL), eosio::asset(1076400000LL, qrandom_paradice::SPAX_SYMBOL), 30U);
+    eosio::check(expect_throws_containing([&]() {
+        con.migrateamm(admin, buyer);
+    }, "canonical eosio.rex"), "[W2-AMM] migrateamm to arbitrary non-eosio.rex account must revert");
+
+    // LATENT-HIGH: Inject third-party LP row (neither caller=admin nor eosio.null) -> migrateamm MUST revert leaving AMM intact!
+    {
+        qrandom_paradice_contract::ammlps_table lps_t(self, self.value);
+        auto tp_it = lps_t.emplace(admin, [&](auto& r) {
+            r.provider  = buyer;
+            r.lp_shares = 5000LL;
+        });
+        eosio::check(expect_throws_containing([&]() {
+            con.migrateamm(admin, rex);
+        }, "non-caller/non-null"), "[LATENT-HIGH] migrateamm must revert when third-party ammlps row exists");
+        qrandom_paradice_contract::ammstate_singleton amm_chk(self, self.value);
+        eosio::check(amm_chk.get().initialized && amm_chk.get().qrc_reserve == 929227739LL,
+                     "[LATENT-HIGH] rejected migrateamm must preserve local AMM state");
+        lps_t.erase(tp_it);
+    }
 
     eosio::test_env::clear_dispatched_actions();
     con.migrateamm(admin, rex);
@@ -4445,9 +4565,23 @@ void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
                      "[REX-FIX] migrateamm QRC transfer mismatch");
         eosio::check(std::get<1>(str) == rex && std::get<2>(str) == eosio::asset(1076400000LL, qrandom_paradice::SPAX_SYMBOL) && std::get<3>(str) == "amm_seed",
                      "[REX-FIX] migrateamm SPAX transfer mismatch");
+
+        // LATENT-HIGH + Wave-2 one-way ammmig lockout: migrateamm, amm_init, swapqrc, amm_in, and amm_seed MUST ALL revert permanently!
+        eosio::check(expect_throws([&]() {
+            con.migrateamm(admin, rex);
+        }), "[LATENT-HIGH] migrateamm must revert after migration");
+        eosio::check(expect_throws_containing([&]() {
+            con.amm_init(admin, eosio::asset(1000000LL, qrandom_paradice::QRC_SYMBOL), eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), 30U);
+        }, "permanently retired"), "[W2-AMM] post-migration amm_init reinit attempt must revert");
+        eosio::check(expect_throws_containing([&]() {
+            notify_tok.on_spx_transfer(buyer, self, eosio::asset(10000LL, qrandom_paradice::SPAX_SYMBOL), "swapqrc");
+        }, "permanently retired"), "[W2-AMM] post-migration local swapqrc must revert");
+        eosio::check(expect_throws_containing([&]() {
+            notify_tok.on_spx_transfer(buyer, self, eosio::asset(10000LL, qrandom_paradice::SPAX_SYMBOL), "amm_in");
+        }, "permanently retired"), "[W2-AMM] post-migration local amm_in must revert");
     }
 
-    // 7. Legacy game/keeper `refillqrc:<ben>` sent to `qrandom.para` after `migrateamm` transparently routes to `eosio.rex`!
+    // 7. Legacy game/keeper `refillqrc[:ben[:min_qrc_out[:min_credits]]]` sent to `qrandom.para` after `migrateamm` transparently routes to `eosio.rex`!
     {
         external::rex_amm_state_singleton rex_amm(rex, rex.value);
         external::rex_amm_state_view v{};
@@ -4470,6 +4604,35 @@ void test_rex_twap_pricing_spax_buycred_lock_and_migrateamm() {
                      std::get<3>(ftr) == "refillqrc:rexuser11111",
                      "[REX-FIX] forwarded refillqrc payload mismatch");
     }
+    eosio::test_env::clear_dispatched_actions();
+    notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "refillqrc:rexuser11111:100");
+    {
+        const auto& acts = eosio::test_env::dispatched_actions();
+        eosio::check(acts.size() == 1U && acts[0].act_name == "transfer"_n,
+                     "[MEDIUM-4] refillqrc with min_qrc_out on qrandom.para must forward inline to eosio.rex");
+        const auto ftr = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0].packed_args);
+        eosio::check(std::get<1>(ftr) == rex &&
+                     std::get<2>(ftr) == eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL) &&
+                     std::get<3>(ftr) == "refillqrc:rexuser11111:100",
+                     "[MEDIUM-4] forwarded refillqrc:<ben>:<min_out> payload mismatch");
+    }
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "refillqrc:rexuser11111:");
+    }), "[MEDIUM-4] qrandom.para forwarder must reject trailing colon without min_out");
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "refillqrc:rexuser11111:0");
+    }), "[MEDIUM-4] qrandom.para forwarder must reject zero min_out");
+    eosio::test_env::clear_dispatched_actions();
+    notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "refillqrc:rexuser11111:100:4");
+    {
+        const auto& acts = eosio::test_env::dispatched_actions();
+        const auto ftr = eosio::unpack<std::tuple<eosio::name, eosio::name, eosio::asset, std::string>>(acts[0].packed_args);
+        eosio::check(std::get<3>(ftr) == "refillqrc:rexuser11111:100:4",
+                     "[W2-P1] qrandom.para forwarder must preserve 4-part min_credits memo");
+    }
+    eosio::check(expect_throws([&]() {
+        notify_tok.on_spx_transfer(buyer, self, eosio::asset(200000LL, qrandom_paradice::SPAX_SYMBOL), "refillqrc:rexuser11111:100:0");
+    }), "[W2-P1] qrandom.para forwarder must reject zero min_credits");
     external::rex_amm_state_singleton(rex, rex.value).remove();
 }
 
@@ -4513,14 +4676,10 @@ static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
         eglob.set(gv, "eosio"_n);
     }
 
-    // 1. Producer closes external staking (`accept_external_stake = false`): external whale blocked, self-stake allowed!
-    eosio::test_env::clear_auth();
-    eosio::test_env::set_auth(bp, true);
-    con.setbppoolcfg(bp, false, 0LL);
-
+    // 1. Unconfigured BP pool (no `bppoolcfg` row yet!) defaults to CLOSED: external whale blocked, self-stake allowed!
     eosio::check(expect_throws([&]() {
         notify_tok.on_spx_transfer(whale, self, eosio::asset(5000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
-    }), "[#16-B] closed BP pool must reject unconsented external bp_stake");
+    }), "[#16-B] unconfigured BP pool (no bppoolcfg row) must default to closed against external bp_stake");
 
     eosio::test_env::clear_dispatched_actions();
     notify_tok.on_spx_transfer(bp, self, eosio::asset(1000000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
@@ -4528,7 +4687,13 @@ static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
                  eosio::test_env::dispatched_actions()[0].act_name == "syncbpvotes"_n,
                  "[#16-1] bp_stake while savanna_active must dispatch inline eosio::syncbpvotes");
 
+    qrandom_paradice_contract::bpstakers_table bpst(self, self.value);
+    eosio::check(bpst.get(bp.value).commission_bps == 5000U,
+                 "[#16-A] new bpstakers row must initialize at DEFAULT_BP_COMMISSION_BPS == 5000U");
+
     // 2. Producer opens pool with `max_external_spax_units = 500.0000 SPAX` (5,000,000 units)
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bp, true);
     con.setbppoolcfg(bp, true, 5000000LL);
     eosio::check(expect_throws([&]() {
         notify_tok.on_spx_transfer(whale, self, eosio::asset(5000001LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
@@ -4539,11 +4704,37 @@ static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
     eosio::test_env::mock_now_sec() += 172800U; // +48h
     notify_tok.on_spx_transfer(whale, self, eosio::asset(2000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
 
-    // 3. Commission cut (30% -> 20%) applies immediately; increase > +10% rejected; +10% (20% -> 30%) timelocked 96h!
+    // 2b. Verify `unstakebp(..., spax_units > 0)` ALWAYS initiates Step-1 exit even if a matured `bpunbonds` row exists!
+    {
+        eosio::test_env::clear_auth();
+        eosio::test_env::set_auth(whale, true);
+        con.unstakebp(whale, bp, 1000000LL); // queue 100 SPAX exit (400 SPAX still active)
+        eosio::test_env::mock_now_sec() += qrandom_paradice_contract::MIN_VAULT_UNBOND_SEC; // +72h -> 100 SPAX unbond is now matured!
+        eosio::test_env::clear_dispatched_actions();
+        con.unstakebp(whale, bp, 1000000LL); // spax_units > 0 MUST initiate a new exit of 100 active SPAX, NOT claim!
+        eosio::check(eosio::test_env::dispatched_actions().size() == 1U &&
+                     eosio::test_env::dispatched_actions()[0].act_name == "syncbpvotes"_n,
+                     "[#16-followup] unstakebp(spax_units > 0) with matured bpunbonds must initiate Step-1 exit, not release");
+        qrandom_paradice_contract::bpunbonds_table ub_tbl(self, bp.value);
+        qrandom_paradice_contract::stakerdivs_table sd_tbl(self, bp.value);
+        eosio::check(ub_tbl.get(whale.value).unbonding_spax == 2000000LL &&
+                     sd_tbl.get(whale.value).staked_spax == 3000000LL,
+                     "[#16-followup] second unstakebp(100 SPAX) must merge into 200 SPAX unbonding and leave 300 SPAX active");
+        eosio::test_env::mock_now_sec() += qrandom_paradice_contract::MIN_VAULT_UNBOND_SEC;
+        eosio::test_env::clear_dispatched_actions();
+        con.claimbpunbnd(whale, bp);
+        eosio::check(eosio::test_env::dispatched_actions().size() == 1U &&
+                     eosio::test_env::dispatched_actions()[0].act_name == "transfer"_n &&
+                     ub_tbl.find(whale.value) == ub_tbl.end(),
+                     "[#16-followup] claimbpunbnd must release full 200 SPAX matured unbond cleanly");
+        // Re-stake 200 SPAX back up to the 500 SPAX cap for the 96h commission timelock test below
+        notify_tok.on_spx_transfer(whale, self, eosio::asset(2000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:iss16bp11111");
+    }
+
+    // 3. Initial/lower commission choice (50% -> 20%) applies immediately; increase > +10% rejected; +10% (20% -> 30%) timelocked 96h!
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth(bp, true);
     con.setbpcomm(bp, 2000U);
-    qrandom_paradice_contract::bpstakers_table bpst(self, self.value);
     eosio::check(bpst.get(bp.value).commission_bps == 2000U, "[#16-A] commission decrease must apply immediately");
 
     eosio::check(expect_throws([&]() {
@@ -4556,7 +4747,8 @@ static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
         con.applybpcomm(bp, bp);
     }), "[#16-A] applybpcomm before 96h timelock must revert");
 
-    // 4. Staker sees pending hike and immediately initiates exit via `unstakebp` (72h < 96h -> exits BEFORE hike applies!)
+    // 4. Staker sees pending hike and immediately initiates 100% exit via `unstakebp` (72h < 96h -> exits BEFORE hike applies!)
+    //    AND zero-balance `stakerdivs[whale]` row is erased immediately (0 RAM leak / unblocks prunebpstkr once unbond claims)!
     eosio::test_env::clear_auth();
     eosio::test_env::set_auth(whale, true);
     eosio::test_env::clear_dispatched_actions();
@@ -4564,6 +4756,11 @@ static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
     eosio::check(eosio::test_env::dispatched_actions().size() == 1U &&
                  eosio::test_env::dispatched_actions()[0].act_name == "syncbpvotes"_n,
                  "[#16-1] unstakebp must immediately decrement active stake and notify eosio::syncbpvotes");
+    {
+        qrandom_paradice_contract::stakerdivs_table sd_tbl(self, bp.value);
+        eosio::check(sd_tbl.find(whale.value) == sd_tbl.end(),
+                     "[#16-followup] 100% unstakebp with 0 unclaimed dividends must immediately erase stakerdivs row");
+    }
 
     eosio::test_env::mock_now_sec() += qrandom_paradice_contract::MIN_VAULT_UNBOND_SEC; // +72h (< 96h!)
     eosio::check(bpst.get(bp.value).commission_bps == 2000U, "[#16-A] at +72h commission is still 2000 bps");
@@ -4598,6 +4795,319 @@ static void test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond() {
     eglob.remove();
 }
 
+static void test_wave2_bpstake_invariants_and_auditsolv() {
+    eosio::test_env::clear_auth();
+    eosio::test_env::clear_dispatched_actions();
+    eosio::test_env::clear_inline_dispatcher();
+    eosio::test_env::mock_now_sec() = 1798600000U;
+
+    const eosio::name self  = "qrand.w2solv"_n;
+    const eosio::name admin = "spade.admin"_n;
+    const eosio::name tok   = "eosio.token"_n;
+    const eosio::name papp  = "paradice.app"_n;
+    const eosio::name bp    = "w2bp11111111"_n;
+    const eosio::name user  = "w2stkr111111"_n;
+
+    qrandom_paradice_contract con(self, self);
+    qrandom_paradice_contract notify_tok(self, tok);
+
+    eosio::test_env::set_auth(admin, true);
+    con.initconfig(admin, admin, "spade.treas"_n, tok, papp, 0U);
+    con.migratesym(admin);
+
+    external::eosio_producers_table eprods("eosio"_n, "eosio"_n.value);
+    if (eprods.find(bp.value) == eprods.end()) {
+        eprods.emplace("eosio"_n, [&](auto& r) { r.owner = bp; r.is_active = true; r.approved = true; });
+    }
+
+    auto set_self_bal = [&](eosio::symbol sym, int64_t units) {
+        external::token_accounts_view_table t(tok, self.value);
+        auto it = t.find(sym.code().raw());
+        if (it == t.end()) {
+            t.emplace(tok, [&](auto& r) { r.balance = eosio::asset(units, sym); });
+        } else {
+            t.modify(it, eosio::same_payer, [&](auto& r) { r.balance = eosio::asset(units, sym); });
+        }
+    };
+
+    // 1. Stake 1,000 SPAX self + 250 SPAX external; verify unauthorized callers are blocked on auditbpstake/auditsolv,
+    //    and authorized admin passes when backed!
+    eosio::test_env::set_auth(bp, true);
+    con.setbppoolcfg(bp, true, 5000000LL);
+    notify_tok.on_spx_transfer(bp, self, eosio::asset(10000000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:w2bp11111111");
+    notify_tok.on_spx_transfer(user, self, eosio::asset(2500000LL, qrandom_paradice::SPAX_SYMBOL), "bp_stake:w2bp11111111");
+    set_self_bal(qrandom_paradice::SPAX_SYMBOL, 12500000LL);
+    set_self_bal(qrandom_paradice::QRC_SYMBOL, 0LL);
+
+    // Permissionless/random caller MUST be rejected on auditbpstake and auditsolv (anti-DoS)!
+    eosio::test_env::set_auth(user, true);
+    eosio::check(expect_throws_containing([&]() {
+        con.auditbpstake(user, bp);
+    }, "audit action requires admin"), "[W2.1-DOS] unauthorized auditbpstake caller must revert");
+    eosio::check(expect_throws_containing([&]() {
+        con.auditsolv(user);
+    }, "audit action requires admin"), "[W2.1-DOS] unauthorized auditsolv caller must revert");
+
+    eosio::test_env::set_auth(admin, true);
+    con.auditbpstake(admin, bp);
+    con.auditsolv(admin);
+
+    // 2. Shortfall of even 1 unit of SPAX MUST cause auditsolv to revert loudly!
+    set_self_bal(qrandom_paradice::SPAX_SYMBOL, 12499999LL);
+    eosio::check(expect_throws_containing([&]() {
+        con.auditsolv(admin);
+    }, "auditsolv shortfall"), "[W2-SOLV] 1-unit SPAX liability shortfall must be detected by auditsolv");
+    set_self_bal(qrandom_paradice::SPAX_SYMBOL, 12500000LL);
+    con.auditsolv(admin);
+
+    // 2b. HIGH regression: credledger remaining `backed_*` MUST NOT have cumulative `burned_*` subtracted!
+    //     Reproduce exact live `spade.arcade` (backed_qrng=179672, burned_qrng=33392598, rem_paid=4)
+    //     and `pkrbot111111` (backed_spx=950000, burned_spx=210000, rem_paid=19) rows!
+    {
+        qrandom_paradice_contract::credits_table creds(self, self.value);
+        qrandom_paradice_contract::credledger_table cled(self, self.value);
+        creds.emplace(self, [&](auto& r) {
+            r.owner             = "spade.arcade"_n;
+            r.balance_credits   = 4ULL;
+            r.lifetime_issued   = 747ULL;
+            r.lifetime_redeemed = 743ULL;
+        });
+        cled.emplace(self, [&](auto& r) {
+            r.owner                    = "spade.arcade"_n;
+            r.backed_qrng_units        = 179672LL;
+            r.burned_qrng_on_use_units = 33392598LL; // burned >> remaining backed!
+            r.purchased_credits        = 747ULL;
+            r.consumed_paid_credits    = 743ULL;
+        });
+        creds.emplace(self, [&](auto& r) {
+            r.owner             = "pkrbot111111"_n;
+            r.balance_credits   = 19ULL;
+            r.lifetime_issued   = 40ULL;
+            r.lifetime_redeemed = 21ULL;
+        });
+        cled.emplace(self, [&](auto& r) {
+            r.owner                   = "pkrbot111111"_n;
+            r.backed_spx_units        = 950000LL;
+            r.burned_spx_on_use_units = 210000LL;
+            r.purchased_credits       = 40ULL;
+            r.consumed_paid_credits   = 21ULL;
+        });
+
+        // Required SPAX = 12,500,000 (bp_stake) + 950,000 (backed_spx) = 13,450,000
+        // Required QRC  = 179,672 (backed_qrng)
+        set_self_bal(qrandom_paradice::SPAX_SYMBOL, 13450000LL);
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, 179672LL);
+        con.auditsolv(admin);
+
+        // 1-unit QRC shortfall (179671) OR 1-unit SPAX shortfall (13449999) MUST fail!
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, 179671LL);
+        eosio::check(expect_throws_containing([&]() {
+            con.auditsolv(admin);
+        }, "auditsolv shortfall"), "[W2.1-HIGH] auditsolv must count full remaining backed_qrng_units (never subtract burned_qrng)");
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, 179672LL);
+
+        set_self_bal(qrandom_paradice::SPAX_SYMBOL, 13449999LL);
+        eosio::check(expect_throws_containing([&]() {
+            con.auditsolv(admin);
+        }, "auditsolv shortfall"), "[W2.1-HIGH] auditsolv must count full remaining backed_spx_units (never subtract burned_spx)");
+        set_self_bal(qrandom_paradice::SPAX_SYMBOL, 13450000LL);
+
+        // Unbacked legacy credits rows (even MULTIPLE simultaneous rows!) MUST be caught by auditsolv
+        // on migrated chains, and backfillcred MUST migrate them sequentially while requiring real token custody!
+        creds.emplace(self, [&](auto& r) {
+            r.owner           = "legacyunbk11"_n;
+            r.balance_credits = 5ULL;
+            r.lifetime_issued = 5ULL;
+        });
+        creds.emplace(self, [&](auto& r) {
+            r.owner           = "legacyunbk22"_n;
+            r.balance_credits = 3ULL;
+            r.lifetime_issued = 3ULL;
+        });
+        eosio::check(expect_throws_containing([&]() {
+            con.auditsolv(admin);
+        }, "unbacked or mismatched paid credits"), "[W2.1-LOW] auditsolv must detect unbacked paid credits lacking credledger");
+        // Attempt backfillcred WITHOUT depositing 50,000 QRC backing into custody -> MUST revert!
+        eosio::check(expect_throws_containing([&]() {
+            con.backfillcred(admin, "legacyunbk11"_n, 50000LL, 0LL);
+        }, "backfillcred shortfall"), "[W2.2-CRED] backfillcred without real token custody must revert");
+        // Deposit 50,000 QRC into custody -> backfillcred(legacyunbk11) succeeds EVEN WHILE legacyunbk22 is still unbacked!
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, 179672LL + 50000LL);
+        con.backfillcred(admin, "legacyunbk11"_n, 50000LL, 0LL);
+        // auditsolv MUST STILL FAIL until the second unbacked row (legacyunbk22) is ALSO backfilled!
+        eosio::check(expect_throws_containing([&]() {
+            con.auditsolv(admin);
+        }, "unbacked or mismatched paid credits"), "[W2.3-CRED] auditsolv must continue rejecting until ALL unbacked credits rows are backfilled");
+        // Deposit +30,000 QRC for legacyunbk22 and backfill -> now BOTH rows are backed and auditsolv passes!
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, 179672LL + 80000LL);
+        con.backfillcred(admin, "legacyunbk22"_n, 30000LL, 0LL);
+        con.auditsolv(admin);
+        // Clean up backfilled test rows and restore baseline QRC balance
+        cled.erase(cled.find("legacyunbk11"_n.value));
+        cled.erase(cled.find("legacyunbk22"_n.value));
+        creds.erase(creds.find("legacyunbk11"_n.value));
+        creds.erase(creds.find("legacyunbk22"_n.value));
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, 179672LL);
+
+        // Negative credledger field MUST be caught by auditsolv!
+        auto arc_cl = cled.find("spade.arcade"_n.value);
+        cled.modify(arc_cl, eosio::same_payer, [&](auto& r) { r.burned_qrng_on_use_units = -1LL; });
+        eosio::check(expect_throws_containing([&]() {
+            con.auditsolv(admin);
+        }, "negative credledger field"), "[W2.1-LOW] auditsolv must reject negative credledger fields");
+        cled.modify(arc_cl, eosio::same_payer, [&](auto& r) { r.burned_qrng_on_use_units = 33392598LL; });
+        con.auditsolv(admin);
+    }
+
+    // 2c. MEDIUM/LOW: qrandom::amm_init on a non-migrated instance MUST include BP stake & credledger liabilities
+    //     so admin cannot seed local AMM using tokens backing BP stakes or user credits!
+    set_self_bal(qrandom_paradice::QRC_SYMBOL, 1000000LL + 179672LL);
+    set_self_bal(qrandom_paradice::SPAX_SYMBOL, 1000000LL); // short of 13,450,000 existing SPAX liabilities!
+    eosio::check(expect_throws_containing([&]() {
+        con.amm_init(admin, eosio::asset(1000000LL, qrandom_paradice::QRC_SYMBOL), eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), 30U);
+    }, "SPAX balance insufficient"), "[W2.1-AMM] qrandom::amm_init must include all existing qrandom liabilities in balance check");
+    set_self_bal(qrandom_paradice::SPAX_SYMBOL, 13450000LL);
+    set_self_bal(qrandom_paradice::QRC_SYMBOL, 179672LL);
+
+    // 2d. MEDIUM: latchammmig permanently writes ammmig=true on already-migrated live state (idempotent)
+    //     so local AMM stays locked even if eosio.rex::ammstate were ever uninitialized!
+    {
+        external::rex_amm_state_singleton rex_amm("eosio.rex"_n, "eosio.rex"_n.value);
+        external::rex_amm_state_view rv{};
+        rv.initialized  = true;
+        rv.qrc_reserve  = 1000000LL;
+        rv.spax_reserve = 1000000LL;
+        rex_amm.set(rv, "eosio.rex"_n);
+
+        con.latchammmig(admin);
+        con.latchammmig(admin); // idempotent repeat
+        qrandom_paradice_contract::ammmig_singleton mig_t(self, self.value);
+        eosio::check(mig_t.exists() && mig_t.get().amm_migrated && mig_t.get().rex_account == "eosio.rex"_n,
+                     "[W2.1-AMM] latchammmig must persist ammmig.amm_migrated = true");
+
+        // Even if eosio.rex::ammstate is removed, ammmig keeps local AMM permanently retired!
+        rex_amm.remove();
+        eosio::check(expect_throws_containing([&]() {
+            con.amm_init(admin, eosio::asset(1000000LL, qrandom_paradice::QRC_SYMBOL), eosio::asset(1000000LL, qrandom_paradice::SPAX_SYMBOL), 30U);
+        }, "permanently retired"), "[W2.1-AMM] latched ammmig must permanently block amm_init independent of eosio.rex state");
+    }
+
+    // 3. Corrupt bpstakers.total_staked_spax (aggregate mismatch / underflow / negative) -> unstakebp & auditbpstake MUST reject!
+    qrandom_paradice_contract::bpstakers_table bpst(self, self.value);
+    auto bp_it = bpst.find(bp.value);
+    bpst.modify(bp_it, eosio::same_payer, [&](auto& r) { r.total_staked_spax = 1000000LL; }); // < user's 2,500,000!
+    eosio::test_env::set_auth(user, true);
+    eosio::check(expect_throws_containing([&]() {
+        con.unstakebp(user, bp, 2500000LL);
+    }, "underflow"), "[W2-BPSTAKE] unstakebp must reject bpstakers.total_staked_spax underflow");
+    eosio::test_env::set_auth(admin, true);
+    eosio::check(expect_throws_containing([&]() {
+        con.auditbpstake(admin, bp);
+    }, "invariant violated"), "[W2-BPSTAKE] auditbpstake must reject bpstakers != sum(stakerdivs)");
+
+    bpst.modify(bp_it, eosio::same_payer, [&](auto& r) { r.total_staked_spax = -10LL; });
+    eosio::check(expect_throws_containing([&]() {
+        con.auditbpstake(admin, bp);
+    }, "negative"), "[W2-BPSTAKE] auditbpstake must reject negative total_staked_spax");
+
+    // Restore clean sum (12,500,000) -> auditbpstake & auditsolv pass again!
+    bpst.modify(bp_it, eosio::same_payer, [&](auto& r) { r.total_staked_spax = 12500000LL; });
+    con.auditbpstake(admin, eosio::name{});
+    con.auditsolv(admin);
+
+    // 4. Wave-2.2 Governance Rotation Hygiene: once admin_account and verifier_account rotate away from spade.admin,
+    //    neither spade.admin nor spade.ops retains hardcoded audit authority, while rotated verifier succeeds!
+    {
+        qrandom_paradice_contract::config_singleton cfg_s(self, self.value);
+        auto c_rot = cfg_s.get();
+        c_rot.admin_account    = "dao.admin"_n;
+        c_rot.verifier_account = "dao.verif"_n;
+        cfg_s.set(c_rot, self);
+
+        eosio::test_env::set_auth("dao.verif"_n, true);
+        con.auditbpstake("dao.verif"_n, eosio::name{});
+        con.auditsolv("dao.verif"_n);
+
+        eosio::test_env::set_auth("spade.admin"_n, true);
+        eosio::check(expect_throws_containing([&]() {
+            con.auditsolv("spade.admin"_n);
+        }, "audit action requires admin, verifier, or system authority"),
+            "[W2.2-AUTH] rotated-out spade.admin must NOT retain hardcoded auditsolv authority");
+
+        eosio::test_env::set_auth("spade.ops"_n, true);
+        eosio::check(expect_throws_containing([&]() {
+            con.auditbpstake("spade.ops"_n, eosio::name{});
+        }, "audit action requires admin, verifier, or system authority"),
+            "[W2.2-AUTH] spade.ops must NOT hold hardcoded auditbpstake authority");
+
+        // 5. Wave-2.3 MasterChef e12 Ceiling-Dust Solvency & solvency_topup Test:
+        //    When total_backed_spax = 75,000,000 (1e12 % 75,000,000 != 0) or total_staked_spax = 1,010,000,
+        //    50 consecutive QRC distributions MUST NEVER double-count fractional e12 dust into
+        //    operator_unclaimed_qrc / unclaimed_bp_qrc, and solvency_topup adds custody without adding liability!
+        qrandom_paradice_contract::generators_table gens_d(self, self.value);
+        qrandom_paradice_contract::genmeta_table gmeta_d(self, self.value);
+        qrandom_paradice_contract::bondvaults_table bvs_d(self, self.value);
+        qrandom_paradice_contract::bondbackers_table bks_d(self, "genvault75m1"_n.value);
+        qrandom_paradice_contract::poolmeta_singleton pm_d(self, self.value);
+
+        gens_d.emplace(self, [&](auto& r) {
+            r.owner             = "genvault75m1"_n;
+            r.device_serial     = 9951ULL;
+            r.quality_eff_bps   = 10000U;
+            r.quarantined       = false;
+            r.unclaimed_rewards = eosio::asset(0LL, qrandom_paradice::QRC_SYMBOL);
+        });
+        gmeta_d.emplace(self, [&](auto& r) {
+            r.owner              = "genvault75m1"_n;
+            r.earned_qrc_tickets = eosio::asset(0LL, qrandom_paradice::QRC_SYMBOL);
+        });
+        bvs_d.emplace(self, [&](auto& r) {
+            r.stick_owner            = "genvault75m1"_n;
+            r.device_serial          = 9951ULL;
+            r.operator_cut_bps       = 8000U;
+            r.total_backed_spax      = 75000000LL;
+            r.operator_unclaimed_qrc = 0LL;
+            r.acc_div_per_spax_e12   = 0ULL;
+            r.open                   = true;
+        });
+        bks_d.emplace(self, [&](auto& r) {
+            r.backer                 = user;
+            r.backed_spax            = 75000000LL;
+            r.div_debt_e12           = 0ULL;
+            r.unclaimed_qrc          = 0LL;
+            r.unbond_requested_spax  = 0LL;
+        });
+        set_self_bal(qrandom_paradice::SPAX_SYMBOL, 13450000LL + 75000000LL);
+
+        int64_t cur_q_bal = 179672LL;
+        for (uint64_t ep = 1ULL; ep <= 50ULL; ++ep) {
+            gmeta_d.modify(gmeta_d.find("genvault75m1"_n.value), eosio::same_payer, [](auto& r) {
+                r.earned_qrc_tickets = eosio::asset(10LL, qrandom_paradice::QRC_SYMBOL);
+            });
+            auto pmv = pm_d.get_or_default(qrandom_paradice_contract::pool_meta_row{});
+            pmv.last_gen_pool_units = 50LL; // 80/20 -> op_cut=40, backer_pool=10 -> delta_e12=133,333
+            pm_d.set(pmv, self);
+            auto cfv = cfg_s.get();
+            cfv.epoch_fee_pool_units += 50LL;
+            const uint64_t cur_ep = cfv.current_epoch_id;
+            cfg_s.set(cfv, self);
+            cur_q_bal += 50LL;
+            set_self_bal(qrandom_paradice::QRC_SYMBOL, cur_q_bal);
+
+            eosio::test_env::set_auth("dao.admin"_n, true);
+            con.distribute(cur_ep);
+        }
+        eosio::test_env::set_auth("dao.verif"_n, true);
+        con.auditsolv("dao.verif"_n); // MUST pass with 0 shortfall after 50 non-divisible 75M-SPAX distributions!
+
+        // Direct solvency_topup transfer increases custody without adding liability
+        cur_q_bal += 35LL;
+        set_self_bal(qrandom_paradice::QRC_SYMBOL, cur_q_bal);
+        notify_tok.on_spx_transfer(admin, self, eosio::asset(35LL, qrandom_paradice::QRC_SYMBOL), "solvency_topup");
+        con.auditsolv("dao.verif"_n);
+    }
+}
+
 int main() {
     test_real_ecdsa_recovery_and_tamper_rejection();
     test_two_tier_hwbatches_and_multi_generator_beacon();
@@ -4617,6 +5127,7 @@ int main() {
     test_wave2_committkt5_v2_seed_owngroup_cooldown_and_bp_own_bond();
     test_rex_twap_pricing_spax_buycred_lock_and_migrateamm();
     test_issue16_bppoolcfg_96h_commission_timelock_and_exit_unbond();
+    test_wave2_bpstake_invariants_and_auditsolv();
     std::cout << "ALL_QRANDOM_PARADICE_HOST_TESTS_PASSED\n";
     return 0;
 }

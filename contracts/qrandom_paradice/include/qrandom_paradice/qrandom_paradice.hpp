@@ -39,6 +39,16 @@ struct [[eosio::table("stat")]] currency_stats_view {
 
 using currency_stats_table = eosio::multi_index<"stat"_n, currency_stats_view>;
 
+struct token_account_view {
+    eosio::asset balance;
+
+    uint64_t primary_key() const noexcept { return balance.symbol.code().raw(); }
+
+    EOSLIB_SERIALIZE(token_account_view, (balance))
+};
+
+using token_accounts_view_table = eosio::multi_index<"accounts"_n, token_account_view>;
+
 struct eosio_producer_view {
     eosio::name          owner             = {};
     eosio::public_key    classical_key     = {};
@@ -170,6 +180,10 @@ static constexpr eosio::symbol QRC_SYMBOL                   = eosio::symbol("QRC
 
 static constexpr int64_t  DEFAULT_QRC_BOOTSTRAP_RESERVE_CAP = 500000000000LL;  // 50,000,000.0000 QRC finite cap
 static constexpr int64_t  QRC_SUPPLY_CEILING_UNITS          = 10000000000000LL;// 1,000,000,000.0000 QRC ceiling
+static constexpr int64_t  SPAX_SUPPLY_CEILING_UNITS         = 88888888880000LL;// 8,888,888,888.0000 SPAX hard cap
+static constexpr int64_t  MIN_DEAD_LP_SHARES                = 1000LL;          // Permanently locked dead LP shares
+static constexpr uint32_t MIN_PRICE_STEP_INTERVAL_SEC       = 60U;             // Min 60s between random_price step updates
+static constexpr uint32_t DEFAULT_REX_TWAP_MAX_STALE_SEC    = 3600U;           // 1h REX TWAP freshness window
 static constexpr uint16_t QRC_BP_SHARE_BPS                  = 4500U;           // 45% active BPs + SPAX voter-stakers
 static constexpr uint16_t QRC_GUARDIAN_SHARE_BPS            = 1000U;           // 10% threshold guardians
 static constexpr uint16_t QRC_GEN_SHARE_BPS                 = 1500U;           // 15% QRNG generators (direct ticket sales)
@@ -1666,6 +1680,14 @@ public:
         EOSLIB_SERIALIZE(bp_unbond_row, (staker)(unbonding_spax)(unlock_at))
     };
 
+    struct [[eosio::table("ammmig")]] amm_migration_row {
+        bool                  amm_migrated = false;
+        eosio::name           rex_account  = {};
+        eosio::time_point_sec migrated_at  = {};
+
+        EOSLIB_SERIALIZE(amm_migration_row, (amm_migrated)(rex_account)(migrated_at))
+    };
+
     using config_singleton      = eosio::singleton<"config"_n, qrandom_config>;
     using pricecfg_singleton    = eosio::singleton<"pricecfg"_n, price_config>;
     using spxpricecfg_singleton = eosio::singleton<"spxpricecfg"_n, spx_price_config>;
@@ -1737,6 +1759,7 @@ public:
     using tktcommittee_table    = eosio::multi_index<"tktcommittee"_n, ticket_committee_row>;
     using bppoolcfg_table       = eosio::multi_index<"bppoolcfg"_n, bp_pool_cfg_row>;
     using bpunbonds_table       = eosio::multi_index<"bpunbonds"_n, bp_unbond_row>;
+    using ammmig_singleton      = eosio::singleton<"ammmig"_n, amm_migration_row>;
 
     [[eosio::on_notify("*::transfer")]]
     void on_spx_transfer(
@@ -2321,6 +2344,23 @@ public:
     void sweepguardlv(eosio::name caller, uint32_t max_tickets);
 
     [[eosio::action]]
+    void auditbpstake(eosio::name caller, eosio::name bp_account);
+
+    [[eosio::action]]
+    void auditsolv(eosio::name caller);
+
+    [[eosio::action]]
+    void backfillcred(
+        eosio::name caller,
+        eosio::name owner,
+        int64_t     backed_qrc_units,
+        int64_t     backed_spax_units
+    );
+
+    [[eosio::action]]
+    void latchammmig(eosio::name caller);
+
+    [[eosio::action]]
     void evdraw5(
         eosio::name           consumer,
         uint64_t              context_id,
@@ -2460,6 +2500,18 @@ private:
         eosio::time_point_sec           now
     );
     void notify_eosio_bp_votes_changed() const;
+    bool is_local_amm_migrated() const;
+    void require_audit_authority(const qrandom_config& cfg, eosio::name caller) const;
+    void reconcile_bp_stake_pool_internal(eosio::name bp_account) const;
+    void compute_qrandom_liabilities_internal(
+        const qrandom_config& cfg,
+        const qrand_cfg2_row& cfg2,
+        bool                  include_local_amm,
+        __uint128_t&          out_liab_spax,
+        __uint128_t&          out_liab_qrc,
+        bool                  require_all_credits_backed = true
+    ) const;
+    int64_t get_contract_token_balance_units(eosio::name token_contract, eosio::symbol sym) const;
     uint32_t tally_expired_pending_committees_internal(
         const qrandom_config& cfg,
         eosio::time_point_sec now,

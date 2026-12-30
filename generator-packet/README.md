@@ -105,6 +105,40 @@ ensures zero pre-draw plaintext exposure while earning full `15%` direct ticket-
 rewards plus eligibility for the Hourly (30%), Daily (45%), and Weekly (25%) `La Fortuna`
 `QRC` jackpots (automatically swept when `"auto_claimreward": true`).
 
+### Local observer failover & automatic failback (`rpc_url` list form)
+
+`"rpc_url"` accepts either a single URL string or an ordered priority list of endpoints
+(recommended when you run a local observer or SSH-tunneled `quanteloped` node):
+
+```json
+{
+  "rpc_url": [
+    "http://localhost:8888",
+    "https://rpc-testnet.sp8de.com"
+  ],
+  "rpc_failback_interval_sec": 20.0,
+  "rpc_failback_required_ok": 3,
+  "rpc_failback_max_head_lag_sec": 30.0,
+  "rpc_failback_probe_timeout_sec": 3.0
+}
+```
+
+- **Host-header / `http-alias` requirement (`localhost:8888`, never `127.0.0.1:8888`):**
+  `quanteloped` validates the HTTP `Host` header against its configured `http-alias`
+  hostnames and rejects IP-literal `Host` headers (such as `http://127.0.0.1:8888`) with
+  `HTTP 400 Disallowed HTTP HOST header in the request`. Always use a hostname URL whose
+  `Host` matches your node's `http-alias` (for example `http://localhost:8888`). At startup,
+  `RpcEndpointPool.preflight_endpoints()` probes every configured `rpc_url` entry with
+  `/v1/chain/get_info` and logs a warning for any rejected or unreachable endpoint, and
+  `HTTP 400 Disallowed HTTP HOST header` automatically fails over to the next endpoint
+  rather than stalling reveals.
+- **Non-blocking background failback:** If a transient local blip moves traffic onto a
+  fallback endpoint, a background daemon thread probes higher-priority endpoints off the
+  read/push path every `rpc_failback_interval_sec` (`20.0 s` default, `<= 0` disables
+  failback) and promotes the preferred endpoint back once it answers
+  `rpc_failback_required_ok` (`3` default) consecutive `get_info` checks with a fresh UTC
+  `head_block_time` (`<= 30.0 s` lag).
+
 ## arm64 (RPi400) notes
 
 The Python is architecture-independent; the only native dependency is

@@ -71,10 +71,14 @@ void quantelope_rex_contract::update_amm_twap(
         return;
     }
 
-    const uint64_t spot_e8 = static_cast<uint64_t>(
+    const __uint128_t raw_spot_e8 =
         (static_cast<__uint128_t>(amm.qrc_reserve) * 100000000ULL) /
-        static_cast<__uint128_t>(amm.spax_reserve)
-    );
+        static_cast<__uint128_t>(amm.spax_reserve);
+    const uint64_t spot_e8 = (raw_spot_e8 < static_cast<__uint128_t>(MIN_TWAP_SPOT_E8))
+        ? MIN_TWAP_SPOT_E8
+        : ((raw_spot_e8 > static_cast<__uint128_t>(MAX_TWAP_SPOT_E8))
+            ? MAX_TWAP_SPOT_E8
+            : static_cast<uint64_t>(raw_spot_e8));
 
     if (amm.last_twap_ts.sec_since_epoch() == 0U || amm.twap_qrc_per_spax_e8 == 0ULL) {
         amm.twap_qrc_per_spax_e8 = spot_e8;
@@ -83,29 +87,70 @@ void quantelope_rex_contract::update_amm_twap(
     }
 
     if (now.sec_since_epoch() > amm.last_twap_ts.sec_since_epoch()) {
-        const uint64_t dt = static_cast<uint64_t>(
+        const uint64_t dt_raw = static_cast<uint64_t>(
             now.sec_since_epoch() - amm.last_twap_ts.sec_since_epoch()
         );
-        // Pre-swap Uniswap-V2 style Q32 cumulative price accumulators
-        const __uint128_t spot_qrc_per_spax_q32 =
+        const uint64_t dt_acc = (dt_raw > 31536000ULL) ? 31536000ULL : dt_raw;
+        static constexpr __uint128_t MAX_Q32_RATE = (static_cast<__uint128_t>(1ULL) << 60U);
+
+        // Pre-swap Uniswap-V2 style Q32 cumulative price accumulators with saturating conversion
+        // (zero unchecked static_cast<uint64_t> overflow/truncation on extreme ratios or long idle windows).
+        __uint128_t spot_qrc_per_spax_q32 =
             (static_cast<__uint128_t>(amm.qrc_reserve) << 32U) /
             static_cast<__uint128_t>(amm.spax_reserve);
-        const __uint128_t spot_spax_per_qrc_q32 =
+        if (spot_qrc_per_spax_q32 > MAX_Q32_RATE) {
+            spot_qrc_per_spax_q32 = MAX_Q32_RATE;
+        }
+        __uint128_t spot_spax_per_qrc_q32 =
             (static_cast<__uint128_t>(amm.spax_reserve) << 32U) /
             static_cast<__uint128_t>(amm.qrc_reserve);
-        amm.cum_qrc_price_q32  += static_cast<uint64_t>(spot_qrc_per_spax_q32 * dt);
-        amm.cum_spax_price_q32 += static_cast<uint64_t>(spot_spax_per_qrc_q32 * dt);
+        if (spot_spax_per_qrc_q32 > MAX_Q32_RATE) {
+            spot_spax_per_qrc_q32 = MAX_Q32_RATE;
+        }
+        const __uint128_t prod_qrc  = spot_qrc_per_spax_q32 * static_cast<__uint128_t>(dt_acc);
+        const __uint128_t prod_spax = spot_spax_per_qrc_q32 * static_cast<__uint128_t>(dt_acc);
+        const uint64_t delta_qrc = (prod_qrc > static_cast<__uint128_t>(UINT64_MAX))
+            ? UINT64_MAX
+            : static_cast<uint64_t>(prod_qrc);
+        const uint64_t delta_spax = (prod_spax > static_cast<__uint128_t>(UINT64_MAX))
+            ? UINT64_MAX
+            : static_cast<uint64_t>(prod_spax);
+        amm.cum_qrc_price_q32 = (delta_qrc > UINT64_MAX - amm.cum_qrc_price_q32)
+            ? UINT64_MAX
+            : (amm.cum_qrc_price_q32 + delta_qrc);
+        amm.cum_spax_price_q32 = (delta_spax > UINT64_MAX - amm.cum_spax_price_q32)
+            ? UINT64_MAX
+            : (amm.cum_spax_price_q32 + delta_spax);
 
         // Manipulation-resistant 1-hour integer EMA-TWAP using PRE-SWAP reserves:
-        // single-block swaps (dt == 0) move twap_qrc_per_spax_e8 by exactly zero.
-        const uint64_t w = (dt >= TWAP_EMA_WINDOW_SEC) ? TWAP_EMA_WINDOW_SEC : dt;
+        // single-block swaps (dt == 0) move twap_qrc_per_spax_e8 by exactly zero;
+        // single post-idle observations cap blend weight at MAX_TWAP_SINGLE_OBS_SEC (900s = 25%)
+        // so an attacker cannot wait >=1h idle and snap TWAP 100% to manipulated spot in 1 sample.
+        const uint64_t w = (dt_raw >= MAX_TWAP_SINGLE_OBS_SEC) ? MAX_TWAP_SINGLE_OBS_SEC : dt_raw;
         const __uint128_t blended =
             (static_cast<__uint128_t>(amm.twap_qrc_per_spax_e8) * (TWAP_EMA_WINDOW_SEC - w) +
              static_cast<__uint128_t>(spot_e8) * w) /
             TWAP_EMA_WINDOW_SEC;
-        amm.twap_qrc_per_spax_e8 = static_cast<uint64_t>(blended > 0U ? blended : 1U);
+        const uint64_t clamped_blend = (blended < static_cast<__uint128_t>(MIN_TWAP_SPOT_E8))
+            ? MIN_TWAP_SPOT_E8
+            : ((blended > static_cast<__uint128_t>(MAX_TWAP_SPOT_E8))
+                ? MAX_TWAP_SPOT_E8
+                : static_cast<uint64_t>(blended));
+        amm.twap_qrc_per_spax_e8 = clamped_blend;
         amm.last_twap_ts         = now;
     }
+}
+
+int64_t quantelope_rex_contract::get_contract_token_balance_units(
+    eosio::name   token_contract,
+    eosio::symbol sym
+) const {
+    external::token_accounts_view_table accts(token_contract, get_self().value);
+    auto it = accts.find(sym.code().raw());
+    if (it == accts.end() || it->balance.symbol != sym || it->balance.amount <= 0LL) {
+        return 0LL;
+    }
+    return it->balance.amount;
 }
 
 int64_t quantelope_rex_contract::compute_rental_fee_spax(
@@ -151,16 +196,34 @@ int64_t quantelope_rex_contract::compute_rental_fee_spax(
     const uint64_t eff_cpu_bps = effective_bps(cfg.cpu_rental_fee_bps);
     const uint64_t eff_net_bps = effective_bps(cfg.net_rental_fee_bps);
 
+    // Scale 24h effective bps by `rental_period_sec / 86400` using __uint128_t ceiling rounding:
+    //   fee_dim = ceil(weight * eff_bps * rental_period_sec / (10000 * 86400))
+    // At the default 86400s (24h) window this reduces identically to ceil(weight * eff_bps / 10000).
+    eosio::check(
+        cfg.rental_period_sec >= MIN_RENTAL_PERIOD_SEC && cfg.rental_period_sec <= MAX_RENTAL_PERIOD_SEC,
+        "invalid rental_period_sec in rexconfig"
+    );
+    static constexpr __uint128_t FEE_DENOM_24H =
+        static_cast<__uint128_t>(10000ULL) * static_cast<__uint128_t>(DEFAULT_RENTAL_PERIOD_SEC);
+    const __uint128_t period_u128 = static_cast<__uint128_t>(cfg.rental_period_sec);
+
     const __uint128_t cpu_fee = (cpu_weight_spax > 0LL)
-        ? ((static_cast<__uint128_t>(cpu_weight_spax) * eff_cpu_bps + 9999U) / 10000U)
+        ? ((static_cast<__uint128_t>(cpu_weight_spax) * eff_cpu_bps * period_u128 + (FEE_DENOM_24H - 1U)) / FEE_DENOM_24H)
         : 0U;
     const __uint128_t net_fee = (net_weight_spax > 0LL)
-        ? ((static_cast<__uint128_t>(net_weight_spax) * eff_net_bps + 9999U) / 10000U)
+        ? ((static_cast<__uint128_t>(net_weight_spax) * eff_net_bps * period_u128 + (FEE_DENOM_24H - 1U)) / FEE_DENOM_24H)
         : 0U;
     const __uint128_t total_fee = cpu_fee + net_fee;
     eosio::check(total_fee <= static_cast<__uint128_t>(eosio::asset::max_amount), "rental fee overflow");
     const int64_t fee_i64 = static_cast<int64_t>(total_fee);
-    return (fee_i64 < MIN_RENTAL_FEE_UNITS) ? MIN_RENTAL_FEE_UNITS : fee_i64;
+    // Scale 24h minimum fee floor (MIN_RENTAL_FEE_UNITS = 100 units / 24h) proportionally by rental_period_sec / 86400
+    // with ceiling division and an absolute 1-unit (0.0001 SPAX) minimum.
+    const __uint128_t scaled_floor_u128 =
+        (static_cast<__uint128_t>(MIN_RENTAL_FEE_UNITS) * period_u128 +
+         static_cast<__uint128_t>(DEFAULT_RENTAL_PERIOD_SEC - 1U)) /
+        static_cast<__uint128_t>(DEFAULT_RENTAL_PERIOD_SEC);
+    const int64_t min_floor = (scaled_floor_u128 < 1U) ? 1LL : static_cast<int64_t>(scaled_floor_u128);
+    return (fee_i64 < min_floor) ? min_floor : fee_i64;
 }
 
 void quantelope_rex_contract::initrex(
@@ -210,11 +273,17 @@ void quantelope_rex_contract::setrexcfg(
     auto cfg = cfg_tbl.get();
     eosio::check(caller == cfg.admin_account || caller == get_self(), "setrexcfg requires admin or self authority");
 
+    // NOTE (Pre-Mainnet Governance Roadmap): `setrexcfg` and `setrexpause` are direct admin/self actions
+    // on Phase-1 Testnet; before Mainnet Genesis, `admin_account` transitions to `spade.gov` / `eosio.msig`
+    // (>= 48h timelock on parameter updates and unpause, emergency guardian break on pause).
     eosio::check(
         rental_period_sec >= MIN_RENTAL_PERIOD_SEC && rental_period_sec <= MAX_RENTAL_PERIOD_SEC,
         "rental_period_sec out of bounds (1h..30d)"
     );
-    eosio::check(maturity_sec <= MAX_MATURITY_SEC, "maturity_sec out of bounds (0..30d)");
+    eosio::check(
+        maturity_sec >= MIN_MATURITY_SEC && maturity_sec <= MAX_MATURITY_SEC,
+        "maturity_sec out of bounds (1h..30d; zero maturity forbidden)"
+    );
     eosio::check(min_rex_deposit_units >= MIN_DEAD_REX_SHARES * 2LL, "min_rex_deposit_units too small");
     eosio::check(cpu_rental_fee_bps > 0U && cpu_rental_fee_bps <= MAX_BASE_RENTAL_FEE_BPS, "cpu_rental_fee_bps out of bounds");
     eosio::check(net_rental_fee_bps > 0U && net_rental_fee_bps <= MAX_BASE_RENTAL_FEE_BPS, "net_rental_fee_bps out of bounds");
@@ -315,7 +384,9 @@ void quantelope_rex_contract::stake_rex_internal(
         eosio::check(it->rex_shares <= eosio::asset::max_amount - user_shares, "user REX shares overflow");
         bals.modify(it, eosio::same_payer, [&](auto& r) {
             r.rex_shares += user_shares;
-            r.matured_at  = next_mat;
+            if (next_mat.sec_since_epoch() > r.matured_at.sec_since_epoch()) {
+                r.matured_at = next_mat;
+            }
         });
     }
 }
@@ -444,7 +515,8 @@ void quantelope_rex_contract::sellrex(eosio::name owner, int64_t rex_shares) {
     rexconfig_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "quantelope_rex not initialized");
     const auto cfg = cfg_tbl.get();
-    eosio::check(!cfg.paused, "quantelope_rex is paused");
+    // User exits (`sellrex`, `withdrawrex`, `remammliq`, `withdrawesc`) are intentionally permitted while paused;
+    // `cfg.paused` blocks only new risk intake (`rex_stake`, `rex_fund`, `buyrex`, `swapqrc`, `addammliq`, `powerup`, `refillqrc`).
 
     rexbal_table bals(get_self(), get_self().value);
     auto it = bals.find(owner.value);
@@ -635,6 +707,11 @@ eosio::asset quantelope_rex_contract::execute_amm_swap_internal(
             stats.fee_spax_total += fee_units;
         }
     }
+    eosio::check(
+        static_cast<__uint128_t>(amm.qrc_reserve) * MAX_AMM_RESERVE_RATIO >= static_cast<__uint128_t>(amm.spax_reserve) &&
+        static_cast<__uint128_t>(amm.spax_reserve) * MAX_AMM_RESERVE_RATIO >= static_cast<__uint128_t>(amm.qrc_reserve),
+        "AMM swap exceeds extreme reserve ratio safety bound"
+    );
     stats.swap_count += 1ULL;
 
     return eosio::asset(out_units, in_is_qrc ? SPAX_SYMBOL : QRC_SYMBOL);
@@ -659,18 +736,76 @@ void quantelope_rex_contract::amminit(
     ammstate_singleton amm_tbl(get_self(), get_self().value);
     auto amm = amm_tbl.get_or_default(amm_state_row{});
     eosio::check(!amm.initialized, "REX AMM already initialized");
+    eosio::check(
+        static_cast<__uint128_t>(init_qrc.amount) * MAX_AMM_RESERVE_RATIO >= static_cast<__uint128_t>(init_spax.amount) &&
+        static_cast<__uint128_t>(init_spax.amount) * MAX_AMM_RESERVE_RATIO >= static_cast<__uint128_t>(init_qrc.amount),
+        "amminit reserve ratio exceeds MAX_AMM_RESERVE_RATIO"
+    );
 
-    // If caller pre-funded via amm_in escrow, debit escrow so caller cannot double-withdraw reserves
+    // Debit caller's amm_in escrow INDEPENDENTLY per token (handles QRC-only, SPAX-only, mixed escrow+amm_seed,
+    // or full escrow seeding cleanly) so caller can never double-withdraw tokens backing AMM reserves.
     ammescrow_table esc_tbl(get_self(), get_self().value);
     auto esc_it = esc_tbl.find(caller.value);
-    if (esc_it != esc_tbl.end() &&
-        esc_it->qrc_units >= init_qrc.amount &&
-        esc_it->spax_units >= init_spax.amount) {
-        esc_tbl.modify(esc_it, eosio::same_payer, [&](auto& r) {
-            r.qrc_units  -= init_qrc.amount;
-            r.spax_units -= init_spax.amount;
-        });
+    if (esc_it != esc_tbl.end()) {
+        const int64_t deb_qrc  = std::min(esc_it->qrc_units, init_qrc.amount);
+        const int64_t deb_spax = std::min(esc_it->spax_units, init_spax.amount);
+        if (deb_qrc > 0LL || deb_spax > 0LL) {
+            esc_tbl.modify(esc_it, eosio::same_payer, [&](auto& r) {
+                r.qrc_units  -= deb_qrc;
+                r.spax_units -= deb_spax;
+            });
+        }
     }
+
+    // Enforce full shared-custody backing: actual contract token balances MUST cover init_qrc / init_spax
+    // PLUS all residual ammescrow, rexpool.total_unlent_spax, and rexbal.deposit_spax liabilities!
+    int64_t rem_esc_qrc  = 0LL;
+    int64_t rem_esc_spax = 0LL;
+    for (auto it = esc_tbl.begin(); it != esc_tbl.end(); ++it) {
+        eosio::check(
+            it->qrc_units >= 0LL && rem_esc_qrc <= eosio::asset::max_amount - it->qrc_units &&
+            it->spax_units >= 0LL && rem_esc_spax <= eosio::asset::max_amount - it->spax_units,
+            "AMM escrow sum overflow"
+        );
+        rem_esc_qrc  += it->qrc_units;
+        rem_esc_spax += it->spax_units;
+    }
+    rexpool_singleton pool_tbl(get_self(), get_self().value);
+    const auto pool = pool_tbl.get_or_default(rex_pool_row{});
+    eosio::check(pool.total_unlent_spax >= 0LL && pool.total_lent_spax >= 0LL, "invalid REX pool state");
+
+    int64_t total_dep_spax = 0LL;
+    rexbal_table bals(get_self(), get_self().value);
+    for (auto bit = bals.begin(); bit != bals.end(); ++bit) {
+        eosio::check(
+            bit->deposit_spax >= 0LL && total_dep_spax <= eosio::asset::max_amount - bit->deposit_spax,
+            "REX deposit_spax sum overflow"
+        );
+        total_dep_spax += bit->deposit_spax;
+    }
+
+    eosio::check(init_qrc.amount <= eosio::asset::max_amount - rem_esc_qrc, "required QRC custody overflow");
+    const int64_t required_qrc = init_qrc.amount + rem_esc_qrc;
+
+    const __uint128_t required_spax_u128 =
+        static_cast<__uint128_t>(init_spax.amount) +
+        static_cast<__uint128_t>(pool.total_unlent_spax) +
+        static_cast<__uint128_t>(pool.total_lent_spax) +
+        static_cast<__uint128_t>(rem_esc_spax) +
+        static_cast<__uint128_t>(total_dep_spax);
+    eosio::check(required_spax_u128 <= static_cast<__uint128_t>(eosio::asset::max_amount), "required SPAX custody overflow");
+    const int64_t required_spax = static_cast<int64_t>(required_spax_u128);
+
+    const int64_t actual_qrc  = get_contract_token_balance_units(cfg.token_contract, QRC_SYMBOL);
+    const int64_t actual_spax = get_contract_token_balance_units(cfg.token_contract, SPAX_SYMBOL);
+    eosio::check(
+        actual_qrc >= required_qrc,
+        "amminit rejected: contract QRC balance insufficient to cover init_qrc plus residual ammescrow"
+    );
+    eosio::check(
+        actual_spax >= required_spax,
+        "amminit rejected: contract SPAX balance insufficient to cover init_spax plus REX pool and residual escrow"
+    );
 
     const uint64_t total_shares_u64 = isqrt_u128(
         static_cast<__uint128_t>(init_qrc.amount) * static_cast<__uint128_t>(init_spax.amount)
@@ -767,15 +902,17 @@ void quantelope_rex_contract::swapqrc(
     ).send();
 }
 
-void quantelope_rex_contract::addammliq(
+void quantelope_rex_contract::add_amm_liquidity_internal(
     eosio::name  provider,
     eosio::asset max_qrc,
-    eosio::asset max_spax
+    eosio::asset max_spax,
+    int64_t      min_shares
 ) {
     eosio::require_auth(provider);
     eosio::check(provider != "eosio.null"_n, "cannot add liquidity as eosio.null");
     eosio::check(max_qrc.is_valid() && max_qrc.symbol == QRC_SYMBOL && max_qrc.amount > 0LL, "max_qrc must be positive 4,QRC");
     eosio::check(max_spax.is_valid() && max_spax.symbol == SPAX_SYMBOL && max_spax.amount > 0LL, "max_spax must be positive 4,SPAX");
+    eosio::check(min_shares > 0LL, "min_shares must be positive");
 
     rexconfig_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "quantelope_rex not initialized");
@@ -799,6 +936,7 @@ void quantelope_rex_contract::addammliq(
         "insufficient liquidity amounts for LP shares"
     );
     const int64_t minted_shares = static_cast<int64_t>(minted_u128);
+    eosio::check(minted_shares >= min_shares, "addammliq slippage: minted LP shares below min_shares");
 
     const int64_t used_qrc = static_cast<int64_t>(
         (static_cast<__uint128_t>(minted_shares) * static_cast<__uint128_t>(amm.qrc_reserve) +
@@ -850,14 +988,38 @@ void quantelope_rex_contract::addammliq(
     }
 }
 
-void quantelope_rex_contract::remammliq(eosio::name provider, int64_t lp_shares) {
+void quantelope_rex_contract::addammliq(
+    eosio::name  provider,
+    eosio::asset max_qrc,
+    eosio::asset max_spax
+) {
+    add_amm_liquidity_internal(provider, max_qrc, max_spax, 1LL);
+}
+
+void quantelope_rex_contract::addammliq2(
+    eosio::name  provider,
+    eosio::asset max_qrc,
+    eosio::asset max_spax,
+    int64_t      min_shares
+) {
+    add_amm_liquidity_internal(provider, max_qrc, max_spax, min_shares);
+}
+
+void quantelope_rex_contract::remove_amm_liquidity_internal(
+    eosio::name provider,
+    int64_t     lp_shares,
+    int64_t     min_qrc_units,
+    int64_t     min_spax_units
+) {
     eosio::require_auth(provider);
     eosio::check(provider != "eosio.null"_n, "cannot remove permanently locked eosio.null LP shares");
     eosio::check(lp_shares > 0LL, "lp_shares must be positive");
+    eosio::check(min_qrc_units > 0LL && min_spax_units > 0LL, "minimum LP withdrawal floors must be positive");
 
     rexconfig_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "quantelope_rex not initialized");
     const auto cfg = cfg_tbl.get();
+    // User exits (`remammliq` / `remammliq2`) remain allowed when `cfg.paused == true`.
 
     ammstate_singleton amm_tbl(get_self(), get_self().value);
     auto amm = amm_tbl.get_or_default(amm_state_row{});
@@ -883,6 +1045,7 @@ void quantelope_rex_contract::remammliq(eosio::name provider, int64_t lp_shares)
         static_cast<__uint128_t>(amm.total_lp_shares)
     );
     eosio::check(out_qrc > 0LL && out_spax > 0LL, "removed liquidity too small");
+    eosio::check(out_qrc >= min_qrc_units && out_spax >= min_spax_units, "remammliq slippage: output below min_qrc/min_spax");
     eosio::check(out_qrc < amm.qrc_reserve && out_spax < amm.spax_reserve, "cannot drain AMM reserves to zero");
 
     // CEI: update reserves and LP shares BEFORE sending transfers
@@ -907,6 +1070,24 @@ void quantelope_rex_contract::remammliq(eosio::name provider, int64_t lp_shares)
         "transfer"_n,
         std::make_tuple(get_self(), provider, eosio::asset(out_spax, SPAX_SYMBOL), std::string("Quantelope REX AMM remammliq SPAX"))
     ).send();
+}
+
+void quantelope_rex_contract::remammliq(eosio::name provider, int64_t lp_shares) {
+    remove_amm_liquidity_internal(provider, lp_shares, 1LL, 1LL);
+}
+
+void quantelope_rex_contract::remammliq2(
+    eosio::name  provider,
+    int64_t      lp_shares,
+    eosio::asset min_qrc,
+    eosio::asset min_spax
+) {
+    eosio::check(
+        min_qrc.is_valid() && min_qrc.symbol == QRC_SYMBOL && min_qrc.amount > 0LL &&
+        min_spax.is_valid() && min_spax.symbol == SPAX_SYMBOL && min_spax.amount > 0LL,
+        "min_qrc must be positive 4,QRC and min_spax must be positive 4,SPAX"
+    );
+    remove_amm_liquidity_internal(provider, lp_shares, min_qrc.amount, min_spax.amount);
 }
 
 void quantelope_rex_contract::withdrawesc(eosio::name owner, eosio::asset quantity) {
@@ -943,6 +1124,147 @@ void quantelope_rex_contract::withdrawesc(eosio::name owner, eosio::asset quanti
         "transfer"_n,
         std::make_tuple(get_self(), owner, quantity, std::string("Quantelope REX AMM escrow withdrawal"))
     ).send();
+}
+
+void quantelope_rex_contract::sampletwap(eosio::name caller) {
+    eosio::require_auth(caller);
+    rexconfig_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "quantelope_rex not initialized");
+
+    ammstate_singleton amm_tbl(get_self(), get_self().value);
+    auto amm = amm_tbl.get_or_default(amm_state_row{});
+    eosio::check(amm.initialized && amm.qrc_reserve > 0LL && amm.spax_reserve > 0LL, "REX AMM not initialized");
+
+    const eosio::time_point_sec now = now_sec();
+    if (amm.last_twap_ts.sec_since_epoch() > 0U) {
+        eosio::check(
+            now.sec_since_epoch() >= amm.last_twap_ts.sec_since_epoch() + MIN_TWAP_SAMPLE_SPACING_SEC,
+            "sampletwap requires >= 300s spacing since last TWAP observation"
+        );
+    }
+
+    update_amm_twap(amm, now);
+    amm_tbl.set(amm, get_self());
+}
+
+void quantelope_rex_contract::auditrex(eosio::name caller) {
+    eosio::require_auth(caller);
+    rexconfig_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "quantelope_rex not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::name verifier_acct = {};
+    if (cfg.qrandom_contract != eosio::name{} && eosio::is_account(cfg.qrandom_contract)) {
+        external::qrandom_config_singleton_view qcfg_tbl(cfg.qrandom_contract, cfg.qrandom_contract.value);
+        if (qcfg_tbl.exists()) {
+            verifier_acct = qcfg_tbl.get().verifier_account;
+        }
+    }
+    const bool is_verifier = (verifier_acct != eosio::name{} && caller == verifier_acct);
+    eosio::check(
+        caller == get_self() ||
+        caller == cfg.admin_account ||
+        is_verifier ||
+        caller == cfg.system_contract,
+        "auditrex requires admin, verifier, or system authority"
+    );
+
+    rexpool_singleton pool_tbl(get_self(), get_self().value);
+    const auto pool = pool_tbl.get_or_default(rex_pool_row{});
+    eosio::check(
+        pool.total_unlent_spax >= 0LL && pool.total_lent_spax >= 0LL && pool.total_rex_shares >= 0LL,
+        "auditrex failed: negative REX pool field"
+    );
+
+    ammstate_singleton amm_tbl(get_self(), get_self().value);
+    const auto amm = amm_tbl.get_or_default(amm_state_row{});
+    if (amm.initialized) {
+        eosio::check(
+            amm.qrc_reserve > 0LL && amm.spax_reserve > 0LL && amm.total_lp_shares >= MIN_DEAD_LP_SHARES,
+            "auditrex failed: invalid initialized AMM reserves/shares"
+        );
+    }
+
+    int64_t sum_esc_qrc  = 0LL;
+    int64_t sum_esc_spax = 0LL;
+    ammescrow_table esc_tbl(get_self(), get_self().value);
+    for (auto it = esc_tbl.begin(); it != esc_tbl.end(); ++it) {
+        eosio::check(
+            it->qrc_units >= 0LL && sum_esc_qrc <= eosio::asset::max_amount - it->qrc_units &&
+            it->spax_units >= 0LL && sum_esc_spax <= eosio::asset::max_amount - it->spax_units,
+            "auditrex failed: invalid ammescrow row"
+        );
+        sum_esc_qrc  += it->qrc_units;
+        sum_esc_spax += it->spax_units;
+    }
+
+    int64_t sum_dep_spax   = 0LL;
+    int64_t sum_rex_shares = 0LL;
+    rexbal_table bals(get_self(), get_self().value);
+    for (auto it = bals.begin(); it != bals.end(); ++it) {
+        eosio::check(
+            it->deposit_spax >= 0LL && sum_dep_spax <= eosio::asset::max_amount - it->deposit_spax &&
+            it->rex_shares >= 0LL && sum_rex_shares <= eosio::asset::max_amount - it->rex_shares,
+            "auditrex failed: invalid rexbal row"
+        );
+        sum_dep_spax   += it->deposit_spax;
+        sum_rex_shares += it->rex_shares;
+    }
+    eosio::check(sum_rex_shares == pool.total_rex_shares, "auditrex failed: rexbal shares sum != rexpool.total_rex_shares");
+
+    int64_t  sum_lent_spax = 0LL;
+    uint64_t count_loans   = 0ULL;
+    rexloans_table loans(get_self(), get_self().value);
+    for (auto it = loans.begin(); it != loans.end(); ++it) {
+        eosio::check(
+            it->cpu_weight_spax >= 0LL && it->net_weight_spax >= 0LL &&
+            it->cpu_weight_spax <= eosio::asset::max_amount - it->net_weight_spax,
+            "auditrex failed: invalid rexloans row"
+        );
+        const int64_t lw = it->cpu_weight_spax + it->net_weight_spax;
+        eosio::check(sum_lent_spax <= eosio::asset::max_amount - lw, "auditrex failed: lent sum overflow");
+        sum_lent_spax += lw;
+        ++count_loans;
+    }
+    eosio::check(
+        sum_lent_spax == pool.total_lent_spax && count_loans == pool.active_loans_count,
+        "auditrex failed: rexloans sum/count != rexpool lent accounting"
+    );
+
+    if (amm.initialized) {
+        int64_t sum_lp_shares = 0LL;
+        ammlps_table lps(get_self(), get_self().value);
+        for (auto it = lps.begin(); it != lps.end(); ++it) {
+            eosio::check(
+                it->lp_shares >= 0LL && sum_lp_shares <= eosio::asset::max_amount - it->lp_shares,
+                "auditrex failed: invalid ammlps row"
+            );
+            sum_lp_shares += it->lp_shares;
+        }
+        eosio::check(sum_lp_shares == amm.total_lp_shares, "auditrex failed: ammlps sum != amm.total_lp_shares");
+    }
+
+    const __uint128_t req_qrc_u128 =
+        static_cast<__uint128_t>(amm.initialized ? amm.qrc_reserve : 0LL) +
+        static_cast<__uint128_t>(sum_esc_qrc);
+    eosio::check(req_qrc_u128 <= static_cast<__uint128_t>(eosio::asset::max_amount), "auditrex failed: required QRC overflow");
+    const int64_t req_qrc = static_cast<int64_t>(req_qrc_u128);
+
+    const __uint128_t req_spax_u128 =
+        static_cast<__uint128_t>(amm.initialized ? amm.spax_reserve : 0LL) +
+        static_cast<__uint128_t>(pool.total_unlent_spax) +
+        static_cast<__uint128_t>(pool.total_lent_spax) +
+        static_cast<__uint128_t>(sum_esc_spax) +
+        static_cast<__uint128_t>(sum_dep_spax);
+    eosio::check(req_spax_u128 <= static_cast<__uint128_t>(eosio::asset::max_amount), "auditrex failed: required SPAX overflow");
+    const int64_t req_spax = static_cast<int64_t>(req_spax_u128);
+
+    const int64_t bal_qrc  = get_contract_token_balance_units(cfg.token_contract, QRC_SYMBOL);
+    const int64_t bal_spax = get_contract_token_balance_units(cfg.token_contract, SPAX_SYMBOL);
+    eosio::check(bal_qrc >= req_qrc, "auditrex shortfall: contract QRC balance < AMM QRC reserve + ammescrow");
+    eosio::check(
+        bal_spax >= req_spax,
+        "auditrex shortfall: contract SPAX balance < AMM SPAX reserve + rexpool(unlent + lent) + ammescrow + rexbal.deposit_spax"
+    );
 }
 
 void quantelope_rex_contract::on_transfer(
@@ -1042,23 +1364,67 @@ void quantelope_rex_contract::on_transfer(
         return;
     }
 
-    // 5. 1-Step Utility Credit Top-Up (`refillqrc` or `refillqrc:<beneficiary>`)
-    // Swaps SPAX -> QRC via REX AMM and forwards QRC to qrandom.para (`buycred_auto:<ben>`)
+    // 5. 1-Step Utility Credit Top-Up (`refillqrc` or `refillqrc:<beneficiary>[:<min_qrc_out_units>[:<min_credits>]]`)
+    // Swaps SPAX -> QRC via REX AMM and forwards QRC to qrandom.para (`buycred_auto:<ben>[:<min_credits>]`)
     // so 100% of paid utility credits feed the 45/10/15/15/15 QRC waterfall (0 SPAX burned).
     if (memo == "refillqrc" || memo.rfind("refillqrc:", 0U) == 0U) {
         eosio::check(quantity.symbol == SPAX_SYMBOL, "refillqrc requires 4,SPAX input");
-        const eosio::name ben = (memo == "refillqrc")
-            ? from
-            : parse_account_str(memo.substr(10U), "invalid refillqrc beneficiary account");
+        eosio::name ben                = from;
+        int64_t     min_out            = 1LL;
+        int64_t     min_credits        = 0LL;
+        bool        has_min_cr         = false;
+        bool        unprotected_legacy = false;
+        if (memo == "refillqrc") {
+            unprotected_legacy = true;
+        } else {
+            const size_t colon2 = memo.find(':', 10U);
+            if (colon2 == std::string::npos) {
+                ben = parse_account_str(memo.substr(10U), "invalid refillqrc beneficiary account");
+                unprotected_legacy = true;
+            } else {
+                ben = parse_account_str(
+                    memo.substr(10U, colon2 - 10U), "invalid refillqrc beneficiary account"
+                );
+                const size_t colon3 = memo.find(':', colon2 + 1U);
+                if (colon3 == std::string::npos) {
+                    min_out = parse_positive_i64_str(
+                        memo.substr(colon2 + 1U), "invalid refillqrc min_qrc_out_units"
+                    );
+                    eosio::check(min_out > 0LL, "invalid refillqrc min_qrc_out_units");
+                } else {
+                    eosio::check(
+                        memo.find(':', colon3 + 1U) == std::string::npos,
+                        "expected refillqrc:<beneficiary>:<min_qrc_out_units>:<min_credits>"
+                    );
+                    min_out = parse_positive_i64_str(
+                        memo.substr(colon2 + 1U, colon3 - colon2 - 1U),
+                        "invalid refillqrc min_qrc_out_units"
+                    );
+                    min_credits = parse_positive_i64_str(
+                        memo.substr(colon3 + 1U),
+                        "invalid refillqrc min_credits"
+                    );
+                    eosio::check(min_out > 0LL, "invalid refillqrc min_qrc_out_units");
+                    eosio::check(min_credits > 0LL, "invalid refillqrc min_credits");
+                    has_min_cr = true;
+                }
+            }
+        }
 
+        (void)unprotected_legacy;
         ammstate_singleton amm_tbl(get_self(), get_self().value);
         auto amm = amm_tbl.get_or_default(amm_state_row{});
         ammstats_singleton stats_tbl(get_self(), get_self().value);
         auto stats = stats_tbl.get_or_default(amm_stats_row{});
 
-        const eosio::asset out_qrc = execute_amm_swap_internal(amm, stats, quantity, 1LL, now_sec());
+        const eosio::asset out_qrc = execute_amm_swap_internal(amm, stats, quantity, min_out, now_sec());
         amm_tbl.set(amm, get_self());
         stats_tbl.set(stats, get_self());
+
+        std::string qrp_memo = std::string("buycred_auto:") + ben.to_string();
+        if (has_min_cr) {
+            qrp_memo += ":" + std::to_string(min_credits);
+        }
 
         eosio::action(
             eosio::permission_level{get_self(), "active"_n},
@@ -1068,7 +1434,7 @@ void quantelope_rex_contract::on_transfer(
                 get_self(),
                 cfg.qrandom_contract,
                 out_qrc,
-                std::string("buycred_auto:") + ben.to_string()
+                qrp_memo
             )
         ).send();
         return;
@@ -1134,12 +1500,16 @@ void quantelope_rex_contract::on_transfer(
         return;
     }
 
-    // 7. Direct REX Staking (`rex_stake` or `rex_stake:<beneficiary>`)
+    // 7. Direct REX Staking (`rex_stake` or `rex_stake:<self>`)
     if (memo == "rex_stake" || memo.rfind("rex_stake:", 0U) == 0U) {
         eosio::check(quantity.symbol == SPAX_SYMBOL, "rex_stake requires 4,SPAX");
         const eosio::name ben = (memo == "rex_stake")
             ? from
             : parse_account_str(memo.substr(10U), "invalid rex_stake beneficiary account");
+        eosio::check(
+            ben == from,
+            "third-party rex_stake disabled to prevent maturity-reset griefing; transfer SPAX or use rex_fund:<beneficiary>"
+        );
         stake_rex_internal(cfg, ben, quantity.amount, get_self());
         return;
     }
@@ -1171,7 +1541,7 @@ void quantelope_rex_contract::on_transfer(
 
     eosio::check(
         false,
-        "unknown eosio.rex memo: expected rex_stake, rex_fund, ramfee_rex_pool, powerup:<rx>:<cpu>:<net>, swapqrc[:min], refillqrc[:ben], amm_in[:ben], or amm_seed"
+        "unknown eosio.rex memo: expected rex_stake, rex_fund, ramfee_rex_pool, powerup:<rx>:<cpu>:<net>, swapqrc[:min], refillqrc[:ben[:min_qrc_out[:min_credits]]], amm_in[:ben], or amm_seed"
     );
 }
 

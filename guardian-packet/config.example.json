@@ -1,7 +1,13 @@
 {
   "guardian_account": "yourguard111",
   "validator_key_file": "./secrets/yourguard111.identity.json",
-  "rpc_url": "https://rpc-testnet.sp8de.com",
+  "rpc_url": [
+    "https://rpc-testnet.sp8de.com"
+  ],
+  "rpc_failback_interval_sec": 20.0,
+  "rpc_failback_required_ok": 3,
+  "rpc_failback_max_head_lag_sec": 30.0,
+  "rpc_failback_probe_timeout_sec": 3.0,
   "wallet_url": "http://127.0.0.1:8900",
   "pq_seed_file": "./secrets/yourguard111.pq_seed.bin",
   "mlkem_seed_file": "./secrets/yourguard111.mlkem_seed.bin",

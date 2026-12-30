@@ -107,26 +107,36 @@ def make_direct_backend(cfg: Dict[str, Any], actor: str, contract: str = "qrando
     """DirectRpcChainBackend in either standalone file-custody (`account_key_file`) or
     loopback keosd-custody (`wallet_url`) mode from a service config dict."""
     _ensure_pq_lib_path()
-    from infra.qrn_engine.direct_rpc_backend import DirectRpcChainBackend
+    from infra.qrn_engine.direct_rpc_backend import DirectRpcChainBackend, RpcEndpointPool
     rpc_url = cfg["rpc_url"]
+    fb_kwargs = {
+        "failback_probe_interval_sec": float(cfg.get("rpc_failback_interval_sec", RpcEndpointPool.DEFAULT_FAILBACK_PROBE_INTERVAL_SEC)),
+        "failback_required_ok": int(cfg.get("rpc_failback_required_ok", RpcEndpointPool.DEFAULT_FAILBACK_REQUIRED_OK)),
+        "failback_max_head_lag_sec": float(cfg.get("rpc_failback_max_head_lag_sec", RpcEndpointPool.DEFAULT_FAILBACK_MAX_HEAD_LAG_SEC)),
+        "failback_probe_timeout_sec": float(cfg.get("rpc_failback_probe_timeout_sec", RpcEndpointPool.DEFAULT_FAILBACK_PROBE_TIMEOUT_SEC)),
+    }
     seed = load_pq_seed_strict(pathlib.Path(cfg["pq_seed_file"]))
     if cfg.get("account_key_file"):
         key32 = _load_k1_file32(pathlib.Path(cfg["account_key_file"]))
         log.info("hybrid signing wired for %s: direct K1 key file + ML-DSA seed %s", actor, cfg["pq_seed_file"])
-        return DirectRpcChainBackend(
+        backend = DirectRpcChainBackend(
             rpc_url,
             key32=key32,
             contract=str(cfg.get("contract_account", contract)),
             pq_seed32=seed,
             scan_pages=scan_pages,
             allowed_chain_id=cfg.get("chain_id"),
+            **fb_kwargs,
         )
+        if len(backend._pool.endpoints) > 1 and bool(cfg.get("rpc_preflight_on_startup", True)):
+            backend._pool.preflight_endpoints()
+        return backend
     wallet_url = str(cfg.get("wallet_url") or cfg.get("keosd_url") or "")
     if not wallet_url:
         raise ValueError("config needs either account_key_file or wallet_url (loopback keosd) for hybrid signing")
     k1_pub = str(cfg.get("k1_pubkey") or "") or discover_k1_pubkey(rpc_url, actor)
     log.info("hybrid signing wired for %s: k1=%s… via keosd, ML-DSA seed %s", actor, k1_pub[:16], cfg["pq_seed_file"])
-    return DirectRpcChainBackend(
+    backend = DirectRpcChainBackend(
         rpc_url,
         key32=None,
         contract=str(cfg.get("contract_account", contract)),
@@ -135,7 +145,11 @@ def make_direct_backend(cfg: Dict[str, Any], actor: str, contract: str = "qrando
         k1_pubkey=k1_pub,
         scan_pages=scan_pages,
         allowed_chain_id=cfg.get("chain_id"),
+        **fb_kwargs,
     )
+    if len(backend._pool.endpoints) > 1 and bool(cfg.get("rpc_preflight_on_startup", True)):
+        backend._pool.preflight_endpoints()
+    return backend
 
 
 def wants_hybrid(cfg: Dict[str, Any]) -> bool:

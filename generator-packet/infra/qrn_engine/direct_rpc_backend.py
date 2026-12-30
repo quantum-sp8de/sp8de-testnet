@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import pathlib
+import threading
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -103,13 +104,19 @@ def is_infra_rpc_failure(exc_text: Any) -> bool:
 
     Works identically across both `key32` (`RPC HTTP <code> <name>: ...`) and
     `keosd` (`push status=<code> ...`) paths:
-    - HTTP 408 / 429 / 502 / 503 / 504 / 520..529, status=0, and network/deadline timeouts -> True
+    - HTTP 408 / 429 / 502 / 503 / 504 / 520..529, status=0, `400 Disallowed HTTP HOST header`,
+      and network/deadline timeouts -> True
     - Structured Antelope `eosio_assert_message_exception` / `3050003` / `unsatisfied_authorization` -> False
     """
     msg = str(exc_text or "")
     low = msg.lower()
     if msg.startswith("RPC response exceeded"):
         return False
+    # `quanteloped` / `nodeos` rejects IP-literal `Host: 127.0.0.1:8888` or mismatched `http-alias`
+    # with `400 Disallowed HTTP HOST header in the request` (#12). That is endpoint-specific
+    # HTTP configuration, never a deterministic chain error — fail over to the next endpoint.
+    if "disallowed http host header" in low:
+        return True
     if any(tok in low for tok in _NON_INFRA_ANTELOPE_ERROR_MARKERS):
         return False
     if msg.startswith("RPC error response"):
@@ -147,30 +154,151 @@ def is_tx_duplicate_error(err_text: Any) -> bool:
 
 
 class RpcEndpointPool:
-    """Sticky-endpoint failover pool. The active endpoint is used first for every call;
-    on infrastructure failure the next endpoint is tried, and the first endpoint that
-    answers becomes the new active one (no per-request flapping, no timeout penalty in
-    the steady state). Endpoints are tried in config order after the active one."""
+    """Sticky-endpoint failover pool with non-blocking background failback to preferred
+    endpoints (`sp8de-exchange#12`).
 
-    def __init__(self, endpoints: Sequence[str], ssl_context: Any = None) -> None:
+    - Steady state: the active endpoint is tried first for every call (zero per-request
+      probing latency).
+    - Failover: on an infrastructure failure (`is_infra_rpc_failure`), the next endpoint in
+      config order is tried and promoted to active on success.
+    - Background failback: whenever the active endpoint moves away from index `0` (and
+      `failback_probe_interval_sec > 0`), a single daemon thread probes higher-priority
+      endpoints (`0 .. active - 1`) via `/v1/chain/get_info` off the read/push path and
+      switches back once an endpoint answers `failback_required_ok` consecutive probes with
+      a fresh UTC `head_block_time` within `failback_max_head_lag_sec` of wall clock.
+    """
+
+    DEFAULT_FAILBACK_PROBE_INTERVAL_SEC = 20.0
+    DEFAULT_FAILBACK_REQUIRED_OK = 3
+    DEFAULT_FAILBACK_MAX_HEAD_LAG_SEC = 30.0
+    DEFAULT_FAILBACK_PROBE_TIMEOUT_SEC = 3.0
+
+    def __init__(
+        self,
+        endpoints: Sequence[str],
+        ssl_context: Any = None,
+        *,
+        failback_probe_interval_sec: float = DEFAULT_FAILBACK_PROBE_INTERVAL_SEC,
+        failback_required_ok: int = DEFAULT_FAILBACK_REQUIRED_OK,
+        failback_max_head_lag_sec: float = DEFAULT_FAILBACK_MAX_HEAD_LAG_SEC,
+        failback_probe_timeout_sec: float = DEFAULT_FAILBACK_PROBE_TIMEOUT_SEC,
+    ) -> None:
         eps = normalize_rpc_endpoints(list(endpoints))
         if not eps:
             raise ValueError("at least one RPC endpoint is required")
         self.endpoints: List[str] = eps
         self.ssl_context = ssl_context
+        self.failback_probe_interval_sec = float(failback_probe_interval_sec)
+        self.failback_required_ok = max(1, int(failback_required_ok))
+        self.failback_max_head_lag_sec = max(1.0, float(failback_max_head_lag_sec))
+        self.failback_probe_timeout_sec = max(0.2, float(failback_probe_timeout_sec))
         self._active_idx = 0
+        self._failback_lock = threading.Lock()
+        self._failback_thread: Optional[threading.Thread] = None
+        self._stop_event = threading.Event()
 
     @property
     def active(self) -> str:
         return self.endpoints[self._active_idx]
 
     def ordered(self) -> List[str]:
-        return [self.endpoints[(self._active_idx + i) % len(self.endpoints)] for i in range(len(self.endpoints))]
+        active = self._active_idx
+        return [self.endpoints[(active + i) % len(self.endpoints)] for i in range(len(self.endpoints))]
 
     def note_success(self, endpoint: str) -> None:
         idx = self.endpoints.index(endpoint)
-        if idx != self._active_idx:
-            self._active_idx = idx
+        start_probe = False
+        with self._failback_lock:
+            if idx != self._active_idx:
+                self._active_idx = idx
+                if idx != 0 and self.failback_probe_interval_sec > 0.0 and len(self.endpoints) > 1:
+                    start_probe = True
+        if start_probe:
+            self._start_failback_probe()
+
+    def stop_failback_probe(self, join_timeout: float = 1.0) -> None:
+        self._stop_event.set()
+        with self._failback_lock:
+            t = self._failback_thread
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            t.join(timeout=max(0.0, float(join_timeout)))
+
+    close = stop_failback_probe
+
+    def _start_failback_probe(self) -> None:
+        with self._failback_lock:
+            t = self._failback_thread
+            if t is not None and t.is_alive():
+                return
+            self._stop_event.clear()
+            t = threading.Thread(target=self._failback_loop, name="rpc-failback", daemon=True)
+            self._failback_thread = t
+            t.start()
+
+    def _probe_healthy(self, endpoint: str, timeout: Optional[float] = None) -> Tuple[bool, str]:
+        from datetime import datetime, timezone
+        from infra.testnet.antelope_tx_signer import rpc_post
+
+        eff_timeout = self.failback_probe_timeout_sec if timeout is None else max(0.2, float(timeout))
+        try:
+            info = rpc_post(
+                endpoint,
+                "/v1/chain/get_info",
+                {},
+                timeout=eff_timeout,
+                ssl_context=self.ssl_context,
+            )
+            head = str(info.get("head_block_time", "")).strip()
+            core = head.rstrip("Z").split("+", 1)[0].split(".", 1)[0]
+            ts = datetime.strptime(core, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+        except Exception as exc:
+            return False, str(exc)[:180]
+        lag = abs(time.time() - ts)
+        if lag > self.failback_max_head_lag_sec:
+            return False, f"stale head_block_time lag={lag:.1f}s > {self.failback_max_head_lag_sec:.1f}s"
+        return True, "ok"
+
+    def preflight_endpoints(self, timeout: Optional[float] = None) -> List[Tuple[str, bool, str]]:
+        """Check every configured `rpc_url` entry via `get_info` and log warnings for any
+        rejected or unreachable endpoint (e.g. `400 Disallowed HTTP HOST header`)."""
+        results: List[Tuple[str, bool, str]] = []
+        for idx, ep in enumerate(self.endpoints):
+            ok, detail = self._probe_healthy(ep, timeout=timeout)
+            results.append((ep, ok, detail))
+            if not ok:
+                log.warning("rpc preflight: endpoint[%d] %s rejected/unhealthy at startup: %s", idx, ep, detail)
+        return results
+
+    def _failback_loop(self) -> None:
+        streak: Dict[int, int] = {}
+        while not self._stop_event.wait(self.failback_probe_interval_sec):
+            active = self._active_idx
+            if active == 0:
+                return
+            for idx in list(streak):
+                if idx >= active:
+                    del streak[idx]
+            for idx in range(active):
+                ok, _detail = self._probe_healthy(self.endpoints[idx])
+                streak[idx] = streak.get(idx, 0) + 1 if ok else 0
+            for idx in range(active):
+                if streak.get(idx, 0) >= self.failback_required_ok:
+                    promoted = False
+                    with self._failback_lock:
+                        if self._active_idx == active:
+                            self._active_idx = idx
+                            promoted = True
+                    if promoted:
+                        log.warning(
+                            "rpc failback: endpoint %s healthy for %d probes — leaving %s",
+                            self.endpoints[idx],
+                            streak[idx],
+                            self.endpoints[active],
+                        )
+                    streak.clear()
+                    if idx == 0:
+                        return
+                    break
 
     def post(self, path: str, payload: Dict[str, Any], timeout: float = 20.0) -> Dict[str, Any]:
         from infra.testnet.antelope_tx_signer import rpc_post
@@ -202,14 +330,25 @@ class DirectRpcChainBackend:
                  ssl_context: Any = None, scan_pages: int = 10, scan_page_size: int = 200,
                  pq_seed32: Optional[bytes] = None,
                  keosd_url: Optional[str] = None, k1_pubkey: Optional[str] = None,
-                 allowed_chain_id: Optional[str] = None) -> None:
+                 allowed_chain_id: Optional[str] = None,
+                 failback_probe_interval_sec: float = RpcEndpointPool.DEFAULT_FAILBACK_PROBE_INTERVAL_SEC,
+                 failback_required_ok: int = RpcEndpointPool.DEFAULT_FAILBACK_REQUIRED_OK,
+                 failback_max_head_lag_sec: float = RpcEndpointPool.DEFAULT_FAILBACK_MAX_HEAD_LAG_SEC,
+                 failback_probe_timeout_sec: float = RpcEndpointPool.DEFAULT_FAILBACK_PROBE_TIMEOUT_SEC) -> None:
         # Two K1 custody modes, exactly one required:
         #  - key32 in memory (hardware hosts without keosd — standalone streamers)
         #  - keosd_url + k1_pubkey: key never leaves keosd; the K1 signature is requested
         #    over loopback HTTP exactly like the cleos path did (fleet services).
         if key32 is None and not (keosd_url and k1_pubkey):
             raise ValueError("either key32 or (keosd_url + k1_pubkey) is required")
-        self._pool = RpcEndpointPool(normalize_rpc_endpoints(rpc_url), ssl_context=ssl_context)
+        self._pool = RpcEndpointPool(
+            normalize_rpc_endpoints(rpc_url),
+            ssl_context=ssl_context,
+            failback_probe_interval_sec=failback_probe_interval_sec,
+            failback_required_ok=failback_required_ok,
+            failback_max_head_lag_sec=failback_max_head_lag_sec,
+            failback_probe_timeout_sec=failback_probe_timeout_sec,
+        )
         self.rpc = self._pool.endpoints[0]  # primary endpoint — legacy single-endpoint attribute
         self.contract = contract
         self._key32 = key32

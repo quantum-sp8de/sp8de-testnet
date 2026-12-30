@@ -12,7 +12,7 @@
 //   2. Canonical Built-In `QRC <-> SPAX` Constant-Product AMM & Manipulation-Resistant EMA-TWAP Oracle:
 //        - Permanently locks `1,000` dead LP shares to `eosio.null` on `amminit` (zero drain-to-0).
 //        - Pre-swap 1-hour integer EMA-TWAP (`twap_qrc_per_spax_e8`) + Uniswap-V2 cumulative Q32 accumulators.
-//        - 1-step `swapqrc[:min_out]`, `refillqrc[:beneficiary]` (`SPAX -> AMM -> QRC -> qrandom.para::buycred_auto`),
+//        - 1-step `swapqrc[:min_out]`, `refillqrc[:beneficiary[:min_qrc_out]]` (`SPAX -> AMM -> QRC -> qrandom.para::buycred_auto`),
 //          `addammliq`, `remammliq`, and `withdrawesc`.
 // Strictly integer arithmetic (__uint128_t); zero floating-point operations; zero token minting.
 
@@ -25,10 +25,74 @@
 #include <vector>
 
 #include <eosio/asset.hpp>
+#include <eosio/crypto.hpp>
 #include <eosio/eosio.hpp>
 #include <eosio/singleton.hpp>
 #include <eosio/system.hpp>
 #include <eosio/time.hpp>
+
+namespace external {
+
+struct token_account_view {
+    eosio::asset balance;
+
+    uint64_t primary_key() const noexcept { return balance.symbol.code().raw(); }
+
+    EOSLIB_SERIALIZE(token_account_view, (balance))
+};
+using token_accounts_view_table = eosio::multi_index<"accounts"_n, token_account_view>;
+
+// Cross-contract read-only view onto `qrandom.para::config` (frozen layout) for `verifier_account` resolution.
+struct qrandom_config_view {
+    eosio::name        admin_account           = {};
+    eosio::name        verifier_account        = {};
+    eosio::name        treasury_account        = {};
+    eosio::name        faucet_account          = {};
+    eosio::name        token_contract          = {};
+    eosio::name        spx_token_contract      = {};
+    eosio::name        paradice_contract       = {};
+    eosio::checksum256 chain_id                = {};
+    eosio::asset       random_price            = {};
+    uint16_t           gen_share_bps           = 0U;
+    uint16_t           val_share_bps           = 0U;
+    uint16_t           treasury_share_bps      = 0U;
+    uint16_t           burn_share_bps          = 0U;
+    uint16_t           mech_c_burn_bps         = 0U;
+    uint8_t            threshold_t             = 0U;
+    uint8_t            ticket_ack_quorum       = 0U;
+    int64_t            daily_mint_cap_units    = 0LL;
+    int64_t            val_base_epoch_units    = 0LL;
+    int64_t            minted_utc_today        = 0LL;
+    uint32_t           current_utc_day         = 0U;
+    uint64_t           current_epoch_id        = 0ULL;
+    int64_t            epoch_fee_pool_units    = 0LL;
+    int64_t            cumulative_burned_units = 0LL;
+    int64_t            mech_c_burned_units     = 0LL;
+    uint64_t           next_pool_id            = 0ULL;
+    uint64_t           consume_cursor          = 0ULL;
+    uint64_t           unconsumed_count        = 0ULL;
+    uint32_t           active_pool_rows        = 0U;
+    uint32_t           active_result_rows      = 0U;
+    uint64_t           next_ticket_id          = 0ULL;
+    uint64_t           next_beacon_id          = 0ULL;
+    uint8_t            oracle_mode             = 0U;
+    bool               paused                  = false;
+
+    EOSLIB_SERIALIZE(
+        qrandom_config_view,
+        (admin_account)(verifier_account)(treasury_account)(faucet_account)(token_contract)
+        (spx_token_contract)(paradice_contract)(chain_id)(random_price)
+        (gen_share_bps)(val_share_bps)(treasury_share_bps)(burn_share_bps)
+        (mech_c_burn_bps)(threshold_t)(ticket_ack_quorum)
+        (daily_mint_cap_units)(val_base_epoch_units)(minted_utc_today)(current_utc_day)
+        (current_epoch_id)(epoch_fee_pool_units)(cumulative_burned_units)(mech_c_burned_units)
+        (next_pool_id)(consume_cursor)(unconsumed_count)(active_pool_rows)(active_result_rows)
+        (next_ticket_id)(next_beacon_id)(oracle_mode)(paused)
+    )
+};
+using qrandom_config_singleton_view = eosio::singleton<"config"_n, qrandom_config_view>;
+
+} // namespace external
 
 namespace quantelope_rex {
 
@@ -38,12 +102,16 @@ static constexpr eosio::symbol QRC_SYMBOL                = eosio::symbol("QRC", 
 static constexpr int64_t  MIN_DEAD_REX_SHARES            = 1000LL;        // Permanently locked to eosio.null
 static constexpr int64_t  MIN_DEAD_LP_SHARES             = 1000LL;        // Permanently locked to eosio.null
 static constexpr int64_t  DEFAULT_MIN_REX_DEPOSIT_UNITS  = 10000LL;       // 1.0000 SPAX
-static constexpr int64_t  MIN_RENTAL_FEE_UNITS           = 100LL;         // 0.0100 SPAX floor per 24h rental
+static constexpr int64_t  MIN_RENTAL_FEE_UNITS           = 100LL;         // 0.0100 SPAX floor per rental
 static constexpr uint32_t DEFAULT_RENTAL_PERIOD_SEC      = 86400U;        // 24 hours PowerUp rental window
 static constexpr uint32_t MIN_RENTAL_PERIOD_SEC          = 3600U;         // 1 hour floor
 static constexpr uint32_t MAX_RENTAL_PERIOD_SEC          = 2592000U;      // 30 days ceiling
 static constexpr uint32_t DEFAULT_MATURITY_SEC           = 259200U;       // 72 hours REX unstake maturity
+static constexpr uint32_t MIN_MATURITY_SEC               = 3600U;         // 1 hour minimum maturity floor (0 forbidden)
 static constexpr uint32_t MAX_MATURITY_SEC               = 2592000U;      // 30 days ceiling
+static constexpr uint64_t MIN_TWAP_SPOT_E8               = 1ULL;          // 1e-8 QRC/SPAX floor
+static constexpr uint64_t MAX_TWAP_SPOT_E8               = 10000000000000000ULL; // 1e8 QRC/SPAX ceiling
+static constexpr uint64_t MAX_AMM_RESERVE_RATIO          = 100000000ULL;  // Max 1e8 : 1 reserve ratio guard
 static constexpr uint16_t DEFAULT_CPU_RENTAL_FEE_BPS     = 50U;           // 0.50% / 24h base rate
 static constexpr uint16_t DEFAULT_NET_RENTAL_FEE_BPS     = 25U;           // 0.25% / 24h base rate
 static constexpr uint16_t MAX_BASE_RENTAL_FEE_BPS        = 2000U;         // 20% base ceiling
@@ -52,6 +120,8 @@ static constexpr uint16_t DEFAULT_MAX_UTILIZATION_BPS    = 8000U;         // 80%
 static constexpr uint16_t DEFAULT_AMM_FEE_BPS            = 30U;           // 0.30% constant-product swap fee
 static constexpr uint16_t MAX_AMM_FEE_BPS                = 1000U;         // 10.00% governance cap
 static constexpr uint64_t TWAP_EMA_WINDOW_SEC            = 3600ULL;       // 1-hour integer EMA-TWAP smoothing window
+static constexpr uint64_t MAX_TWAP_SINGLE_OBS_SEC        = 900ULL;        // Max 25% (900/3600) EMA weight per single observation
+static constexpr uint32_t MIN_TWAP_SAMPLE_SPACING_SEC    = 300U;          // Minimum 5m spacing between permissionless sampletwap calls
 static constexpr uint32_t MAX_EXPIRE_BATCH               = 64U;           // Bounded keeper sweep per tx
 static constexpr uint32_t AUTO_EXPIRE_LAZY_LIMIT         = 4U;            // Lazy expiry before powerup/sellrex
 
@@ -265,10 +335,32 @@ public:
     );
 
     [[eosio::action]]
+    void addammliq2(
+        eosio::name  provider,
+        eosio::asset max_qrc,
+        eosio::asset max_spax,
+        int64_t      min_shares
+    );
+
+    [[eosio::action]]
     void remammliq(eosio::name provider, int64_t lp_shares);
 
     [[eosio::action]]
+    void remammliq2(
+        eosio::name  provider,
+        int64_t      lp_shares,
+        eosio::asset min_qrc,
+        eosio::asset min_spax
+    );
+
+    [[eosio::action]]
     void withdrawesc(eosio::name owner, eosio::asset quantity);
+
+    [[eosio::action]]
+    void sampletwap(eosio::name caller);
+
+    [[eosio::action]]
+    void auditrex(eosio::name caller);
 
     // ------------------------------------------------------------------------
     // Token Transfer Notification Dispatcher (`eosio.token::transfer`)
@@ -328,6 +420,25 @@ private:
         int64_t               min_out_units,
         eosio::time_point_sec now
     );
+
+    void add_amm_liquidity_internal(
+        eosio::name  provider,
+        eosio::asset max_qrc,
+        eosio::asset max_spax,
+        int64_t      min_shares
+    );
+
+    void remove_amm_liquidity_internal(
+        eosio::name provider,
+        int64_t     lp_shares,
+        int64_t     min_qrc_units,
+        int64_t     min_spax_units
+    );
+
+    int64_t get_contract_token_balance_units(
+        eosio::name   token_contract,
+        eosio::symbol sym
+    ) const;
 };
 
 } // namespace quantelope_rex

@@ -693,32 +693,62 @@ void update_amm_twap(qrandom_paradice_contract::amm_state_row& amm, eosio::time_
         amm.last_twap_ts = now;
         return;
     }
-    const uint64_t spot_e8 = static_cast<uint64_t>(
+    static constexpr uint64_t MIN_SPOT_E8 = 1ULL;
+    static constexpr uint64_t MAX_SPOT_E8 = 10000000000000000ULL; // 1e8 QRC/SPAX
+    const __uint128_t raw_spot_e8 =
         (static_cast<__uint128_t>(amm.qrc_reserve) * 100000000ULL) /
-        static_cast<__uint128_t>(amm.spax_reserve)
-    );
+        static_cast<__uint128_t>(amm.spax_reserve);
+    const uint64_t spot_e8 = (raw_spot_e8 < static_cast<__uint128_t>(MIN_SPOT_E8))
+        ? MIN_SPOT_E8
+        : ((raw_spot_e8 > static_cast<__uint128_t>(MAX_SPOT_E8))
+            ? MAX_SPOT_E8
+            : static_cast<uint64_t>(raw_spot_e8));
     if (amm.last_twap_ts.sec_since_epoch() == 0U || amm.twap_qrc_per_spax_e8 == 0ULL) {
         amm.twap_qrc_per_spax_e8 = spot_e8;
         amm.last_twap_ts         = now;
         return;
     }
     if (now.sec_since_epoch() > amm.last_twap_ts.sec_since_epoch()) {
-        const uint64_t dt = static_cast<uint64_t>(now.sec_since_epoch() - amm.last_twap_ts.sec_since_epoch());
-        const __uint128_t spot_qrc_per_spax_q32 =
+        const uint64_t dt_raw = static_cast<uint64_t>(now.sec_since_epoch() - amm.last_twap_ts.sec_since_epoch());
+        const uint64_t dt_acc = (dt_raw > 31536000ULL) ? 31536000ULL : dt_raw;
+        static constexpr __uint128_t MAX_Q32_RATE = (static_cast<__uint128_t>(1ULL) << 60U);
+        __uint128_t spot_qrc_per_spax_q32 =
             (static_cast<__uint128_t>(amm.qrc_reserve) << 32U) /
             static_cast<__uint128_t>(amm.spax_reserve);
-        const __uint128_t spot_spax_per_qrc_q32 =
+        if (spot_qrc_per_spax_q32 > MAX_Q32_RATE) {
+            spot_qrc_per_spax_q32 = MAX_Q32_RATE;
+        }
+        __uint128_t spot_spax_per_qrc_q32 =
             (static_cast<__uint128_t>(amm.spax_reserve) << 32U) /
             static_cast<__uint128_t>(amm.qrc_reserve);
-        amm.cum_qrc_price_q32  += static_cast<uint64_t>(spot_qrc_per_spax_q32 * dt);
-        amm.cum_spax_price_q32 += static_cast<uint64_t>(spot_spax_per_qrc_q32 * dt);
+        if (spot_spax_per_qrc_q32 > MAX_Q32_RATE) {
+            spot_spax_per_qrc_q32 = MAX_Q32_RATE;
+        }
+        const __uint128_t prod_qrc  = spot_qrc_per_spax_q32 * static_cast<__uint128_t>(dt_acc);
+        const __uint128_t prod_spax = spot_spax_per_qrc_q32 * static_cast<__uint128_t>(dt_acc);
+        const uint64_t delta_qrc = (prod_qrc > static_cast<__uint128_t>(UINT64_MAX))
+            ? UINT64_MAX
+            : static_cast<uint64_t>(prod_qrc);
+        const uint64_t delta_spax = (prod_spax > static_cast<__uint128_t>(UINT64_MAX))
+            ? UINT64_MAX
+            : static_cast<uint64_t>(prod_spax);
+        amm.cum_qrc_price_q32 = (delta_qrc > UINT64_MAX - amm.cum_qrc_price_q32)
+            ? UINT64_MAX
+            : (amm.cum_qrc_price_q32 + delta_qrc);
+        amm.cum_spax_price_q32 = (delta_spax > UINT64_MAX - amm.cum_spax_price_q32)
+            ? UINT64_MAX
+            : (amm.cum_spax_price_q32 + delta_spax);
         static constexpr uint64_t TWAP_EMA_WINDOW_SEC = 3600ULL;
-        const uint64_t w = (dt >= TWAP_EMA_WINDOW_SEC) ? TWAP_EMA_WINDOW_SEC : dt;
+        const uint64_t w = (dt_raw >= TWAP_EMA_WINDOW_SEC) ? TWAP_EMA_WINDOW_SEC : dt_raw;
         const __uint128_t blended =
             (static_cast<__uint128_t>(amm.twap_qrc_per_spax_e8) * (TWAP_EMA_WINDOW_SEC - w) +
              static_cast<__uint128_t>(spot_e8) * w) /
             TWAP_EMA_WINDOW_SEC;
-        amm.twap_qrc_per_spax_e8 = static_cast<uint64_t>(blended > 0U ? blended : 1U);
+        amm.twap_qrc_per_spax_e8 = (blended < static_cast<__uint128_t>(MIN_SPOT_E8))
+            ? MIN_SPOT_E8
+            : ((blended > static_cast<__uint128_t>(MAX_SPOT_E8))
+                ? MAX_SPOT_E8
+                : static_cast<uint64_t>(blended));
         amm.last_twap_ts         = now;
     }
 }
@@ -1003,12 +1033,20 @@ void qrandom_paradice_contract::on_spx_transfer(
             quantity.is_valid() && quantity.amount > 0LL,
             "invalid 4,QRC / 4,QRNG transfer quantity"
         );
+        if (memo == "solvency_topup") {
+            eosio::check(quantity.symbol == QRC_SYMBOL, "solvency_topup utility deposit requires 4,QRC");
+            return;
+        }
         if (memo == "amm_seed") {
+            eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
             eosio::check(quantity.symbol == QRC_SYMBOL, "amm_seed QRC deposit requires 4,QRC");
             return;
         }
         if (memo == "amm_in" || memo.rfind("amm_in:", 0U) == 0U || memo == "cred_escrow" || memo.rfind("cred_escrow:", 0U) == 0U) {
             const bool is_amm = (memo == "amm_in" || memo.rfind("amm_in:", 0U) == 0U);
+            if (is_amm) {
+                eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
+            }
             const size_t pfx_len = is_amm ? 7U : 12U;
             const eosio::name beneficiary = (memo == "amm_in" || memo == "cred_escrow") ? from : parse_beneficiary(pfx_len);
             credledger_table cled(get_self(), get_self().value);
@@ -1030,6 +1068,7 @@ void qrandom_paradice_contract::on_spx_transfer(
             return;
         }
         if (memo == "swapqrc" || memo.rfind("swapqrc:", 0U) == 0U) {
+            eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
             eosio::check(quantity.symbol == QRC_SYMBOL, "swapqrc utility input must be 4,QRC");
             const int64_t min_out_u = (memo == "swapqrc") ? 1LL : parse_i64_after(8U);
             ammstate_singleton amm_tbl(get_self(), get_self().value);
@@ -1046,7 +1085,33 @@ void qrandom_paradice_contract::on_spx_transfer(
         }
         if (memo == "buycred_auto" || memo.rfind("buycred_auto:", 0U) == 0U) {
             eosio::check(quantity.symbol == QRC_SYMBOL, "buycred_auto requires 4,QRC");
-            const eosio::name beneficiary = (memo == "buycred_auto") ? from : parse_beneficiary(13U);
+            eosio::name beneficiary        = from;
+            uint64_t    min_credits        = 1ULL;
+            bool        unprotected_legacy = false;
+            if (memo == "buycred_auto") {
+                unprotected_legacy = true;
+            } else {
+                const size_t colon2 = memo.find(':', 13U);
+                if (colon2 == std::string::npos) {
+                    beneficiary        = parse_beneficiary(13U);
+                    unprotected_legacy = true;
+                } else {
+                    eosio::check(
+                        colon2 > 13U && (colon2 - 13U) <= 12U &&
+                        memo.find(':', colon2 + 1U) == std::string::npos,
+                        "expected buycred_auto:<beneficiary>[:<min_credits>]"
+                    );
+                    const std::string sub = memo.substr(13U, colon2 - 13U);
+                    beneficiary = eosio::name(sub);
+                    eosio::check(
+                        beneficiary != eosio::name{} && eosio::is_account(beneficiary),
+                        "beneficiary account does not exist"
+                    );
+                    const int64_t min_cr_i64 = parse_i64_after(colon2 + 1U);
+                    eosio::check(min_cr_i64 > 0LL, "buycred_auto min_credits must be positive");
+                    min_credits = static_cast<uint64_t>(min_cr_i64);
+                }
+            }
             const int64_t price_units = resolve_price_units(cfg);
             cfg_tbl.set(cfg, get_self());
             eosio::check(
@@ -1054,6 +1119,10 @@ void qrandom_paradice_contract::on_spx_transfer(
                 "buycred_auto QRC transfer insufficient for 1 prepaid non-transferable utility credit"
             );
             const uint64_t credits_bought = static_cast<uint64_t>(quantity.amount / price_units);
+            eosio::check(
+                credits_bought >= min_credits,
+                "buycred_auto minted credits below caller min_credits floor"
+            );
             const int64_t  qrc_used       = static_cast<int64_t>(credits_bought) * price_units;
             const int64_t  qrc_change     = quantity.amount - qrc_used;
             require_consumer_spax_stake(cfg, beneficiary);
@@ -1067,7 +1136,11 @@ void qrandom_paradice_contract::on_spx_transfer(
                         get_self(),
                         beneficiary,
                         eosio::asset(qrc_change, QRC_SYMBOL),
-                        std::string("SP8DE buycred_auto exact QRC change refund")
+                        std::string(
+                            unprotected_legacy
+                                ? "SP8DE buycred_auto exact QRC change refund [UNPROTECTED_LEGACY]"
+                                : "SP8DE buycred_auto exact QRC change refund"
+                        )
                     )
                 ).send();
             }
@@ -1104,6 +1177,7 @@ void qrandom_paradice_contract::on_spx_transfer(
     );
 
     if (memo == "amm_seed") {
+        eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
         eosio::check(quantity.symbol == SPAX_SYMBOL, "amm_seed SPAX deposit requires 4,SPAX");
         return;
     }
@@ -1161,14 +1235,18 @@ void qrandom_paradice_contract::on_spx_transfer(
         }
         if (bp_it != bpst.end()) {
             eosio::check(
-                bp_it->total_staked_spax <= eosio::asset::max_amount - quantity.amount,
-                "BP total_staked_spax overflow"
+                bp_it->total_staked_spax >= 0LL &&
+                bp_it->total_staked_spax <= SPAX_SUPPLY_CEILING_UNITS - quantity.amount,
+                "BP total_staked_spax overflow or invalid negative state"
             );
+        } else {
+            eosio::check(quantity.amount <= SPAX_SUPPLY_CEILING_UNITS, "bp_stake exceeds SPAX ceiling");
         }
         if (sd_it != sdivs.end()) {
             eosio::check(
-                sd_it->staked_spax <= eosio::asset::max_amount - quantity.amount,
-                "staker staked_spax overflow"
+                sd_it->staked_spax >= 0LL &&
+                sd_it->staked_spax <= SPAX_SUPPLY_CEILING_UNITS - quantity.amount,
+                "staker staked_spax overflow or invalid negative state"
             );
         }
 
@@ -1178,7 +1256,23 @@ void qrandom_paradice_contract::on_spx_transfer(
                 row.commission_bps = DEFAULT_BP_COMMISSION_BPS;
             });
         }
+        int64_t next_sd_staked = 0LL;
         if (sd_it == sdivs.end()) {
+            // Hard-cap distinct stakerdivs rows per BP pool at 256 (reserving 1 slot for BP own-stake)
+            // so external dust accounts can never push stakerdivs past quantelope_system's 256-row consensus bound.
+            static constexpr uint32_t MAX_STAKERS_PER_BP_POOL = 256U;
+            const uint32_t cap_for_caller = (from == bp || sdivs.find(bp.value) != sdivs.end())
+                ? MAX_STAKERS_PER_BP_POOL
+                : (MAX_STAKERS_PER_BP_POOL - 1U);
+            uint32_t cur_staker_rows = 0U;
+            for (auto sit = sdivs.begin(); sit != sdivs.end() && cur_staker_rows < cap_for_caller; ++sit) {
+                ++cur_staker_rows;
+            }
+            eosio::check(
+                cur_staker_rows < cap_for_caller,
+                "BP staker pool reached maximum 256 distinct stakers consensus bound"
+            );
+            next_sd_staked = quantity.amount;
             sdivs.emplace(get_self(), [&](auto& row) {
                 row.staker        = from;
                 row.staked_spax   = quantity.amount;
@@ -1189,11 +1283,20 @@ void qrandom_paradice_contract::on_spx_transfer(
             sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
                 settle_bp_staker_dividends(*bp_it, row);
                 row.staked_spax += quantity.amount;
+                next_sd_staked   = row.staked_spax;
             });
         }
+        int64_t next_bp_total = 0LL;
         bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
             row.total_staked_spax += quantity.amount;
+            next_bp_total          = row.total_staked_spax;
         });
+        eosio::check(
+            next_sd_staked > 0LL &&
+            next_bp_total >= next_sd_staked &&
+            next_bp_total <= SPAX_SUPPLY_CEILING_UNITS,
+            "BP stake O(1) incremental aggregate invariant violated"
+        );
         notify_eosio_bp_votes_changed();
         return;
     }
@@ -1226,6 +1329,7 @@ void qrandom_paradice_contract::on_spx_transfer(
     }
 
     if (memo == "swapqrc" || memo.rfind("swapqrc:", 0U) == 0U) {
+        eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
         eosio::check(quantity.symbol == SPAX_SYMBOL, "swapqrc core input must be 4,SPAX");
         require_consumer_spax_stake(cfg, from);
         const int64_t min_out_u = (memo == "swapqrc") ? 1LL : parse_i64_after(8U);
@@ -1246,7 +1350,53 @@ void qrandom_paradice_contract::on_spx_transfer(
 
     if (memo == "refillqrc" || memo.rfind("refillqrc:", 0U) == 0U) {
         eosio::check(quantity.symbol == SPAX_SYMBOL, "refillqrc requires 4,SPAX");
-        const eosio::name beneficiary = (memo == "refillqrc") ? from : parse_beneficiary(10U);
+        eosio::name beneficiary = from;
+        int64_t     min_out_u   = 1LL;
+        uint64_t    min_credits = 1ULL;
+        std::string fwd_memo;
+        auto parse_pos_seg = [](const std::string& s, const char* err_msg) -> int64_t {
+            eosio::check(!s.empty() && s.size() <= 19U, err_msg);
+            uint64_t acc = 0ULL;
+            for (char ch : s) {
+                eosio::check(ch >= '0' && ch <= '9', err_msg);
+                const uint64_t d = static_cast<uint64_t>(ch - '0');
+                eosio::check(acc <= (static_cast<uint64_t>(eosio::asset::max_amount) - d) / 10ULL, err_msg);
+                acc = acc * 10ULL + d;
+            }
+            eosio::check(acc > 0ULL, err_msg);
+            return static_cast<int64_t>(acc);
+        };
+        if (memo == "refillqrc") {
+            fwd_memo = std::string("refillqrc:") + beneficiary.to_string();
+        } else {
+            const size_t colon2 = memo.find(':', 10U);
+            if (colon2 == std::string::npos) {
+                beneficiary = parse_beneficiary(10U);
+                fwd_memo = std::string("refillqrc:") + beneficiary.to_string();
+            } else {
+                eosio::check(colon2 > 10U && (colon2 - 10U) <= 12U, "invalid beneficiary account in memo");
+                const std::string sub = memo.substr(10U, colon2 - 10U);
+                beneficiary = eosio::name(sub);
+                eosio::check(beneficiary != eosio::name{} && eosio::is_account(beneficiary), "beneficiary account does not exist");
+                const size_t colon3 = memo.find(':', colon2 + 1U);
+                if (colon3 == std::string::npos) {
+                    min_out_u = parse_pos_seg(memo.substr(colon2 + 1U), "refillqrc min_qrc_out_units must be positive");
+                } else {
+                    eosio::check(
+                        memo.find(':', colon3 + 1U) == std::string::npos,
+                        "expected refillqrc:<beneficiary>:<min_qrc_out_units>:<min_credits>"
+                    );
+                    min_out_u = parse_pos_seg(
+                        memo.substr(colon2 + 1U, colon3 - colon2 - 1U),
+                        "refillqrc min_qrc_out_units must be positive"
+                    );
+                    min_credits = static_cast<uint64_t>(
+                        parse_pos_seg(memo.substr(colon3 + 1U), "refillqrc min_credits must be positive")
+                    );
+                }
+                fwd_memo = memo;
+            }
+        }
         require_consumer_spax_stake(cfg, beneficiary);
         ammstate_singleton amm_tbl(get_self(), get_self().value);
         auto amm = amm_tbl.get_or_default(amm_state_row{});
@@ -1261,14 +1411,15 @@ void qrandom_paradice_contract::on_spx_transfer(
                         get_self(),
                         "eosio.rex"_n,
                         quantity,
-                        std::string("refillqrc:") + beneficiary.to_string()
+                        fwd_memo
                     )
                 ).send();
                 return;
             }
         }
+        eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM retired and eosio.rex AMM unavailable");
         const eosio::asset out_qrc = execute_amm_swap_internal(
-            amm, eosio::asset(quantity.amount, SPAX_SYMBOL), 1LL, now_sec()
+            amm, eosio::asset(quantity.amount, SPAX_SYMBOL), min_out_u, now_sec()
         );
         amm_tbl.set(amm, get_self());
         const int64_t price_units = resolve_price_units(cfg);
@@ -1276,6 +1427,7 @@ void qrandom_paradice_contract::on_spx_transfer(
         eosio::check(price_units > 0LL, "utility credit price must be positive");
         const uint64_t credits_bought = static_cast<uint64_t>(out_qrc.amount / price_units);
         eosio::check(credits_bought > 0ULL, "AMM swap QRC output insufficient for 1 utility credit");
+        eosio::check(credits_bought >= min_credits, "refillqrc minted credits below caller min_credits floor");
         const int64_t qrc_used_for_credits = static_cast<int64_t>(credits_bought) * price_units;
         const int64_t qrc_excess = out_qrc.amount - qrc_used_for_credits;
         mint_paid_utility_credits(beneficiary, credits_bought, qrc_used_for_credits, 0LL);
@@ -1312,8 +1464,19 @@ void qrandom_paradice_contract::on_spx_transfer(
         return;
     }
 
+    if (memo == "solvency_topup") {
+        eosio::check(
+            !cfg2.migrated_to_spax || quantity.symbol == SPAX_SYMBOL,
+            "solvency_topup core deposit requires 4,SPAX"
+        );
+        return;
+    }
+
     if (memo == "cred_escrow" || memo.rfind("cred_escrow:", 0U) == 0U || memo == "amm_in" || memo.rfind("amm_in:", 0U) == 0U) {
         const bool is_amm = (memo == "amm_in" || memo.rfind("amm_in:", 0U) == 0U);
+        if (is_amm) {
+            eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
+        }
         const size_t pfx_len = is_amm ? 7U : 12U;
         const eosio::name beneficiary = (memo == "amm_in" || memo == "cred_escrow") ? from : parse_beneficiary(pfx_len);
         credledger_table cled(get_self(), get_self().value);
@@ -1433,12 +1596,26 @@ int64_t qrandom_paradice_contract::compute_internal_schedule_price_units(
     if (cfg2.migrated_to_qrc) {
         const int64_t floor_u = std::max(MIN_RANDOM_PRICE_UNITS, pcfg.min_price_units);
         const int64_t ceil_u  = std::max(floor_u, pcfg.max_price_units);
-        int64_t target_u      = base_units;
+        // Safe fallback when REX TWAP is absent or stale (> max(3600s, 4 * max_staleness_sec)):
+        // retain last validated QRC random_price within [floor_u, ceil_u] (or base_units on first boot).
+        const int64_t fallback_u = (cfg.random_price.symbol == QRC_SYMBOL && cfg.random_price.amount > 0LL)
+            ? std::max(floor_u, std::min(cfg.random_price.amount, ceil_u))
+            : std::max(floor_u, std::min(base_units, ceil_u));
+        int64_t target_u = fallback_u;
+        const uint32_t max_twap_stale = (pcfg.max_staleness_sec > 0U)
+            ? std::max<uint32_t>(DEFAULT_REX_TWAP_MAX_STALE_SEC, pcfg.max_staleness_sec * 4U)
+            : DEFAULT_REX_TWAP_MAX_STALE_SEC;
+        const uint32_t cur_ts = now_sec().sec_since_epoch();
+
         if (eosio::is_account("eosio.rex"_n)) {
             external::rex_amm_state_singleton rex_amm_tbl("eosio.rex"_n, "eosio.rex"_n.value);
             if (rex_amm_tbl.exists()) {
                 const auto rex_amm = rex_amm_tbl.get();
-                if (rex_amm.initialized && rex_amm.twap_qrc_per_spax_e8 > 0ULL) {
+                const uint32_t twap_ts = rex_amm.last_twap_ts.sec_since_epoch();
+                const bool twap_fresh =
+                    (twap_ts > 0U) &&
+                    (cur_ts <= twap_ts || (cur_ts - twap_ts) <= max_twap_stale);
+                if (rex_amm.initialized && rex_amm.twap_qrc_per_spax_e8 > 0ULL && twap_fresh) {
                     const __uint128_t scaled =
                         (static_cast<__uint128_t>(base_units) *
                          static_cast<__uint128_t>(rex_amm.twap_qrc_per_spax_e8)) /
@@ -1500,10 +1677,39 @@ int64_t qrandom_paradice_contract::resolve_price_units(qrandom_config& cfg) cons
     qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
     const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
     const eosio::symbol util_sym = resolve_utility_symbol(cfg, cfg2);
-    const int64_t computed = compute_internal_schedule_price_units(cfg, pcfg);
+    int64_t computed = compute_internal_schedule_price_units(cfg, pcfg);
     const eosio::time_point_sec now = now_sec();
     const uint32_t stale_sec = pcfg.max_staleness_sec;
     const bool never_set = pcfg.last_price_update.sec_since_epoch() == 0U;
+
+    // Post-QRC migration anti-manipulation step cap & 60s cadence guard:
+    //   - Within MIN_PRICE_STEP_INTERVAL_SEC (60s) of the last update, keep current random_price
+    //     so batching multiple syncschedprc calls in one block/minute cannot bypass the step cap.
+    //   - On each >= 60s update, clamp movement to +/- max_step_bps (default 15%) relative to prior random_price.
+    if (cfg2.migrated_to_qrc && !never_set &&
+        cfg.random_price.symbol == util_sym && cfg.random_price.amount > 0LL) {
+        const uint32_t now_u  = now.sec_since_epoch();
+        const uint32_t prev_u = pcfg.last_price_update.sec_since_epoch();
+        if (now_u < prev_u + MIN_PRICE_STEP_INTERVAL_SEC) {
+            return cfg.random_price.amount;
+        }
+        const uint16_t step_bps = (pcfg.max_step_bps > 0U && pcfg.max_step_bps <= 5000U)
+            ? pcfg.max_step_bps
+            : DEFAULT_MAX_STEP_BPS;
+        const int64_t floor_u = std::max(MIN_RANDOM_PRICE_UNITS, pcfg.min_price_units);
+        const int64_t ceil_u  = std::max(floor_u, pcfg.max_price_units);
+        const int64_t prev_p  = cfg.random_price.amount;
+        const int64_t lo_cap  = std::max<int64_t>(
+            floor_u,
+            static_cast<int64_t>((static_cast<__uint128_t>(prev_p) * (10000ULL - step_bps)) / 10000ULL)
+        );
+        const int64_t hi_cap  = std::min<int64_t>(
+            ceil_u,
+            static_cast<int64_t>((static_cast<__uint128_t>(prev_p) * (10000ULL + step_bps) + 9999ULL) / 10000ULL)
+        );
+        computed = std::max(lo_cap, std::min(computed, hi_cap));
+    }
+
     const bool stale =
         stale_sec > 0U &&
         (never_set ||
@@ -1831,18 +2037,8 @@ void qrandom_paradice_contract::syncschedprc(eosio::name caller) {
     auto cfg = cfg_tbl.get();
     eosio::check(!cfg.paused, "qrandom_paradice is paused");
 
-    pricecfg_singleton pcfg_tbl(get_self(), get_self().value);
-    auto pcfg = pcfg_tbl.get_or_default(price_config{});
-
-    qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
-    const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
-    const eosio::symbol util_sym = resolve_utility_symbol(cfg, cfg2);
-
-    const int64_t next_units = compute_internal_schedule_price_units(cfg, pcfg);
-    cfg.random_price       = eosio::asset(next_units, util_sym);
-    pcfg.last_price_update = now_sec();
+    (void)resolve_price_units(cfg);
     cfg_tbl.set(cfg, get_self());
-    pcfg_tbl.set(pcfg, get_self());
 }
 
 void qrandom_paradice_contract::pubhwbatch(
@@ -5501,10 +5697,15 @@ bool qrandom_paradice_contract::credit_generator_or_vault_qrc(eosio::name genera
             (static_cast<__uint128_t>(backer_pool) * 1000000000000ULL) /
             static_cast<__uint128_t>(v_it->total_backed_spax)
         );
-        const int64_t distributed_est = static_cast<int64_t>(
-            (static_cast<__uint128_t>(v_it->total_backed_spax) * static_cast<__uint128_t>(delta_e12)) / 1000000000000ULL
-        );
-        const int64_t dust = backer_pool - distributed_est;
+        // Reserve ceil(total_backed_spax * delta_e12 / 1e12) <= backer_pool so fractional e12
+        // index precision (e.g. 75,000,000 SPAX where 1e12 % S != 0) is never double-credited
+        // simultaneously into acc_div_per_spax_e12 and operator_unclaimed_qrc dust!
+        const __uint128_t prod_e12 =
+            static_cast<__uint128_t>(v_it->total_backed_spax) * static_cast<__uint128_t>(delta_e12);
+        const int64_t distributed_est = (prod_e12 == 0U)
+            ? 0LL
+            : static_cast<int64_t>((prod_e12 + 999999999999ULL) / 1000000000000ULL);
+        const int64_t dust = (backer_pool > distributed_est) ? (backer_pool - distributed_est) : 0LL;
         vaults.modify(v_it, eosio::same_payer, [&](auto& row) {
             row.acc_div_per_spax_e12   += delta_e12;
             row.operator_unclaimed_qrc += (op_cut + dust);
@@ -5711,6 +5912,427 @@ void qrandom_paradice_contract::notify_eosio_bp_votes_changed() const {
             ).send();
         }
     }
+}
+
+bool qrandom_paradice_contract::is_local_amm_migrated() const {
+    ammmig_singleton mig_tbl(get_self(), get_self().value);
+    if (mig_tbl.exists() && mig_tbl.get().amm_migrated) {
+        return true;
+    }
+    if (get_self() == "qrandom.para"_n) {
+        ammstate_singleton amm_tbl(get_self(), get_self().value);
+        const auto amm = amm_tbl.get_or_default(amm_state_row{});
+        if (!amm.initialized && eosio::is_account("eosio.rex"_n)) {
+            external::rex_amm_state_singleton rex_amm("eosio.rex"_n, "eosio.rex"_n.value);
+            if (rex_amm.exists() && rex_amm.get().initialized) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int64_t qrandom_paradice_contract::get_contract_token_balance_units(
+    eosio::name   token_contract,
+    eosio::symbol sym
+) const {
+    external::token_accounts_view_table accts(token_contract, get_self().value);
+    auto it = accts.find(sym.code().raw());
+    if (it == accts.end() || it->balance.symbol != sym || it->balance.amount <= 0LL) {
+        return 0LL;
+    }
+    return it->balance.amount;
+}
+
+void qrandom_paradice_contract::reconcile_bp_stake_pool_internal(eosio::name bp_account) const {
+    // NOTE (Pre-Mainnet Consensus Decoupling Roadmap): Before Mainnet Genesis, effective BP stake
+    // accounting transitions into an `eosio`-owned ledger updated via bounded authenticated push actions
+    // so consensus producer selection never deserializes an upgradeable application contract table.
+    bpstakers_table bpst(get_self(), get_self().value);
+    auto bp_it = bpst.find(bp_account.value);
+    stakerdivs_table sdivs(get_self(), bp_account.value);
+
+    int64_t sum_stakers = 0LL;
+    for (auto it = sdivs.begin(); it != sdivs.end(); ++it) {
+        eosio::check(
+            it->staked_spax >= 0LL && it->staked_spax <= SPAX_SUPPLY_CEILING_UNITS - sum_stakers,
+            "BP stakerdivs row negative or exceeds SPAX_SUPPLY_CEILING_UNITS"
+        );
+        sum_stakers += it->staked_spax;
+    }
+    if (bp_it == bpst.end()) {
+        eosio::check(sum_stakers == 0LL, "BP stakerdivs non-zero while bpstakers pool row missing");
+        return;
+    }
+    eosio::check(
+        bp_it->total_staked_spax >= 0LL && bp_it->total_staked_spax <= SPAX_SUPPLY_CEILING_UNITS,
+        "BP bpstakers.total_staked_spax negative or exceeds SPAX_SUPPLY_CEILING_UNITS"
+    );
+    eosio::check(
+        bp_it->total_staked_spax == sum_stakers,
+        "BP stake pool invariant violated: bpstakers.total_staked_spax != sum(stakerdivs.staked_spax)"
+    );
+}
+
+void qrandom_paradice_contract::require_audit_authority(
+    const qrandom_config& cfg,
+    eosio::name           caller
+) const {
+    require_auth(caller);
+    eosio::check(
+        caller == get_self() ||
+        caller == cfg.admin_account ||
+        caller == cfg.verifier_account ||
+        caller == "eosio"_n,
+        "audit action requires admin, verifier, or system authority"
+    );
+}
+
+void qrandom_paradice_contract::auditbpstake(eosio::name caller, eosio::name bp_account) {
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    require_audit_authority(cfg, caller);
+
+    if (bp_account != eosio::name{}) {
+        reconcile_bp_stake_pool_internal(bp_account);
+        return;
+    }
+    bpstakers_table bpst(get_self(), get_self().value);
+    for (auto it = bpst.begin(); it != bpst.end(); ++it) {
+        reconcile_bp_stake_pool_internal(it->bp_account);
+    }
+}
+
+void qrandom_paradice_contract::compute_qrandom_liabilities_internal(
+    const qrandom_config& cfg,
+    const qrand_cfg2_row& cfg2,
+    bool                  include_local_amm,
+    __uint128_t&          out_liab_spax,
+    __uint128_t&          out_liab_qrc,
+    bool                  require_all_credits_backed
+) const {
+    ammstate_singleton amm_tbl(get_self(), get_self().value);
+    const auto amm = amm_tbl.get_or_default(amm_state_row{});
+    if (is_local_amm_migrated()) {
+        eosio::check(
+            !amm.initialized && amm.qrc_reserve == 0LL && amm.spax_reserve == 0LL && amm.total_lp_shares == 0LL,
+            "auditsolv failed: migrated local AMM holds non-zero state"
+        );
+    }
+
+    __uint128_t liab_spax = (include_local_amm && amm.initialized && amm.spax_reserve > 0LL)
+        ? static_cast<__uint128_t>(amm.spax_reserve)
+        : 0U;
+    __uint128_t liab_qrc  = (include_local_amm && amm.initialized && amm.qrc_reserve > 0LL)
+        ? static_cast<__uint128_t>(amm.qrc_reserve)
+        : 0U;
+
+    if (cfg2.ramfee_bp_symbol == SPAX_SYMBOL && cfg2.ramfee_bp_pool_units > 0LL) {
+        liab_spax += static_cast<__uint128_t>(cfg2.ramfee_bp_pool_units);
+    }
+    if (cfg2.migrated_to_qrc && cfg.epoch_fee_pool_units > 0LL) {
+        liab_qrc += static_cast<__uint128_t>(cfg.epoch_fee_pool_units);
+    }
+    if (cfg2.bootstrap_reserve_units > 0LL) {
+        liab_qrc += static_cast<__uint128_t>(cfg2.bootstrap_reserve_units);
+    }
+
+    // 1. BP staker pools, stakerdivs (settled + pending dividends), and 72h bpunbonds
+    bpstakers_table bpst(get_self(), get_self().value);
+    for (auto bit = bpst.begin(); bit != bpst.end(); ++bit) {
+        reconcile_bp_stake_pool_internal(bit->bp_account);
+        eosio::check(bit->unclaimed_bp_spax >= 0LL && bit->unclaimed_bp_qrc >= 0LL, "auditsolv: negative BP unclaimed");
+        liab_spax += static_cast<__uint128_t>(bit->total_staked_spax) + static_cast<__uint128_t>(bit->unclaimed_bp_spax);
+        liab_qrc  += static_cast<__uint128_t>(bit->unclaimed_bp_qrc);
+
+        stakerdivs_table sdivs(get_self(), bit->bp_account.value);
+        for (auto sit = sdivs.begin(); sit != sdivs.end(); ++sit) {
+            eosio::check(sit->unclaimed_spax >= 0LL && sit->unclaimed_qrc >= 0LL, "auditsolv: negative stakerdivs unclaimed");
+            liab_spax += static_cast<__uint128_t>(sit->unclaimed_spax);
+            liab_qrc  += static_cast<__uint128_t>(sit->unclaimed_qrc);
+            if (sit->staked_spax > 0LL) {
+                if (bit->acc_div_per_spax_e12 > sit->div_debt_e12) {
+                    const __uint128_t dq = static_cast<__uint128_t>(bit->acc_div_per_spax_e12 - sit->div_debt_e12);
+                    liab_qrc += (static_cast<__uint128_t>(sit->staked_spax) * dq) / 1000000000000ULL;
+                }
+                if (bit->acc_spax_div_e12 > sit->spax_debt_e12) {
+                    const __uint128_t ds = static_cast<__uint128_t>(bit->acc_spax_div_e12 - sit->spax_debt_e12);
+                    liab_spax += (static_cast<__uint128_t>(sit->staked_spax) * ds) / 1000000000000ULL;
+                }
+            }
+        }
+
+        bpunbonds_table ubs(get_self(), bit->bp_account.value);
+        for (auto uit = ubs.begin(); uit != ubs.end(); ++uit) {
+            eosio::check(uit->unbonding_spax >= 0LL, "auditsolv: negative bpunbonds row");
+            liab_spax += static_cast<__uint128_t>(uit->unbonding_spax);
+        }
+    }
+
+    // 2. 80/20 Stick Bond Vaults & Backers (backed_spax reconciliation + unbonding + operator/backer QRC)
+    bondvaults_table vaults(get_self(), get_self().value);
+    for (auto vit = vaults.begin(); vit != vaults.end(); ++vit) {
+        eosio::check(vit->total_backed_spax >= 0LL && vit->operator_unclaimed_qrc >= 0LL, "auditsolv: negative bondvault");
+        liab_spax += static_cast<__uint128_t>(vit->total_backed_spax);
+        liab_qrc  += static_cast<__uint128_t>(vit->operator_unclaimed_qrc);
+
+        int64_t sum_backed = 0LL;
+        bondbackers_table bkrs(get_self(), vit->stick_owner.value);
+        for (auto kit = bkrs.begin(); kit != bkrs.end(); ++kit) {
+            eosio::check(
+                kit->backed_spax >= 0LL && kit->backed_spax <= SPAX_SUPPLY_CEILING_UNITS - sum_backed &&
+                kit->unbond_requested_spax >= 0LL && kit->unclaimed_qrc >= 0LL,
+                "auditsolv: invalid bondbackers row"
+            );
+            sum_backed += kit->backed_spax;
+            liab_spax  += static_cast<__uint128_t>(kit->unbond_requested_spax);
+            liab_qrc   += static_cast<__uint128_t>(kit->unclaimed_qrc);
+            if (kit->backed_spax > 0LL && vit->acc_div_per_spax_e12 > kit->div_debt_e12) {
+                const __uint128_t dv = static_cast<__uint128_t>(vit->acc_div_per_spax_e12 - kit->div_debt_e12);
+                liab_qrc += (static_cast<__uint128_t>(kit->backed_spax) * dv) / 1000000000000ULL;
+            }
+        }
+        eosio::check(sum_backed == vit->total_backed_spax, "auditsolv: bondvaults.total_backed_spax != sum(bondbackers.backed_spax)");
+    }
+
+    // 3. Generator SPAX escrows (`genescrow`) & QRC unclaimed generator/validator/guardian/jackpot pools
+    genescrow_table genesc(get_self(), get_self().value);
+    for (auto eit = genesc.begin(); eit != genesc.end(); ++eit) {
+        eosio::check(eit->available_spx_units >= 0LL && eit->locked_spx_units >= 0LL, "auditsolv: negative genescrow");
+        if (cfg2.migrated_to_spax) {
+            liab_spax += static_cast<__uint128_t>(eit->available_spx_units) + static_cast<__uint128_t>(eit->locked_spx_units);
+        }
+    }
+
+    generators_table gens(get_self(), get_self().value);
+    for (auto git = gens.begin(); git != gens.end(); ++git) {
+        if (git->unclaimed_rewards.symbol == QRC_SYMBOL && git->unclaimed_rewards.amount > 0LL) {
+            liab_qrc += static_cast<__uint128_t>(git->unclaimed_rewards.amount);
+        } else if (git->unclaimed_rewards.symbol == SPAX_SYMBOL && git->unclaimed_rewards.amount > 0LL) {
+            liab_spax += static_cast<__uint128_t>(git->unclaimed_rewards.amount);
+        }
+    }
+
+    validators_table vals(get_self(), get_self().value);
+    for (auto vit = vals.begin(); vit != vals.end(); ++vit) {
+        if (vit->unclaimed_rewards.symbol == QRC_SYMBOL && vit->unclaimed_rewards.amount > 0LL) {
+            liab_qrc += static_cast<__uint128_t>(vit->unclaimed_rewards.amount);
+        } else if (vit->unclaimed_rewards.symbol == SPAX_SYMBOL && vit->unclaimed_rewards.amount > 0LL) {
+            liab_spax += static_cast<__uint128_t>(vit->unclaimed_rewards.amount);
+        }
+    }
+
+    jackpots_table jps(get_self(), get_self().value);
+    for (auto jit = jps.begin(); jit != jps.end(); ++jit) {
+        eosio::check(jit->pool_qrc_units >= 0LL, "auditsolv: negative jackpot pool");
+        liab_qrc += static_cast<__uint128_t>(jit->pool_qrc_units);
+    }
+
+    guardrewards_table grews(get_self(), get_self().value);
+    for (auto rit = grews.begin(); rit != grews.end(); ++rit) {
+        eosio::check(rit->unclaimed_qrc_units >= 0LL, "auditsolv: negative guardrewards");
+        liab_qrc += static_cast<__uint128_t>(rit->unclaimed_qrc_units);
+    }
+
+    // 4. Credit backing & escrows (`credledger` + bidirectional `credits` reconciliation):
+    //    `consumecred` / `debit_credits_and_accrue_fee` already decrements `backed_*` by the consumed
+    //    slice and separately increments cumulative `burned_*` — count remaining `backed_*` DIRECTLY
+    //    (NEVER subtract `burned_*`), validate all fields >= 0, and verify zero unbacked `credits` rows.
+    const eosio::time_point_sec now = now_sec();
+    credits_table    creds(get_self(), get_self().value);
+    credledger_table cled(get_self(), get_self().value);
+    for (auto cit = cled.begin(); cit != cled.end(); ++cit) {
+        eosio::check(
+            cit->available_spx_escrow_units >= 0LL &&
+            cit->available_qrng_escrow_units >= 0LL &&
+            cit->backed_spx_units >= 0LL &&
+            cit->backed_qrng_units >= 0LL &&
+            cit->burned_spx_on_use_units >= 0LL &&
+            cit->burned_qrng_on_use_units >= 0LL,
+            "auditsolv: negative credledger field"
+        );
+        eosio::check(
+            cit->purchased_credits >= cit->consumed_paid_credits,
+            "auditsolv: credledger consumed_paid_credits > purchased_credits"
+        );
+        const uint64_t rem_paid = cit->purchased_credits - cit->consumed_paid_credits;
+        if (rem_paid == 0ULL) {
+            eosio::check(
+                cit->backed_spx_units == 0LL && cit->backed_qrng_units == 0LL,
+                "auditsolv: credledger zero remaining credits holds stranded backing"
+            );
+        } else {
+            auto cr_it = creds.find(cit->owner.value);
+            eosio::check(cr_it != creds.end(), "auditsolv: credledger active paid credits missing credits row");
+            const bool legacy_expired =
+                (cr_it->expires_at.sec_since_epoch() > 0U) &&
+                (now.sec_since_epoch() >= cr_it->expires_at.sec_since_epoch());
+            if (!legacy_expired) {
+                eosio::check(
+                    cr_it->balance_credits == rem_paid,
+                    "auditsolv: credits.balance_credits != credledger remaining paid credits"
+                );
+            }
+            eosio::check(
+                cit->backed_spx_units > 0LL || cit->backed_qrng_units > 0LL,
+                "auditsolv: credledger positive paid credits has zero backing"
+            );
+        }
+
+        if (cfg2.migrated_to_spax) {
+            liab_spax += static_cast<__uint128_t>(cit->available_spx_escrow_units) +
+                         static_cast<__uint128_t>(cit->backed_spx_units);
+        }
+        if (cfg2.migrated_to_qrc) {
+            liab_qrc += static_cast<__uint128_t>(cit->available_qrng_escrow_units) +
+                        static_cast<__uint128_t>(cit->backed_qrng_units);
+        }
+    }
+
+    // On post-cutover migrated deployments (`migrated_to_spax || migrated_to_qrc`), 100% of active
+    // paid `credits` rows MUST carry a matching `credledger` backing row (any pre-credledger legacy
+    // paid credit row must be migrated via `backfillcred` with real token custody before `auditsolv`).
+    // Unmigrated legacy pre-cutover instances (`!migrated_to_spax && !migrated_to_qrc`) allow pre-credledger
+    // rows consistent with `debit_credits_and_accrue_fee`.
+    const bool enforce_credledger_backing = require_all_credits_backed && (cfg2.migrated_to_spax || cfg2.migrated_to_qrc);
+    for (auto cr_it = creds.begin(); cr_it != creds.end(); ++cr_it) {
+        eosio::check(
+            cr_it->lifetime_issued >= cr_it->lifetime_redeemed,
+            "auditsolv: credits.lifetime_redeemed > lifetime_issued"
+        );
+        const bool legacy_expired =
+            (cr_it->expires_at.sec_since_epoch() > 0U) &&
+            (now.sec_since_epoch() >= cr_it->expires_at.sec_since_epoch());
+        if (!legacy_expired && cr_it->balance_credits > 0ULL && enforce_credledger_backing) {
+            auto cl_it = cled.find(cr_it->owner.value);
+            eosio::check(
+                cl_it != cled.end() &&
+                cl_it->purchased_credits >= cl_it->consumed_paid_credits &&
+                (cl_it->purchased_credits - cl_it->consumed_paid_credits) == cr_it->balance_credits,
+                "auditsolv: unbacked or mismatched paid credits row missing matching credledger backing (use backfillcred)"
+            );
+        }
+    }
+
+    out_liab_spax = liab_spax;
+    out_liab_qrc  = liab_qrc;
+}
+
+void qrandom_paradice_contract::auditsolv(eosio::name caller) {
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    require_audit_authority(cfg, caller);
+
+    qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
+    const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
+
+    __uint128_t liab_spax = 0U;
+    __uint128_t liab_qrc  = 0U;
+    compute_qrandom_liabilities_internal(cfg, cfg2, true, liab_spax, liab_qrc);
+
+    const __uint128_t bal_spax = static_cast<__uint128_t>(
+        get_contract_token_balance_units(cfg.spx_token_contract, SPAX_SYMBOL)
+    );
+    const __uint128_t bal_qrc = static_cast<__uint128_t>(
+        get_contract_token_balance_units(cfg.token_contract, QRC_SYMBOL)
+    );
+    eosio::check(
+        bal_spax >= liab_spax,
+        "auditsolv shortfall: qrandom.para SPAX token balance < aggregate BP stake + vaults + genescrow + credledger liabilities"
+    );
+    eosio::check(
+        bal_qrc >= liab_qrc,
+        "auditsolv shortfall: qrandom.para QRC token balance < aggregate rewards + jackpots + reserve + credledger liabilities"
+    );
+}
+
+void qrandom_paradice_contract::backfillcred(
+    eosio::name caller,
+    eosio::name owner,
+    int64_t     backed_qrc_units,
+    int64_t     backed_spax_units
+) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        caller == get_self() || caller == cfg.admin_account,
+        "backfillcred requires admin_account or contract authority"
+    );
+
+    qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
+    const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
+
+    eosio::check(
+        backed_qrc_units >= 0LL && backed_qrc_units <= eosio::asset::max_amount &&
+        backed_spax_units >= 0LL && backed_spax_units <= eosio::asset::max_amount &&
+        (backed_qrc_units > 0LL || backed_spax_units > 0LL),
+        "backfillcred requires positive backed_qrc_units or backed_spax_units"
+    );
+    if (backed_qrc_units > 0LL) {
+        eosio::check(cfg2.migrated_to_qrc, "backfillcred QRC backing requires migrated_to_qrc");
+    }
+    if (backed_spax_units > 0LL) {
+        eosio::check(cfg2.migrated_to_spax, "backfillcred SPAX backing requires migrated_to_spax");
+    }
+
+    const eosio::time_point_sec now = now_sec();
+    credits_table creds(get_self(), get_self().value);
+    auto cr_it = creds.find(owner.value);
+    eosio::check(cr_it != creds.end(), "backfillcred: credits row not found for owner");
+    const bool legacy_expired =
+        (cr_it->expires_at.sec_since_epoch() > 0U) &&
+        (now.sec_since_epoch() >= cr_it->expires_at.sec_since_epoch());
+    eosio::check(
+        !legacy_expired && cr_it->balance_credits > 0ULL,
+        "backfillcred: credits row has zero active balance"
+    );
+
+    credledger_table cled(get_self(), get_self().value);
+    eosio::check(
+        cled.find(owner.value) == cled.end(),
+        "backfillcred: owner already has a credledger row"
+    );
+
+    // Strict Check-Effects solvency verification BEFORE emplacing into credledger:
+    // pass `require_all_credits_backed = false` so multiple legacy unbacked `credits` rows can be
+    // migrated sequentially one-by-one while still verifying total contract token custody covers
+    // every existing backed liability + this owner's new backing (`auditsolv` continues enforcing
+    // `require_all_credits_backed = true` until 100% of legacy rows are backfilled).
+    __uint128_t liab_spax = 0U;
+    __uint128_t liab_qrc  = 0U;
+    compute_qrandom_liabilities_internal(cfg, cfg2, true, liab_spax, liab_qrc, false);
+    if (cfg2.migrated_to_spax) {
+        liab_spax += static_cast<__uint128_t>(backed_spax_units);
+    }
+    if (cfg2.migrated_to_qrc) {
+        liab_qrc += static_cast<__uint128_t>(backed_qrc_units);
+    }
+    const __uint128_t bal_spax = static_cast<__uint128_t>(
+        get_contract_token_balance_units(cfg.spx_token_contract, SPAX_SYMBOL)
+    );
+    const __uint128_t bal_qrc = static_cast<__uint128_t>(
+        get_contract_token_balance_units(cfg.token_contract, QRC_SYMBOL)
+    );
+    eosio::check(
+        bal_spax >= liab_spax && bal_qrc >= liab_qrc,
+        "backfillcred shortfall: contract token custody insufficient to cover backfilled credit liabilities"
+    );
+
+    cled.emplace(get_self(), [&](auto& row) {
+        row.owner                       = owner;
+        row.available_qrng_escrow_units = 0LL;
+        row.available_spx_escrow_units  = 0LL;
+        row.backed_qrng_units           = backed_qrc_units;
+        row.backed_spx_units            = backed_spax_units;
+        row.burned_qrng_on_use_units    = 0LL;
+        row.burned_spx_on_use_units     = 0LL;
+        row.purchased_credits           = cr_it->balance_credits;
+        row.consumed_paid_credits       = 0ULL;
+    });
 }
 
 uint32_t qrandom_paradice_contract::tally_expired_pending_committees_internal(
@@ -7016,10 +7638,12 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
                         (static_cast<__uint128_t>(stk_qrc) * 1000000000000ULL) /
                         static_cast<__uint128_t>(bp_it->total_staked_spax)
                     );
-                    const int64_t est_q = static_cast<int64_t>(
-                        (static_cast<__uint128_t>(bp_it->total_staked_spax) * qrc_div_add) / 1000000000000ULL
-                    );
-                    bp_qrc_cut = own_direct_qrc + comm_qrc + (stk_qrc - est_q);
+                    const __uint128_t qrc_prod_e12 =
+                        static_cast<__uint128_t>(bp_it->total_staked_spax) * static_cast<__uint128_t>(qrc_div_add);
+                    const int64_t est_q = (qrc_prod_e12 == 0U)
+                        ? 0LL
+                        : static_cast<int64_t>((qrc_prod_e12 + 999999999999ULL) / 1000000000000ULL);
+                    bp_qrc_cut = own_direct_qrc + comm_qrc + ((stk_qrc > est_q) ? (stk_qrc - est_q) : 0LL);
 
                     const int64_t own_direct_spax = (voters_own_spax > 0LL && spax_share > 0LL)
                         ? static_cast<int64_t>(
@@ -7037,10 +7661,12 @@ void qrandom_paradice_contract::distribute(uint64_t epoch_id) {
                         (static_cast<__uint128_t>(stk_spax) * 1000000000000ULL) /
                         static_cast<__uint128_t>(bp_it->total_staked_spax)
                     );
-                    const int64_t est_s = static_cast<int64_t>(
-                        (static_cast<__uint128_t>(bp_it->total_staked_spax) * spax_div_add) / 1000000000000ULL
-                    );
-                    bp_spax_cut = own_direct_spax + comm_spax + (stk_spax - est_s);
+                    const __uint128_t spax_prod_e12 =
+                        static_cast<__uint128_t>(bp_it->total_staked_spax) * static_cast<__uint128_t>(spax_div_add);
+                    const int64_t est_s = (spax_prod_e12 == 0U)
+                        ? 0LL
+                        : static_cast<int64_t>((spax_prod_e12 + 999999999999ULL) / 1000000000000ULL);
+                    bp_spax_cut = own_direct_spax + comm_spax + ((stk_spax > est_s) ? (stk_spax - est_s) : 0LL);
                 }
                 bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
                     row.unclaimed_bp_qrc     += bp_qrc_cut;
@@ -7507,10 +8133,12 @@ void qrandom_paradice_contract::amm_init(
     uint16_t     fee_bps
 ) {
     require_auth(caller);
+    eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
     eosio::check(caller == cfg.admin_account || caller == get_self(), "amminit requires admin authority");
+    eosio::check(caller != "eosio.null"_n, "invalid amminit caller");
     eosio::check(init_qrc.symbol == QRC_SYMBOL && init_qrc.amount > 0LL, "init_qrc must be positive 4,QRC");
     eosio::check(init_spax.symbol == SPAX_SYMBOL && init_spax.amount > 0LL, "init_spax must be positive 4,SPAX");
     eosio::check(fee_bps <= 1000U, "fee_bps must be <= 1000 bps");
@@ -7519,42 +8147,99 @@ void qrandom_paradice_contract::amm_init(
     auto amm = amm_tbl.get_or_default(amm_state_row{});
     eosio::check(!amm.initialized, "AMM already initialized");
 
-    // If caller funded AMM seed via legacy amm_in (which credited credledger), debit credledger
-    // cleanly so the caller cannot double-withdraw the live AMM reserve.
+    // Debit caller's credledger escrow INDEPENDENTLY per token so QRC-only, SPAX-only, or mixed
+    // escrow+amm_seed funding can never leave withdrawable escrow overlapping AMM reserves.
     credledger_table cled(get_self(), get_self().value);
     auto cl_it = cled.find(caller.value);
-    if (cl_it != cled.end() &&
-        cl_it->available_qrng_escrow_units >= init_qrc.amount &&
-        cl_it->available_spx_escrow_units >= init_spax.amount) {
-        cled.modify(cl_it, eosio::same_payer, [&](auto& row) {
-            row.available_qrng_escrow_units -= init_qrc.amount;
-            row.available_spx_escrow_units  -= init_spax.amount;
-        });
+    if (cl_it != cled.end()) {
+        const int64_t deb_qrc  = std::min(cl_it->available_qrng_escrow_units, init_qrc.amount);
+        const int64_t deb_spax = std::min(cl_it->available_spx_escrow_units, init_spax.amount);
+        if (deb_qrc > 0LL || deb_spax > 0LL) {
+            cled.modify(cl_it, eosio::same_payer, [&](auto& row) {
+                row.available_qrng_escrow_units -= deb_qrc;
+                row.available_spx_escrow_units  -= deb_spax;
+            });
+        }
     }
+
+    // Require actual contract token balances to cover init_qrc / init_spax plus ALL other qrandom liabilities
+    // (residual credledger escrows, credit backing, BP staking, bond vaults, genescrow, jackpots, unclaimed rewards).
+    qrandcfg2_singleton cfg2_tbl(get_self(), get_self().value);
+    const auto cfg2 = cfg2_tbl.get_or_default(qrand_cfg2_row{});
+    __uint128_t other_liab_spax = 0U;
+    __uint128_t other_liab_qrc  = 0U;
+    compute_qrandom_liabilities_internal(cfg, cfg2, false, other_liab_spax, other_liab_qrc);
+
+    // On pre-migratesym fresh instances, still include any positive credledger escrows not yet gated by cfg2.migrated_to_*
+    if (!cfg2.migrated_to_qrc || !cfg2.migrated_to_spax) {
+        for (auto it = cled.begin(); it != cled.end(); ++it) {
+            if (!cfg2.migrated_to_qrc && it->available_qrng_escrow_units > 0LL) {
+                other_liab_qrc += static_cast<__uint128_t>(it->available_qrng_escrow_units);
+            }
+            if (!cfg2.migrated_to_spax && it->available_spx_escrow_units > 0LL) {
+                other_liab_spax += static_cast<__uint128_t>(it->available_spx_escrow_units);
+            }
+        }
+    }
+
+    const __uint128_t req_qrc_u128  = static_cast<__uint128_t>(init_qrc.amount) + other_liab_qrc;
+    const __uint128_t req_spax_u128 = static_cast<__uint128_t>(init_spax.amount) + other_liab_spax;
+    eosio::check(
+        req_qrc_u128 <= static_cast<__uint128_t>(eosio::asset::max_amount) &&
+        req_spax_u128 <= static_cast<__uint128_t>(eosio::asset::max_amount),
+        "required AMM backing overflow"
+    );
+    const __uint128_t actual_qrc  = static_cast<__uint128_t>(get_contract_token_balance_units(cfg.token_contract, QRC_SYMBOL));
+    const __uint128_t actual_spax = static_cast<__uint128_t>(get_contract_token_balance_units(cfg.spx_token_contract, SPAX_SYMBOL));
+    eosio::check(
+        actual_qrc >= req_qrc_u128,
+        "amminit rejected: contract QRC balance insufficient to cover init_qrc plus existing qrandom liabilities"
+    );
+    eosio::check(
+        actual_spax >= req_spax_u128,
+        "amminit rejected: contract SPAX balance insufficient to cover init_spax plus existing qrandom liabilities"
+    );
 
     const uint64_t shares = isqrt_u128(
         static_cast<__uint128_t>(init_qrc.amount) * static_cast<__uint128_t>(init_spax.amount)
     );
-    eosio::check(shares > 0ULL, "initial LP shares must be positive");
+    eosio::check(
+        shares > static_cast<uint64_t>(MIN_DEAD_LP_SHARES) &&
+        shares <= static_cast<uint64_t>(eosio::asset::max_amount),
+        "initial LP shares must exceed 1,000 dead LP shares"
+    );
+    const int64_t total_shares  = static_cast<int64_t>(shares);
+    const int64_t caller_shares = total_shares - MIN_DEAD_LP_SHARES;
 
     amm.initialized     = true;
     amm.qrc_reserve     = init_qrc.amount;
     amm.spax_reserve    = init_spax.amount;
-    amm.total_lp_shares = static_cast<int64_t>(shares);
+    amm.total_lp_shares = total_shares;
     amm.fee_bps         = fee_bps;
     update_amm_twap(amm, now_sec());
     amm_tbl.set(amm, get_self());
 
     ammlps_table lps(get_self(), get_self().value);
+    auto null_it = lps.find("eosio.null"_n.value);
+    if (null_it == lps.end()) {
+        lps.emplace(get_self(), [&](auto& row) {
+            row.provider  = "eosio.null"_n;
+            row.lp_shares = MIN_DEAD_LP_SHARES;
+        });
+    } else {
+        lps.modify(null_it, eosio::same_payer, [&](auto& row) {
+            row.lp_shares += MIN_DEAD_LP_SHARES;
+        });
+    }
     auto lp_it = lps.find(caller.value);
     if (lp_it == lps.end()) {
         lps.emplace(caller, [&](auto& row) {
             row.provider  = caller;
-            row.lp_shares = static_cast<int64_t>(shares);
+            row.lp_shares = caller_shares;
         });
     } else {
         lps.modify(lp_it, eosio::same_payer, [&](auto& row) {
-            row.lp_shares += static_cast<int64_t>(shares);
+            row.lp_shares += caller_shares;
         });
     }
 }
@@ -7565,6 +8250,7 @@ void qrandom_paradice_contract::swapqrc(
     eosio::asset min_out
 ) {
     require_auth(trader);
+    eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
@@ -7612,6 +8298,8 @@ void qrandom_paradice_contract::addammliq(
     eosio::asset max_spax
 ) {
     require_auth(provider);
+    eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
+    eosio::check(provider != "eosio.null"_n, "cannot add liquidity as eosio.null");
     eosio::check(max_qrc.symbol == QRC_SYMBOL && max_qrc.amount > 0LL, "max_qrc must be positive 4,QRC");
     eosio::check(max_spax.symbol == SPAX_SYMBOL && max_spax.amount > 0LL, "max_spax must be positive 4,SPAX");
 
@@ -7667,6 +8355,8 @@ void qrandom_paradice_contract::addammliq(
 
 void qrandom_paradice_contract::remammliq(eosio::name provider, int64_t lp_shares) {
     require_auth(provider);
+    eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM permanently retired after migration to eosio.rex; use eosio.rex");
+    eosio::check(provider != "eosio.null"_n, "cannot remove permanently locked eosio.null LP shares");
     eosio::check(lp_shares > 0LL, "lp_shares must be positive");
 
     config_singleton cfg_tbl(get_self(), get_self().value);
@@ -7675,7 +8365,7 @@ void qrandom_paradice_contract::remammliq(eosio::name provider, int64_t lp_share
 
     ammstate_singleton amm_tbl(get_self(), get_self().value);
     auto amm = amm_tbl.get_or_default(amm_state_row{});
-    eosio::check(amm.initialized && amm.total_lp_shares >= lp_shares, "AMM LP shares exceed supply");
+    eosio::check(amm.initialized && amm.total_lp_shares > lp_shares, "AMM LP shares exceed withdrawable supply");
     update_amm_twap(amm, now_sec());
 
     ammlps_table lps(get_self(), get_self().value);
@@ -7684,8 +8374,8 @@ void qrandom_paradice_contract::remammliq(eosio::name provider, int64_t lp_share
 
     const int64_t rem_shares = amm.total_lp_shares - lp_shares;
     eosio::check(
-        rem_shares == 0LL || rem_shares >= 1000LL,
-        "remaining AMM LP shares must be 0 or >= 1000 minimum liquidity"
+        rem_shares >= MIN_DEAD_LP_SHARES,
+        "remaining AMM LP shares must stay >= 1000 minimum dead liquidity"
     );
 
     const int64_t out_qrc = (rem_shares == 0LL)
@@ -7756,6 +8446,7 @@ void qrandom_paradice_contract::reconcileamm(eosio::name caller, eosio::name tar
 
 void qrandom_paradice_contract::migrateamm(eosio::name caller, eosio::name rex_account) {
     require_auth(caller);
+    eosio::check(!is_local_amm_migrated(), "local qrandom.para AMM has already been migrated to eosio.rex");
     config_singleton cfg_tbl(get_self(), get_self().value);
     eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
     const auto cfg = cfg_tbl.get();
@@ -7764,25 +8455,34 @@ void qrandom_paradice_contract::migrateamm(eosio::name caller, eosio::name rex_a
         "migrateamm requires admin_account or contract authority"
     );
     eosio::check(
-        rex_account != eosio::name{} && rex_account != get_self() && eosio::is_account(rex_account),
-        "migrateamm rex_account does not exist"
+        rex_account == "eosio.rex"_n && rex_account != get_self() && eosio::is_account(rex_account),
+        "migrateamm rex_account must be canonical eosio.rex"
     );
 
     ammstate_singleton amm_tbl(get_self(), get_self().value);
     auto amm = amm_tbl.get_or_default(amm_state_row{});
     eosio::check(amm.initialized && amm.qrc_reserve > 0LL && amm.spax_reserve > 0LL, "local AMM has no live reserves to migrate");
 
+    ammlps_table lps(get_self(), get_self().value);
+    for (auto it = lps.begin(); it != lps.end(); ++it) {
+        eosio::check(
+            it->provider == caller || it->provider == "eosio.null"_n,
+            "migrateamm blocked: non-caller/non-null ammlps provider row exists"
+        );
+    }
+
     const int64_t move_qrc  = amm.qrc_reserve;
     const int64_t move_spax = amm.spax_reserve;
 
-    // CEI: zero local AMM reserves & LP rows BEFORE transferring reserves to eosio.rex
+    // CEI: permanently latch ammmig.amm_migrated = true and zero local AMM reserves & LP rows BEFORE transferring reserves to eosio.rex
+    ammmig_singleton mig_tbl(get_self(), get_self().value);
+    mig_tbl.set(amm_migration_row{true, rex_account, now_sec()}, get_self());
     amm.initialized     = false;
     amm.qrc_reserve     = 0LL;
     amm.spax_reserve    = 0LL;
     amm.total_lp_shares = 0LL;
     amm_tbl.set(amm, get_self());
 
-    ammlps_table lps(get_self(), get_self().value);
     for (auto it = lps.begin(); it != lps.end(); ) {
         it = lps.erase(it);
     }
@@ -7799,6 +8499,36 @@ void qrandom_paradice_contract::migrateamm(eosio::name caller, eosio::name rex_a
         "transfer"_n,
         std::make_tuple(get_self(), rex_account, eosio::asset(move_spax, SPAX_SYMBOL), std::string("amm_seed"))
     ).send();
+}
+
+void qrandom_paradice_contract::latchammmig(eosio::name caller) {
+    require_auth(caller);
+    config_singleton cfg_tbl(get_self(), get_self().value);
+    eosio::check(cfg_tbl.exists(), "qrandom_paradice not initialized");
+    const auto cfg = cfg_tbl.get();
+    eosio::check(
+        caller == cfg.admin_account || caller == get_self(),
+        "latchammmig requires admin_account or contract authority"
+    );
+
+    ammstate_singleton amm_tbl(get_self(), get_self().value);
+    const auto amm = amm_tbl.get_or_default(amm_state_row{});
+    eosio::check(
+        !amm.initialized && amm.qrc_reserve == 0LL && amm.spax_reserve == 0LL && amm.total_lp_shares == 0LL,
+        "cannot latchammmig while local AMM holds unmigrated reserves; run migrateamm first"
+    );
+
+    ammmig_singleton mig_tbl(get_self(), get_self().value);
+    if (mig_tbl.exists() && mig_tbl.get().amm_migrated) {
+        return; // Idempotent when already permanently latched
+    }
+    bool rex_live = false;
+    if (eosio::is_account("eosio.rex"_n)) {
+        external::rex_amm_state_singleton rex_amm("eosio.rex"_n, "eosio.rex"_n.value);
+        rex_live = rex_amm.exists() && rex_amm.get().initialized;
+    }
+    eosio::check(rex_live, "latchammmig requires canonical eosio.rex::ammstate to be initialized");
+    mig_tbl.set(amm_migration_row{true, "eosio.rex"_n, now_sec()}, get_self());
 }
 
 void qrandom_paradice_contract::setbpcomm(eosio::name bp_account, uint16_t commission_bps) {
@@ -7917,6 +8647,13 @@ void qrandom_paradice_contract::setbppoolcfg(
             row.max_external_spax_units = max_external_spax_units;
         });
     }
+    auto bp_chk = bpst.find(bp_account.value);
+    eosio::check(
+        bp_chk != bpst.end() &&
+        bp_chk->total_staked_spax >= 0LL &&
+        bp_chk->total_staked_spax <= SPAX_SUPPLY_CEILING_UNITS,
+        "BP total_staked_spax out of bounds"
+    );
 }
 
 void qrandom_paradice_contract::applybpcomm(eosio::name caller, eosio::name bp_account) {
@@ -8026,6 +8763,12 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
         spax_units > 0LL && sd_it != sdivs.end() && sd_it->staked_spax >= spax_units,
         "insufficient BP staked SPAX"
     );
+    eosio::check(
+        bp_it->total_staked_spax >= 0LL &&
+        bp_it->total_staked_spax >= sd_it->staked_spax &&
+        bp_it->total_staked_spax >= spax_units,
+        "BP total_staked_spax underflow"
+    );
     if (self_bp_approved || self_bp_slashed) {
         external::eosio_valgate_singleton vg_sgt("eosio"_n, "eosio"_n.value);
         const auto vg = vg_sgt.get_or_default(external::eosio_valgate_view{});
@@ -8043,11 +8786,13 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
         "BP unbonding_spax overflow"
     );
 
-    bool zero_active_stake = false;
-    bool erase_sdiv        = false;
+    bool    zero_active_stake = false;
+    bool    erase_sdiv        = false;
+    int64_t rem_sd_staked     = 0LL;
     sdivs.modify(sd_it, eosio::same_payer, [&](auto& row) {
         settle_bp_staker_dividends(*bp_it, row);
         row.staked_spax  -= spax_units;
+        rem_sd_staked     = row.staked_spax;
         zero_active_stake = (row.staked_spax == 0LL);
         erase_sdiv        = (row.staked_spax == 0LL && row.unclaimed_qrc == 0LL && row.unclaimed_spax == 0LL);
     });
@@ -8059,9 +8804,15 @@ void qrandom_paradice_contract::unstakebp(eosio::name staker, eosio::name bp_acc
     if (erase_sdiv) {
         sdivs.erase(sd_it);
     }
+    int64_t rem_bp_total = 0LL;
     bpst.modify(bp_it, eosio::same_payer, [&](auto& row) {
         row.total_staked_spax -= spax_units;
+        rem_bp_total           = row.total_staked_spax;
     });
+    eosio::check(
+        rem_sd_staked >= 0LL && rem_bp_total >= rem_sd_staked && rem_bp_total <= SPAX_SUPPLY_CEILING_UNITS,
+        "BP unstake O(1) incremental aggregate invariant violated"
+    );
 
     const eosio::time_point_sec unlock_tp(now.sec_since_epoch() + MIN_VAULT_UNBOND_SEC);
     if (ub_it == unbonds.end()) {

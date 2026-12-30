@@ -61,12 +61,13 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
    PYTHONPATH=. python3 -m infra.qrn_engine.guardian_ack_service --config config.json
    ```
    *(Auto-discovers `./lib/libquantelope_core-x86_64.so` or `./lib/libquantelope_core-aarch64.so` on Raspberry Pi automatically; set `QUANTELOPE_CORE_LIB` only if overriding with a custom build.)*
+   - **Ordered `rpc_url` failover & background failback:** `"rpc_url"` accepts a single URL or an ordered priority list (e.g. `["http://localhost:8888", "https://rpc-testnet.sp8de.com"]`). Because `quanteloped` rejects IP-literal `Host` headers (`http://127.0.0.1:8888`) with `HTTP 400 Disallowed HTTP HOST header`, always match a hostname `http-alias` such as `http://localhost:8888`. After any failover, `RpcEndpointPool` probes preferred endpoints off the read/push path every `rpc_failback_interval_sec` (`20.0 s` default) and fails back after `rpc_failback_required_ok` (`3` default) consecutive fresh-head (`<= 30.0 s` lag) `get_info` responses.
 
 ## Live Per-Ticket `(n = 5, t = 3)` `La Fortuna` Committee Selection (`Issue #12`)
 
-Live `qrandom.para` (`code_hash = 6566baa0…`) selects a deterministic `n = 5` guardian
-committee per ticket via `SP8DE_GUARD_COMM_V1` (`t = 3` recovery threshold,
-`max_per_operator_group = 2 < t`), recording each ticket's committee in
+Live `qrandom.para` (`code_hash = 7c6978f1…`) selects a deterministic `n = 5` guardian
+committee per ticket via `SP8DE_GUARD_COMM_V2` (`committkt5` + `committee_hash`, `t = 3` recovery threshold,
+`exclude_own_group = true`, `max_per_operator_group = 2 < t`), recording each ticket's committee in
 `qrandom.para::tktcommittee` and auto-excluding unresponsive guardians after `3` consecutive
 missed `30 s` ack windows (`qrandom.para::guardhb(yourguard111)` clears exclusion immediately
 on recovery).

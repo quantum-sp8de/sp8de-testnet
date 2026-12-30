@@ -386,6 +386,26 @@ void reset_chain_state() {
         fht.erase(fht.begin());
     }
 
+    prodsch_hash_table psht(sys, sys.value);
+    while (psht.begin() != psht.end()) {
+        psht.erase(psht.begin());
+    }
+
+    inbound_del_table ibt(sys, sys.value);
+    while (ibt.begin() != ibt.end()) {
+        ibt.erase(ibt.begin());
+    }
+
+    external::rex_loans_view_table rlt("eosio.rex"_n, "eosio.rex"_n.value);
+    while (rlt.begin() != rlt.end()) {
+        rlt.erase(rlt.begin());
+    }
+
+    external::qrandom_bpstakers_view_table bpst("qrandom.para"_n, "qrandom.para"_n.value);
+    while (bpst.begin() != bpst.end()) {
+        bpst.erase(bpst.begin());
+    }
+
     valgate_singleton vg_sgt(sys, sys.value);
     if (vg_sgt.exists()) {
         vg_sgt.remove();
@@ -1467,10 +1487,22 @@ void test_bp_stake_election_vote_weight_and_syncbpvotes() {
         r.bp_account        = ext2;
         r.total_staked_spax = 250000000LL; // 25,000.0000 SPAX external bp_stake
     });
+    external::qrandom_stakerdivs_view_table sdivs_ext2(qrp_acct, ext2.value);
+    while (sdivs_ext2.begin() != sdivs_ext2.end()) sdivs_ext2.erase(sdivs_ext2.begin());
+    sdivs_ext2.emplace(qrp_acct, [&](auto& r) {
+        r.staker      = "staker111111"_n;
+        r.staked_spax = 250000000LL;
+    });
     // Giving huge external bp_stake to under-bonded ext3 MUST NOT bypass valgate 100k own-bond floor!
     bpst.emplace(qrp_acct, [&](auto& r) {
         r.bp_account        = ext3;
         r.total_staked_spax = 9000000000LL; // 900,000.0000 SPAX external bp_stake, but only 50 SPAX own bond
+    });
+    external::qrandom_stakerdivs_view_table sdivs_ext3(qrp_acct, ext3.value);
+    while (sdivs_ext3.begin() != sdivs_ext3.end()) sdivs_ext3.erase(sdivs_ext3.begin());
+    sdivs_ext3.emplace(qrp_acct, [&](auto& r) {
+        r.staker      = "whale1111111"_n;
+        r.staked_spax = 9000000000LL;
     });
 
     // Missing caller auth on syncbpvotes MUST revert
@@ -1479,9 +1511,33 @@ void test_bp_stake_election_vote_weight_and_syncbpvotes() {
         sys_c.syncbpvotes(qrp_acct);
     }), "[#16] syncbpvotes without caller auth must revert");
 
+    // Unauthorized random caller (even with its own auth!) MUST revert on syncbpvotes
+    const eosio::name grief_caller = "zerosybil111"_n;
+    eosio::test_env::set_auth(grief_caller);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.syncbpvotes(grief_caller);
+    }, "syncbpvotes restricted"), "[W2-P0] unauthorized syncbpvotes caller must revert");
+
     // Authorized syncbpvotes rotates ext2 ahead of ext1 inside epace.group while keeping under-bonded ext3 out!
+    const size_t sched_pushes_before = eosio::test_intrinsics_state::pushed_producer_schedules().size();
+    eosio::test_env::clear_auth();
     eosio::test_env::set_auth(qrp_acct);
     sys_c.syncbpvotes(qrp_acct);
+    eosio::check(
+        eosio::test_intrinsics_state::pushed_producer_schedules().size() == sched_pushes_before + 1U,
+        "[W2-P0] genuine candidate set change must push producer schedule once"
+    );
+
+    // Repeated syncbpvotes (by qrandom.para and spade.admin) with unchanged candidate set MUST NOT resubmit schedule!
+    sys_c.syncbpvotes(qrp_acct);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth("spade.admin"_n);
+    sys_c.syncbpvotes("spade.admin"_n);
+    eosio::check(
+        eosio::test_intrinsics_state::pushed_producer_schedules().size() == sched_pushes_before + 1U,
+        "[W2-P0] repeated syncbpvotes with unchanged candidate set must not invoke env_set_proposed_producers_ex"
+    );
+
     {
         const auto sched = eosio::unpack<std::vector<wire_producer_authority>>(
             eosio::test_intrinsics_state::pushed_producer_schedules().back()
@@ -1496,6 +1552,402 @@ void test_bp_stake_election_vote_weight_and_syncbpvotes() {
         }
         eosio::check(!saw_ext1 && saw_ext2 && !saw_ext3 && sched.size() == 4U,
                      "[#16] bp_stake must count 1:1 toward producer election without bypassing valgate own-bond floor");
+    }
+
+    // Corrupted negative or aggregate-mismatched bpstakers row on ext2 MUST be ignored safely (never cast negative int64 to uint64),
+    // rotating clean ext1 back ahead of corrupted ext2!
+    auto ext2_bp_it = bpst.find(ext2.value);
+    bpst.modify(ext2_bp_it, eosio::same_payer, [&](auto& r) {
+        r.total_staked_spax = -500LL; // negative corruption attempt!
+    });
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(qrp_acct);
+    sys_c.syncbpvotes(qrp_acct);
+    {
+        const auto sched = eosio::unpack<std::vector<wire_producer_authority>>(
+            eosio::test_intrinsics_state::pushed_producer_schedules().back()
+        );
+        bool saw_ext1 = false;
+        bool saw_ext2 = false;
+        for (const auto& pa : sched) {
+            if (pa.producer_name == ext1) saw_ext1 = true;
+            if (pa.producer_name == ext2) saw_ext2 = true;
+        }
+        eosio::check(saw_ext1 && !saw_ext2,
+                     "[W2-P1] negative bpstakers row must be clamped to 0 (never cast to huge uint64_t)");
+    }
+
+    // Aggregate mismatch (bpstakers = 500,000,000 vs stakerdivs = 250,000,000) MUST also be rejected/clamped to 0!
+    bpst.modify(ext2_bp_it, eosio::same_payer, [&](auto& r) {
+        r.total_staked_spax = 500000000LL;
+    });
+    sys_c.syncbpvotes(qrp_acct);
+    eosio::check(
+        eosio::test_intrinsics_state::pushed_producer_schedules().size() == sched_pushes_before + 2U,
+        "[W2-P1] mismatched bpstakers != sum(stakerdivs) must be ignored and not trigger false promotion"
+    );
+
+    // Wave-2.1 Consensus Guards:
+    // (a) Positive raw_spax > 0 with EMPTY stakerdivs MUST be ignored (0 pool contribution)!
+    while (sdivs_ext2.begin() != sdivs_ext2.end()) sdivs_ext2.erase(sdivs_ext2.begin());
+    bpst.modify(ext2_bp_it, eosio::same_payer, [&](auto& r) {
+        r.total_staked_spax = 250000000LL;
+    });
+    sys_c.syncbpvotes(qrp_acct);
+    eosio::check(
+        eosio::test_intrinsics_state::pushed_producer_schedules().size() == sched_pushes_before + 2U,
+        "[W2.1-CONS] positive bpstakers.total_staked_spax with empty stakerdivs must be ignored"
+    );
+
+    // (b) 257 stakerdivs rows (> 256 consensus scan cap) even with matching sum MUST be conservatively refused,
+    //     whereas 256 matching rows MUST succeed!
+    int64_t sum_257 = 0LL;
+    for (uint64_t idx = 1ULL; idx <= 257ULL; ++idx) {
+        // Construct unique valid uint64 account keys (idx << 4) outside ext2's own key
+        sdivs_ext2.emplace(qrp_acct, [&](auto& r) {
+            r.staker      = eosio::name(idx);
+            r.staked_spax = 10000LL;
+        });
+        sum_257 += 10000LL;
+    }
+    bpst.modify(ext2_bp_it, eosio::same_payer, [&](auto& r) {
+        r.total_staked_spax = sum_257;
+    });
+    sys_c.syncbpvotes(qrp_acct);
+    eosio::check(
+        eosio::test_intrinsics_state::pushed_producer_schedules().size() == sched_pushes_before + 2U,
+        "[W2.1-CONS] >256 stakerdivs rows must conservatively refuse unverified pool contribution"
+    );
+
+    // Erase the 257th row -> exact 256 matching rows MUST promote ext2 again!
+    auto last_257 = sdivs_ext2.find(257ULL);
+    sdivs_ext2.erase(last_257);
+    bpst.modify(ext2_bp_it, eosio::same_payer, [&](auto& r) {
+        r.total_staked_spax = sum_257 - 10000LL;
+    });
+    sys_c.syncbpvotes(qrp_acct);
+    eosio::check(
+        eosio::test_intrinsics_state::pushed_producer_schedules().size() == sched_pushes_before + 3U,
+        "[W2.1-CONS] exact 256 matching stakerdivs rows must count toward producer election"
+    );
+}
+
+void test_high2_rexrentres_unlimited_guard_and_setunlimited() {
+    reset_chain_state();
+    const eosio::name sys_acct   = "eosio"_n;
+    const eosio::name rex_acct   = "eosio.rex"_n;
+    const eosio::name unlim_acct = "pqfast111111"_n;
+    const eosio::name part_net   = "partnet11111"_n;
+    const eosio::name part_cpu   = "partcpu11111"_n;
+    const eosio::name bricked    = "bricked11111"_n;
+    const eosio::name staked     = "staked111111"_n;
+
+    quantelope_system_contract sys_c(sys_acct, sys_acct);
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.init(0U, SPAX_SYMBOL);
+
+    // 1. Account with unlimited (-1, -1) resource weights: positive and negative rexrentres MUST revert and preserve -1!
+    eosio::intrinsics::env_set_resource_limits(unlim_acct.value, 131072LL, -1LL, -1LL);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(rex_acct);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.rexrentres(unlim_acct, 100000LL, 100000LL);
+    }, "unlimited-weight"), "[HIGH-2] positive rexrentres on (-1, -1) account must revert");
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.rexrentres(unlim_acct, -100000LL, -100000LL);
+    }, "unlimited-weight"), "[HIGH-2] negative rexrentres on (-1, -1) account must revert");
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(unlim_acct.value, &ram, &net, &cpu);
+        eosio::check(ram == 131072LL && net == -1LL && cpu == -1LL,
+                     "[HIGH-2] rejected rexrentres must leave (-1, -1) intact");
+    }
+
+    // 2. Partial unlimited weight (net=-1, cpu=100 or net=100, cpu=-1) MUST also revert and preserve -1!
+    eosio::intrinsics::env_set_resource_limits(part_net.value, 65536LL, -1LL, 100LL);
+    eosio::intrinsics::env_set_resource_limits(part_cpu.value, 65536LL, 100LL, -1LL);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.rexrentres(part_net, 0LL, 5000LL);
+    }, "unlimited-weight"), "[HIGH-2] rexrentres on partial (-1, 100) account must revert");
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.rexrentres(part_cpu, 5000LL, 0LL);
+    }, "unlimited-weight"), "[HIGH-2] rexrentres on partial (100, -1) account must revert");
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(part_net.value, &ram, &net, &cpu);
+        eosio::check(net == -1LL && cpu == 100LL, "[HIGH-2] partial net=-1 preserved");
+        eosio::intrinsics::env_get_resource_limits(part_cpu.value, &ram, &net, &cpu);
+        eosio::check(net == 100LL && cpu == -1LL, "[HIGH-2] partial cpu=-1 preserved");
+    }
+
+    // 3. setunlimited requires eosio (get_self()) authority
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(bricked);
+    eosio::check(expect_throws([&]() {
+        sys_c.setunlimited(bricked, true);
+    }), "[HIGH-2] setunlimited by non-eosio caller must revert");
+
+    // 4. eosio can recover a bricked (0, 0) account to (-1, -1) preserving ram_bytes
+    eosio::intrinsics::env_set_resource_limits(bricked.value, 262144LL, 0LL, 0LL);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.setunlimited(bricked, true);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(bricked.value, &ram, &net, &cpu);
+        eosio::check(ram == 262144LL && net == -1LL && cpu == -1LL,
+                     "[HIGH-2] setunlimited(true) must restore (-1, -1) preserving RAM");
+    }
+
+    // 5. setunlimited(false) restores (0, 0) when no self-delband exists, or exact delband weights when present
+    sys_c.setunlimited(bricked, false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(bricked.value, &ram, &net, &cpu);
+        eosio::check(ram == 262144LL && net == 0LL && cpu == 0LL,
+                     "[HIGH-2] setunlimited(false) without delband must set (0, 0)");
+    }
+
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(staked);
+    sys_c.delegatebw(staked, staked, eosio::asset(250000LL, SPAX_SYMBOL), eosio::asset(350000LL, SPAX_SYMBOL), false);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.setunlimited(staked, true);
+    sys_c.setunlimited(staked, false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(staked.value, &ram, &net, &cpu);
+        eosio::check(net == 250000LL && cpu == 350000LL,
+                     "[HIGH-2] setunlimited(false) must restore self-delband net/cpu weights");
+    }
+
+    // 6. Wave-2 P0-1: delegatebw HIGH-2 bypass closure across (-1,-1), (-1,pos), (pos,-1), transfer=false & transfer=true!
+    const eosio::name attacker = "griefattkr11"_n;
+    const eosio::name qrp_unlm = "qrandom.para"_n;
+    const eosio::name p_negnet = "pnegnet11111"_n;
+    const eosio::name p_negcpu = "pnegcpu11111"_n;
+    const eosio::name pqc_acct = "pqdaemon1111"_n;
+    const eosio::name sponsor  = "sponsor11111"_n;
+
+    eosio::intrinsics::env_set_resource_limits(qrp_unlm.value, 524288LL, -1LL, -1LL);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(attacker);
+    // (net=0, cpu=1), (net=1, cpu=0), (net=1, cpu=1) with transfer=false AND transfer=true
+    sys_c.delegatebw(attacker, qrp_unlm, eosio::asset(0LL, SPAX_SYMBOL), eosio::asset(1LL, SPAX_SYMBOL), false);
+    sys_c.delegatebw(attacker, qrp_unlm, eosio::asset(1LL, SPAX_SYMBOL), eosio::asset(0LL, SPAX_SYMBOL), false);
+    sys_c.delegatebw(attacker, qrp_unlm, eosio::asset(1LL, SPAX_SYMBOL), eosio::asset(1LL, SPAX_SYMBOL), false);
+    sys_c.delegatebw(attacker, qrp_unlm, eosio::asset(0LL, SPAX_SYMBOL), eosio::asset(1LL, SPAX_SYMBOL), true);
+    sys_c.delegatebw(attacker, qrp_unlm, eosio::asset(1LL, SPAX_SYMBOL), eosio::asset(0LL, SPAX_SYMBOL), true);
+    sys_c.delegatebw(attacker, qrp_unlm, eosio::asset(1LL, SPAX_SYMBOL), eosio::asset(1LL, SPAX_SYMBOL), true);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(qrp_unlm.value, &ram, &net, &cpu);
+        eosio::check(ram == 524288LL && net == -1LL && cpu == -1LL,
+                     "[W2-P0] third-party delegatebw (transfer=false/true) MUST NEVER overwrite (-1, -1)");
+    }
+    // undelegatebw must also preserve (-1, -1)
+    sys_c.undelegatebw(attacker, qrp_unlm, eosio::asset(2LL, SPAX_SYMBOL), eosio::asset(2LL, SPAX_SYMBOL));
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(qrp_unlm.value, &ram, &net, &cpu);
+        eosio::check(net == -1LL && cpu == -1LL, "[W2-P0] undelegatebw must preserve (-1, -1)");
+    }
+
+    // Partial (-1, positive) and (positive, -1) dimensions across transfer=false and transfer=true
+    eosio::intrinsics::env_set_resource_limits(p_negnet.value, 65536LL, -1LL, 500LL);
+    eosio::intrinsics::env_set_resource_limits(p_negcpu.value, 65536LL, 700LL, -1LL);
+    sys_c.delegatebw(attacker, p_negnet, eosio::asset(100LL, SPAX_SYMBOL), eosio::asset(200LL, SPAX_SYMBOL), false);
+    sys_c.delegatebw(attacker, p_negnet, eosio::asset(50LL, SPAX_SYMBOL), eosio::asset(50LL, SPAX_SYMBOL), true);
+    sys_c.delegatebw(attacker, p_negcpu, eosio::asset(300LL, SPAX_SYMBOL), eosio::asset(400LL, SPAX_SYMBOL), false);
+    sys_c.delegatebw(attacker, p_negcpu, eosio::asset(25LL, SPAX_SYMBOL), eosio::asset(75LL, SPAX_SYMBOL), true);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(p_negnet.value, &ram, &net, &cpu);
+        eosio::check(net == -1LL && cpu == 750LL, "[W2-P0] partial (-1, pos) must keep net=-1 and add cpu");
+        eosio::intrinsics::env_get_resource_limits(p_negcpu.value, &ram, &net, &cpu);
+        eosio::check(net == 1025LL && cpu == -1LL, "[W2-P0] partial (pos, -1) must add net and keep cpu=-1");
+    }
+
+    // PQC account with (-1, -1), self-delegation + inbound non-transferred sponsor delegation -> setunlimited(false) restores FULL sum!
+    eosio::intrinsics::env_set_resource_limits(pqc_acct.value, 131072LL, -1LL, -1LL);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(pqc_acct);
+    sys_c.delegatebw(pqc_acct, pqc_acct, eosio::asset(250000LL, SPAX_SYMBOL), eosio::asset(250000LL, SPAX_SYMBOL), false);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sponsor);
+    sys_c.delegatebw(sponsor, pqc_acct, eosio::asset(50000LL, SPAX_SYMBOL), eosio::asset(100000LL, SPAX_SYMBOL), false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(pqc_acct.value, &ram, &net, &cpu);
+        eosio::check(net == -1LL && cpu == -1LL, "[W2-P0] pqc_acct stays (-1, -1) until eosio conversion");
+    }
+
+    // Active REX PowerUp loan on pqc_acct MUST block setunlimited(false) and setacctwgt!
+    external::rex_loans_view_table rlt(rex_acct, rex_acct.value);
+    rlt.emplace(rex_acct, [&](auto& l) {
+        l.loan_id         = 1ULL;
+        l.payer           = sponsor;
+        l.receiver        = pqc_acct;
+        l.cpu_weight_spax = 10000LL;
+        l.net_weight_spax = 10000LL;
+    });
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.setunlimited(pqc_acct, false);
+    }, "active REX PowerUp loans"), "[W2-P0] setunlimited(false) must reject while active rexloans exist");
+    eosio::check(expect_throws_containing([&]() {
+        sys_c.setacctwgt(pqc_acct, 300000LL, 350000LL);
+    }, "active REX PowerUp loans"), "[W2-P0] setacctwgt must reject while active rexloans exist");
+
+    // Once active loan expires/clears, setunlimited(false) restores exact self + inbound (300000, 350000) and setacctwgt works!
+    rlt.erase(rlt.begin());
+    sys_c.setunlimited(pqc_acct, false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(pqc_acct.value, &ram, &net, &cpu);
+        eosio::check(net == 300000LL && cpu == 350000LL,
+                     "[W2-P0] setunlimited(false) must restore self + inbound non-transferred delegation weights");
+    }
+    sys_c.setacctwgt(pqc_acct, 500000LL, 600000LL);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(pqc_acct.value, &ram, &net, &cpu);
+        eosio::check(net == 500000LL && cpu == 600000LL, "[W2-P0] setacctwgt must set explicit finite weights");
+    }
+
+    // 7. Wave-2.1 Legacy Pre-Wave-2 Inbound Delegation Preservation (exact live spade.admin -> eosio.rex 500/500 SPAX case):
+    //    Seed delband(spade.admin)[eosio.rex] = 500.0000 / 500.0000 SPAX and voters[spade.admin] WITHOUT inbnddel!
+    const eosio::name admin_leg = "spade.admin"_n;
+    {
+        del_bandwidth_table del_adm(sys_acct, admin_leg.value);
+        del_adm.emplace(admin_leg, [&](auto& r) {
+            r.from       = admin_leg;
+            r.to         = rex_acct;
+            r.net_weight = eosio::asset(5000000LL, SPAX_SYMBOL);
+            r.cpu_weight = eosio::asset(5000000LL, SPAX_SYMBOL);
+        });
+        voters_table voters(sys_acct, sys_acct.value);
+        voters.emplace(admin_leg, [&](auto& v) {
+            v.owner  = admin_leg;
+            v.staked = 10000000LL;
+        });
+        eosio::intrinsics::env_set_resource_limits(rex_acct.value, 4194304LL, 5000000LL, 5000000LL);
+    }
+    // Temporary setunlimited(true) (even called twice idempotently) followed by setunlimited(false) MUST restore 500/500 SPAX!
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.setunlimited(rex_acct, true);
+    sys_c.setunlimited(rex_acct, true); // idempotent repeat must NOT wipe unlimsnap!
+    sys_c.setunlimited(rex_acct, false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(rex_acct.value, &ram, &net, &cpu);
+        eosio::check(
+            ram == 4194304LL && net == 5000000LL && cpu == 5000000LL,
+            "[W2.1-MED] setunlimited(false) must preserve pre-Wave-2 spade.admin -> eosio.rex 500/500 SPAX inbound delegation"
+        );
+    }
+    // Partial undelegatebw while unlimited adjusts unlimsnap cleanly, and syncinbnd backfills inbnddel without double-counting!
+    sys_c.setunlimited(rex_acct, true);
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(admin_leg);
+    sys_c.undelegatebw(admin_leg, rex_acct, eosio::asset(2000000LL, SPAX_SYMBOL), eosio::asset(1000000LL, SPAX_SYMBOL));
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.syncinbnd(rex_acct, {admin_leg});
+    sys_c.setunlimited(rex_acct, false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(rex_acct.value, &ram, &net, &cpu);
+        inbound_del_table inb(sys_acct, sys_acct.value);
+        eosio::check(
+            net == 3000000LL && cpu == 4000000LL &&
+            inb.get(rex_acct.value).net_weight == 3000000LL &&
+            inb.get(rex_acct.value).cpu_weight == 4000000LL,
+            "[W2.1-MED] partial undelegatebw + syncinbnd + setunlimited(false) must restore exact 300/400 SPAX without double-counting"
+        );
+    }
+
+    // 8. Wave-2.2 Additive & Idempotent syncinbnd When New Inbound Delegations Precede Legacy Backfill:
+    //    Seed a legacy pre-Wave-2 delegation delband(admin_leg)[leg_target] = 500/500 SPAX WITHOUT inbnddel/inbndsrc,
+    //    then have a new post-Wave-2 delegator (`sponsor`) delegate 800/900 SPAX (> legacy 500/500!) BEFORE syncinbnd runs.
+    //    syncinbnd(leg_target, {admin_leg}) MUST add +500/+500 -> 1300/1400 SPAX (never undercount to max(500, 800) = 800!),
+    //    and repeating syncinbnd(leg_target, {admin_leg, sponsor}) MUST remain 100% idempotent at 1300/1400 SPAX!
+    const eosio::name leg_target = "legrextarget"_n;
+    {
+        del_bandwidth_table del_adm(sys_acct, admin_leg.value);
+        del_adm.emplace(admin_leg, [&](auto& r) {
+            r.from       = admin_leg;
+            r.to         = leg_target;
+            r.net_weight = eosio::asset(5000000LL, SPAX_SYMBOL);
+            r.cpu_weight = eosio::asset(5000000LL, SPAX_SYMBOL);
+        });
+        voters_table voters(sys_acct, sys_acct.value);
+        auto vit_adm = voters.find(admin_leg.value);
+        voters.modify(vit_adm, eosio::same_payer, [&](auto& v) { v.staked += 10000000LL; });
+        eosio::intrinsics::env_set_resource_limits(leg_target.value, 2097152LL, 5000000LL, 5000000LL);
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sponsor);
+    sys_c.delegatebw(sponsor, leg_target, eosio::asset(8000000LL, SPAX_SYMBOL), eosio::asset(9000000LL, SPAX_SYMBOL), false);
+    {
+        inbound_del_table inb(sys_acct, sys_acct.value);
+        inbound_src_table src(sys_acct, leg_target.value);
+        eosio::check(
+            inb.get(leg_target.value).net_weight == 8000000LL &&
+            inb.get(leg_target.value).cpu_weight == 9000000LL &&
+            src.get(sponsor.value).net_weight == 8000000LL &&
+            src.find(admin_leg.value) == src.end(),
+            "[W2.2-SYNC] pre-backfill new delegation must record inbnddel and inbndsrc[sponsor] only"
+        );
+    }
+    eosio::test_env::clear_auth();
+    eosio::test_env::set_auth(sys_acct);
+    sys_c.syncinbnd(leg_target, {admin_leg});
+    sys_c.syncinbnd(leg_target, {admin_leg, sponsor}); // idempotent repeat across both legacy & new delegators!
+    sys_c.setunlimited(leg_target, true);
+    sys_c.setunlimited(leg_target, false);
+    {
+        int64_t ram = 0, net = 0, cpu = 0;
+        eosio::intrinsics::env_get_resource_limits(leg_target.value, &ram, &net, &cpu);
+        inbound_del_table inb(sys_acct, sys_acct.value);
+        inbound_src_table src(sys_acct, leg_target.value);
+        eosio::check(
+            net == 13000000LL && cpu == 14000000LL &&
+            inb.get(leg_target.value).net_weight == 13000000LL &&
+            inb.get(leg_target.value).cpu_weight == 14000000LL &&
+            src.get(admin_leg.value).net_weight == 5000000LL &&
+            src.get(sponsor.value).net_weight == 8000000LL,
+            "[W2.2-SYNC] syncinbnd after new delegation must add legacy + new (1300/1400 SPAX), never max(legacy, new)"
+        );
+    }
+
+    // 9. Wave-2.3 Strict Check-Effects in syncinbnd: if aggregate inbnddel check fails, ZERO phantom inbndsrc rows are written!
+    const eosio::name chk_target = "chkfxtarget1"_n;
+    {
+        del_bandwidth_table del_adm(sys_acct, admin_leg.value);
+        del_adm.emplace(admin_leg, [&](auto& r) {
+            r.from       = admin_leg;
+            r.to         = chk_target;
+            r.net_weight = eosio::asset(10000LL, SPAX_SYMBOL);
+            r.cpu_weight = eosio::asset(10000LL, SPAX_SYMBOL);
+        });
+        inbound_del_table inb(sys_acct, sys_acct.value);
+        inb.emplace(sys_acct, [&](auto& r) {
+            r.receiver   = chk_target;
+            r.net_weight = -5LL; // corrupt negative aggregate triggers check AFTER per-delegator loop!
+            r.cpu_weight = 0LL;
+        });
+        eosio::check(expect_throws_containing([&]() {
+            sys_c.syncinbnd(chk_target, {admin_leg});
+        }, "corrupt negative inbnddel"), "[W2.3-CEI] syncinbnd must reject corrupt negative inbnddel");
+        inbound_src_table src_chk(sys_acct, chk_target.value);
+        eosio::check(
+            src_chk.find(admin_leg.value) == src_chk.end(),
+            "[W2.3-CEI] syncinbnd must not mutate inbndsrc before aggregate checks pass"
+        );
     }
 }
 
@@ -1528,6 +1980,8 @@ int main() {
     std::cout << "[PASS] test_rexrentres_auth_vote_isolation_and_20pct_ramfee_routing\n";
     test_bp_stake_election_vote_weight_and_syncbpvotes();
     std::cout << "[PASS] test_bp_stake_election_vote_weight_and_syncbpvotes\n";
-    std::cout << "ALL 13 quantelope_system HOST TESTS PASSED.\n";
+    test_high2_rexrentres_unlimited_guard_and_setunlimited();
+    std::cout << "[PASS] test_high2_rexrentres_unlimited_guard_and_setunlimited\n";
+    std::cout << "ALL 14 quantelope_system HOST TESTS PASSED.\n";
     return 0;
 }

@@ -2884,6 +2884,47 @@
     {"name": "staker", "type": "name"},
     {"name": "bp_account", "type": "name"}
    ]
+  },
+  {
+   "name": "amm_migration_row",
+   "base": "",
+   "fields": [
+    {"name": "amm_migrated", "type": "bool"},
+    {"name": "rex_account", "type": "name"},
+    {"name": "migrated_at", "type": "time_point_sec"}
+   ]
+  },
+  {
+   "name": "auditbpstake",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "bp_account", "type": "name"}
+   ]
+  },
+  {
+   "name": "auditsolv",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"}
+   ]
+  },
+  {
+   "name": "backfillcred",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"},
+    {"name": "owner", "type": "name"},
+    {"name": "backed_qrc_units", "type": "int64"},
+    {"name": "backed_spax_units", "type": "int64"}
+   ]
+  },
+  {
+   "name": "latchammmig",
+   "base": "",
+   "fields": [
+    {"name": "caller", "type": "name"}
+   ]
   }
  ],
  "actions": [
@@ -3203,7 +3244,11 @@
   {"name": "migrateamm", "type": "migrateamm", "ricardian_contract": ""},
   {"name": "setbppoolcfg", "type": "setbppoolcfg", "ricardian_contract": ""},
   {"name": "applybpcomm", "type": "applybpcomm", "ricardian_contract": ""},
-  {"name": "claimbpunbnd", "type": "claimbpunbnd", "ricardian_contract": ""}
+  {"name": "claimbpunbnd", "type": "claimbpunbnd", "ricardian_contract": ""},
+  {"name": "auditbpstake", "type": "auditbpstake", "ricardian_contract": ""},
+  {"name": "auditsolv", "type": "auditsolv", "ricardian_contract": ""},
+  {"name": "backfillcred", "type": "backfillcred", "ricardian_contract": ""},
+  {"name": "latchammmig", "type": "latchammmig", "ricardian_contract": ""}
  ],
  "tables": [
   {
@@ -3390,7 +3435,8 @@
   {"name": "guardmeta", "index_type": "i64", "key_names": [], "key_types": [], "type": "guardian_meta_row"},
   {"name": "tktcommittee", "index_type": "i64", "key_names": [], "key_types": [], "type": "ticket_committee_row"},
   {"name": "bppoolcfg", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_pool_cfg_row"},
-  {"name": "bpunbonds", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_unbond_row"}
+  {"name": "bpunbonds", "index_type": "i64", "key_names": [], "key_types": [], "type": "bp_unbond_row"},
+  {"name": "ammmig", "index_type": "i64", "key_names": [], "key_types": [], "type": "amm_migration_row"}
  ],
  "ricardian_clauses": [],
  "error_messages": [],

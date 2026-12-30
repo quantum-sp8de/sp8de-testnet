@@ -9,6 +9,21 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ---
 
+## Wave-2.3 REX, System, Solvency & `RpcEndpointPool` Failback Bundle — **LIVE Since `2026-12-30` (`LIB = 2,190,946`)**
+
+> **Status:** **DEPLOYED.** Live on-chain `eosio` (`e927963baf905797d5abd29ac2646a1fd9fb0ef5f88789b70a5489a95d2ba6ad`, `31` actions / `12` tables), `eosio.rex` (`5406ab9d7a8dcd261094c819b84aa2886ebaad6f9c8c7c005fdb9a3b07bfe6a3`, `17` actions / `8` tables), and `qrandom.para` (`7c6978f1c64ddb2fe554a3335cac17b21022f7cb1d1a01bbf2024f2052e965ea`, `97` actions / `54` tables), plus `generator-packet` & `guardian-packet` `RpcEndpointPool` primary failback (`#12`).
+
+1. **`RpcEndpointPool` Background Primary Failback, `HTTP 400` Host-Header Failover & Startup Preflight (`generator-packet` & `guardian-packet`, `#12`):**
+   - Adds non-blocking background primary failback probing (`rpc_failback_interval_sec = 20.0`, `rpc_failback_required_ok = 3`, `rpc_failback_max_head_lag_sec = 30.0`, `rpc_failback_probe_timeout_sec = 3.0`) off the read/push path so daemons using `"rpc_url": ["http://localhost:8888", "https://rpc-testnet.sp8de.com"]` automatically return to the preferred local endpoint after transient restarts or tunnel reconnects.
+   - Classifies `HTTP 400 Disallowed HTTP HOST header` as an endpoint/infrastructure failure (`is_infra_rpc_failure -> True`) so an IP-literal/mis-aliased endpoint fails over instead of stalling reveals, and probes all configured `rpc_url` entries via `preflight_endpoints()` at startup.
+2. **Quantelope System (`eosio`) Resource-Limit, Consensus Cross-Check & Schedule Hardening (`contracts/quantelope_system/`):**
+   - Preserves `-1` unlimited CPU/NET dimensions across ordinary `delegatebw`/`undelegatebw` and `rexrentres`, tracks additive/idempotent inbound delegations via `inbnddel` + `inbndsrc` + `unlimsnap` (`syncinbnd`, `setacctwgt`), restricts `syncbpvotes` to authorized callers with `prodschhash` schedule-digest idempotence, and cross-checks `<= 256`-staker `qrandom.para::stakerdivs` sums inside `get_effective_producer_votes`.
+3. **Quantelope REX (`eosio.rex`) & `qrandom.para` Custody, Slippage, TWAP & `1e12` Ceiling-Dust Hardening (`contracts/quantelope_rex/`, `contracts/qrandom_paradice/`):**
+   - Blocks third-party `rex_stake` maturity-reset griefing (`MIN_MATURITY_SEC = 3600`), scales PowerUp fees & minimum floors by `rental_period_sec / 86400`, keeps user exits open while paused, adds 4-part `refillqrc:<beneficiary>:<min_qrc_out>:<min_credits>` slippage/credit protection and `sampletwap` (`300 s` spacing, `<= 25%` blend cap) + `+/- 15%` step-capped `resolve_price_units`.
+   - Adds permanent `latchammmig` (`ammmig`), `1e12` ceiling-reserved dividend dust (`0` double-counting across non-divisible vaults/pools), `solvency_topup`, multi-row custody-checked `backfillcred`, and governed-admin/verifier on-chain audits (`eosio.rex::auditrex`, `qrandom.para::auditbpstake`, `qrandom.para::auditsolv`).
+
+---
+
 ## `#16` BP Election Weight, Default-Closed Pool Consent & `96 h` Commission Timelock Bundle — **LIVE Since `2026-12-29` (`LIB = 2,096,901`)**
 
 > **Status:** **DEPLOYED.** Live on-chain `eosio` (`0f9f4c8726834e4ff7f9e56e7c0b42cd15d61657552fed4594b7a8e4b7e55de6`, `28` actions / `7` tables, `tx f059d8a4ab00043cdb2a21028fe6c4d7029cda0d6aca60f02da87aa90fd9faed`) and `qrandom.para` (`d9b92fd982713eb5ec815e0465ad05c19c16050a36dfc0b0255e8e4ebc45c9d0`, `93` actions / `53` tables, `tx 428b711f7a388fd9ecc948763fa1d0dd1df999be141fa42945154158fb9f6428`).
@@ -53,14 +68,14 @@ Each SP8DE-compiled contract below builds deterministically from `contracts/` vi
 
 ---
 
-## 0. Current Live `15/15` Contract Release (`2026-12-29` `#16` BP Election/Pool/Commission Hardening + Quantelope REX)
+## 0. Current Live `15/15` Contract Release (`2026-12-30` Wave-2.3 REX/System/Solvency Hardening + `#16` BP Election/Pool/Commission)
 
 | On-Chain Account | Source Tree (`contracts/`) | ABI (`act / tbl`) | Live `code_hash` (`/v1/chain/get_code_hash`) |
 |---|---|---|---|
-| `eosio` | `contracts/quantelope_system/` | `28 / 7` | `0f9f4c8726834e4ff7f9e56e7c0b42cd15d61657552fed4594b7a8e4b7e55de6` |
-| `eosio.rex` | `contracts/quantelope_rex/` | `13 / 8` | `952ee5624c20b36abfb5949f2b0338b5aff0f277ff64801ab8fbe56352395986` |
+| `eosio` | `contracts/quantelope_system/` | `31 / 12` | `e927963baf905797d5abd29ac2646a1fd9fb0ef5f88789b70a5489a95d2ba6ad` |
+| `eosio.rex` | `contracts/quantelope_rex/` | `17 / 8` | `5406ab9d7a8dcd261094c819b84aa2886ebaad6f9c8c7c005fdb9a3b07bfe6a3` |
 | `eosio.token` | *(stock Antelope reference token: `4,SPAX` / `4,QRC`)* | `6 / 2` | `1131248e7654a98bd27c7deb2ea0fdbf85dd65e663730784cc32708d6869ddcb` |
-| `qrandom.para` | `contracts/qrandom_paradice/` | `93 / 53` | `d9b92fd982713eb5ec815e0465ad05c19c16050a36dfc0b0255e8e4ebc45c9d0` |
+| `qrandom.para` | `contracts/qrandom_paradice/` | `97 / 54` | `7c6978f1c64ddb2fe554a3335cac17b21022f7cb1d1a01bbf2024f2052e965ea` |
 | `paradice.app` | `contracts/paradice/` | `109 / 30` | `aa3a165537df50898c987e9da20962f448fe5a005ecd63dfde558c06f8bb6a13` |
 | `spade.migr` | `contracts/spade_migr/` | `13 / 7` | `c645361f679e5747dd1890ab77cbf7731c011a1737e243bc634165ec745676de` |
 | `spade.cert` | `contracts/spade_cert/` | `19 / 7` | `9c6c5b1dde65f48b323df259ae44cda1e035f0c71eb951bdd50dc0dd36658f9d` |
