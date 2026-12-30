@@ -72,6 +72,8 @@ EPH_PK_LEN = 32
 class AckResult(enum.Enum):
     ACKED = "acked"
     ALREADY_ACKED = "already_acked"
+    CONFIRM_PENDING = "confirm_pending"
+    NO_LONGER_PENDING = "no_longer_pending"
     NOT_IN_COMMITTEE = "not_in_committee"
     DECRYPT_FAILED = "decrypt_failed"
     EXPIRED = "expired"
@@ -241,12 +243,15 @@ class _BoundedOrderedIdLRU(OrderedDict):
         super().__init__()
         self.maxlen = max(1, int(maxlen))
 
-    def add(self, key: int) -> None:
+    def __setitem__(self, key: Any, value: Any) -> None:
         k = int(key)
-        self[k] = True
+        super().__setitem__(k, value)
         self.move_to_end(k)
         while len(self) > self.maxlen:
             self.popitem(last=False)
+
+    def add(self, key: int) -> None:
+        self[int(key)] = True
 
 
 class GuardianAckService:
@@ -257,13 +262,20 @@ class GuardianAckService:
         backend: ChainBackend,
         committee_share_index_map: Optional[Dict[int, int]] = None,
         mlkem_keypair: Optional[Tuple[bytes, bytes]] = None,
+        ack_repush_grace_sec: float = 3.0,
     ) -> None:
         self.identity = identity
         self.backend = backend
         # (ek, dk) ML-KEM-768 keypair for V3 ticket decryption — None means this guardian
         # can only serve legacy V2 tickets (transitional; removed after cutover completes).
         self.mlkem_keypair = mlkem_keypair
+        self.ack_repush_grace_sec: float = max(0.0, float(ack_repush_grace_sec))
         self._acked: _BoundedOrderedIdLRU = _BoundedOrderedIdLRU(maxlen=8192)
+        # Bounded wall-clock map (`ticket_id -> time.monotonic()`) of accepted/duplicate pushes
+        # awaiting read-side confirmation on public/lagging RPC endpoints before allowing re-push.
+        self._unconfirmed_ack_at: _BoundedOrderedIdLRU = _BoundedOrderedIdLRU(maxlen=4096)
+        self._unconfirmed_ack_scheme: _BoundedOrderedIdLRU = _BoundedOrderedIdLRU(maxlen=4096)
+        self._unconfirmed_ack_committed_at: _BoundedOrderedIdLRU = _BoundedOrderedIdLRU(maxlen=4096)
         # Optional override for testing: ticket_id -> explicit share index (1-based).
         # Production always uses the validators-table ordinal position.
         self._index_override = committee_share_index_map or {}
@@ -271,6 +283,29 @@ class GuardianAckService:
         # Armed once at boot and re-armed only after a real inclusion-confirmed decrypt+ack (`AckResult.ACKED`),
         # so an online guardian with a broken ML-KEM key/decrypt cannot loop `guardhb` after re-exclusion (#12 §4).
         self._hb_armed: bool = True
+
+    def _clear_unconfirmed(self, tid: int) -> None:
+        self._unconfirmed_ack_at.pop(tid, None)
+        self._unconfirmed_ack_scheme.pop(tid, None)
+        self._unconfirmed_ack_committed_at.pop(tid, None)
+
+    def _confirm_acked_outcome(self, tid: int, committed_at: int, *, scheme_used: str = "", detail: str = "") -> AckOutcome:
+        if not scheme_used:
+            scheme_used = str(self._unconfirmed_ack_scheme.get(tid, "") or "")
+        self._clear_unconfirmed(tid)
+        self._acked.add(tid)
+        self._hb_armed = True
+        acked_at = self.backend.now_sec()
+        latency = float(acked_at - committed_at) if committed_at else -1.0
+        return AckOutcome(
+            tid,
+            AckResult.ACKED,
+            detail=detail,
+            committed_at_sec=committed_at,
+            acked_at_sec=acked_at,
+            latency_sec=latency,
+            ctx_scheme=scheme_used,
+        )
 
     def maybe_send_heartbeat(self, *, force: bool = False, check_interval_sec: float = 15.0) -> bool:
         """Clear `auto_excluded` via `qrandom.para::guardhb` once per healthy decrypt+ack lifecycle."""
@@ -321,14 +356,58 @@ class GuardianAckService:
         now = self.backend.now_sec()
 
         if tid in self._acked:
+            self._clear_unconfirmed(tid)
             return AckOutcome(tid, AckResult.ALREADY_ACKED, committed_at_sec=committed_at)
 
         acked_guardians = [str(g) for g in (ticket.get("acked_guardians") or ticket.get("guardian_acks") or [])]
         if self.identity.validator_account in acked_guardians:
+            if tid in self._unconfirmed_ack_at:
+                # First confirmed observation of an earlier pushed-but-unconfirmed ack: count ACKED once.
+                return self._confirm_acked_outcome(tid, committed_at, detail="confirmed on subsequent scan")
             self._acked.add(tid)
             return AckOutcome(tid, AckResult.ALREADY_ACKED, committed_at_sec=committed_at)
 
+        # Confirm-before-repush grace window: if we already pushed an ack for this ticket and the
+        # read endpoint lagged behind, issue a fresh targeted get_ticket(tid) read before deciding
+        # whether to confirm, expire, keep suppressing, or allow a re-push after grace expiry.
+        if tid in self._unconfirmed_ack_at:
+            fresh: Optional[Dict[str, Any]] = None
+            try:
+                fresh = self.backend.get_ticket(tid)
+            except Exception as exc:
+                LOG.debug("fresh get_ticket(%s) during confirmation grace failed: %s", tid, str(exc)[:140])
+            if isinstance(fresh, dict):
+                fresh_acked = [str(g) for g in (fresh.get("acked_guardians") or fresh.get("guardian_acks") or [])]
+                if self.identity.validator_account in fresh_acked:
+                    return self._confirm_acked_outcome(tid, committed_at, detail="confirmed on fresh state read")
+                fresh_status = fresh.get("status")
+                if fresh_status is not None and int(fresh_status) != TICKET_STATUS_PENDING_VERIFY:
+                    self._clear_unconfirmed(tid)
+                    now = self.backend.now_sec()
+                    if committed_at and now > committed_at + TICKET_PENDING_TTL_SEC:
+                        return AckOutcome(tid, AckResult.EXPIRED, f"past {TICKET_PENDING_TTL_SEC}s ack window", committed_at_sec=committed_at)
+                    return AckOutcome(
+                        tid,
+                        AckResult.NO_LONGER_PENDING,
+                        f"ticket no longer pending (status={fresh_status})",
+                        committed_at_sec=committed_at,
+                    )
+            now = self.backend.now_sec()
+            if committed_at and now > committed_at + TICKET_PENDING_TTL_SEC:
+                self._clear_unconfirmed(tid)
+                return AckOutcome(tid, AckResult.EXPIRED, f"past {TICKET_PENDING_TTL_SEC}s ack window", committed_at_sec=committed_at)
+            elapsed = time.monotonic() - float(self._unconfirmed_ack_at[tid])
+            if elapsed < self.ack_repush_grace_sec:
+                return AckOutcome(
+                    tid,
+                    AckResult.CONFIRM_PENDING,
+                    f"awaiting state confirmation ({elapsed:.2f}s/{self.ack_repush_grace_sec:.2f}s grace)",
+                    committed_at_sec=committed_at,
+                    ctx_scheme=str(self._unconfirmed_ack_scheme.get(tid, "") or ""),
+                )
+
         if committed_at and now > committed_at + TICKET_PENDING_TTL_SEC:
+            self._clear_unconfirmed(tid)
             return AckOutcome(tid, AckResult.EXPIRED, f"past {TICKET_PENDING_TTL_SEC}s ack window", committed_at_sec=committed_at)
 
         shares_raw = ticket.get("encrypted_shamir_shares") or []
@@ -472,14 +551,12 @@ class GuardianAckService:
             else:
                 return AckOutcome(tid, AckResult.PUSH_FAILED, info[:200], committed_at_sec=committed_at)
 
-        # Inclusion-confirmed acks only: a push rc=0 is speculative execution, never proof
-        # of inclusion (the hazard this module's own docstring names). On a multi-producer
-        # public network, speculative non-inclusion is a real event — marking the ticket
-        # acked here without state confirmation means a silently missing quorum share.
-        # Unconfirmed tickets are NOT marked acked; the tail-covering scan re-processes them
-        # next iteration (a redundant push is a cheap harmless duplicate rejection).
+        # Inclusion-confirmed acks only: a push rc=0 (or duplicate rejection) is speculative execution,
+        # never proof of inclusion. Poll briefly, and if a public/lagging read endpoint has not caught
+        # up yet, record the push timestamp and return CONFIRM_PENDING so the next scans confirm via
+        # get_ticket(tid) without spamming duplicate ackticket pushes during `ack_repush_grace_sec`.
         confirmed = False
-        for _ in range(6):  # ~1.5s of the 10s window budget, then defer to next scan
+        for _ in range(6):  # ~1.5s of the 30s window budget, then defer via confirm-before-repush grace
             row = self.backend.get_ticket(tid)
             if row:
                 acked_guardians = [str(g) for g in (row.get("acked_guardians") or row.get("guardian_acks") or [])]
@@ -488,34 +565,87 @@ class GuardianAckService:
                     break
             time.sleep(0.25)
         if not confirmed:
-            return AckOutcome(tid, AckResult.PUSH_FAILED, "push unconfirmed in state — will retry", committed_at_sec=committed_at)
+            self._unconfirmed_ack_at[tid] = time.monotonic()
+            self._unconfirmed_ack_scheme[tid] = scheme_used
+            self._unconfirmed_ack_committed_at[tid] = committed_at
+            return AckOutcome(
+                tid,
+                AckResult.CONFIRM_PENDING,
+                "push unconfirmed — awaiting state; suppressing re-push",
+                committed_at_sec=committed_at,
+                ctx_scheme=scheme_used,
+            )
 
-        self._acked.add(tid)
-        self._hb_armed = True
-        acked_at = self.backend.now_sec()
-        return AckOutcome(
-            tid, AckResult.ACKED, committed_at_sec=committed_at, acked_at_sec=acked_at,
-            latency_sec=float(acked_at - committed_at), ctx_scheme=scheme_used,
-        )
+        return self._confirm_acked_outcome(tid, committed_at, scheme_used=scheme_used)
+
+    def _reconcile_unconfirmed_not_in_pending(self, pending_ids: set[int]) -> List[AckOutcome]:
+        """Reconcile tracked unconfirmed pushes whose ticket disappeared from `list_pending_tickets()`
+        (e.g. our ack completed quorum and moved status 5 -> 0, or the ticket expired/pruned)."""
+        outcomes: List[AckOutcome] = []
+        missing = [tid for tid in list(self._unconfirmed_ack_at.keys()) if tid not in pending_ids]
+        for tid in missing[:32]:
+            committed_at = int(self._unconfirmed_ack_committed_at.get(tid, 0) or 0)
+            fresh: Optional[Dict[str, Any]] = None
+            try:
+                fresh = self.backend.get_ticket(tid)
+            except Exception as exc:
+                LOG.debug("reconcile get_ticket(%s) failed: %s", tid, str(exc)[:140])
+                continue
+            if isinstance(fresh, dict):
+                if not committed_at:
+                    committed_at = _parse_time_point_sec(fresh.get("committed_at", fresh.get("committed_at_sec", 0)))
+                fresh_acked = [str(g) for g in (fresh.get("acked_guardians") or fresh.get("guardian_acks") or [])]
+                if self.identity.validator_account in fresh_acked:
+                    outcomes.append(self._confirm_acked_outcome(tid, committed_at, detail="confirmed after ticket left pending"))
+                    continue
+                fresh_status = fresh.get("status")
+                if fresh_status is not None and int(fresh_status) != TICKET_STATUS_PENDING_VERIFY:
+                    self._clear_unconfirmed(tid)
+                    continue
+                now = self.backend.now_sec()
+                if committed_at and now > committed_at + TICKET_PENDING_TTL_SEC:
+                    self._clear_unconfirmed(tid)
+                    outcomes.append(AckOutcome(tid, AckResult.EXPIRED, f"past {TICKET_PENDING_TTL_SEC}s ack window", committed_at_sec=committed_at))
+            else:
+                # Ticket row absent: clear immediately once expired or past grace (pruned/gone).
+                now = self.backend.now_sec()
+                elapsed = time.monotonic() - float(self._unconfirmed_ack_at.get(tid, 0.0))
+                if (committed_at and now > committed_at + TICKET_PENDING_TTL_SEC) or elapsed >= self.ack_repush_grace_sec:
+                    self._clear_unconfirmed(tid)
+        return outcomes
 
     def scan_once(self) -> List[AckOutcome]:
         self.maybe_send_heartbeat(force=False)
         validators = self.backend.list_validators()
+        pending_tickets = self.backend.list_pending_tickets()
+        pending_ids = {int(t.get("ticket_id", 0)) for t in pending_tickets}
         outcomes: List[AckOutcome] = []
-        for ticket in self.backend.list_pending_tickets():
+        for ticket in pending_tickets:
             try:
                 outcomes.append(self.process_ticket(ticket, validators))
             except Exception as exc:  # never let one malformed row kill the scan loop
                 LOG.exception("scan error on ticket")
                 outcomes.append(AckOutcome(int(ticket.get("ticket_id", 0)), AckResult.ERROR, f"{type(exc).__name__}: {exc}"[:200]))
+        if self._unconfirmed_ack_at:
+            outcomes.extend(self._reconcile_unconfirmed_not_in_pending(pending_ids))
         return outcomes
 
     def run_forever(self, poll_interval_sec: float = 1.0) -> None:  # pragma: no cover - production loop
         LOG.info("guardian ack-service starting for %s", self.identity.validator_account)
         self.maybe_send_heartbeat(force=True)
         consecutive_errors = 0
-        stats = {"acked": 0, "decrypt_failed": 0, "expired": 0, "push_failed": 0, "error": 0,
-                 "ctx_v1": 0, "ctx_v2": 0, "ctx_v3": 0, "ctx_v4": 0}
+        stats = {
+            "acked": 0,
+            "confirm_pending": 0,
+            "decrypt_failed": 0,
+            "expired": 0,
+            "push_failed": 0,
+            "error": 0,
+            "ctx_v1": 0,
+            "ctx_v2": 0,
+            "ctx_v3": 0,
+            "ctx_v4": 0,
+        }
         started = time.time()
         last_stats_log = started
         while True:
@@ -537,7 +667,10 @@ class GuardianAckService:
                         stats["ctx_" + oc.ctx_scheme] += 1
                     LOG.info("acked ticket %s in %.2fs%s", oc.ticket_id, oc.latency_sec,
                              " [ctx-" + oc.ctx_scheme + "]" if oc.ctx_scheme else "")
-                elif oc.result not in (AckResult.ALREADY_ACKED,):
+                elif oc.result == AckResult.CONFIRM_PENDING:
+                    stats["confirm_pending"] += 1
+                    LOG.debug("ticket %s: %s %s", oc.ticket_id, oc.result.value, oc.detail)
+                elif oc.result not in (AckResult.ALREADY_ACKED, AckResult.NO_LONGER_PENDING):
                     key = oc.result.value.replace("-", "_")
                     if key in stats:
                         stats[key] += 1
@@ -826,7 +959,13 @@ def load_service_from_config(config_path: pathlib.Path) -> GuardianAckService:
             raise FileNotFoundError(f"mlkem_seed_file configured but missing: {seed_path}")
         from infra.qrn_engine.pq_share_crypto import mlkem768_keypair_from_seed
         mlkem_keypair = mlkem768_keypair_from_seed(seed_path.read_bytes())
-    return GuardianAckService(identity=identity, backend=backend, mlkem_keypair=mlkem_keypair)
+    ack_repush_grace_sec = max(0.0, float(cfg.get("ack_repush_grace_sec", 3.0)))
+    return GuardianAckService(
+        identity=identity,
+        backend=backend,
+        mlkem_keypair=mlkem_keypair,
+        ack_repush_grace_sec=ack_repush_grace_sec,
+    )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

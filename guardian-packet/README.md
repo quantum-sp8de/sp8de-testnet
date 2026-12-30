@@ -61,7 +61,32 @@ node on the **SP8DE Quantelope Catalysis (`Catalysis 1.0s`)** testnet
    PYTHONPATH=. python3 -m infra.qrn_engine.guardian_ack_service --config config.json
    ```
    *(Auto-discovers `./lib/libquantelope_core-x86_64.so` or `./lib/libquantelope_core-aarch64.so` on Raspberry Pi automatically; set `QUANTELOPE_CORE_LIB` only if overriding with a custom build.)*
-   - **Ordered `rpc_url` failover & background failback:** `"rpc_url"` accepts a single URL or an ordered priority list (e.g. `["http://localhost:8888", "https://rpc-testnet.sp8de.com"]`). Because `quanteloped` rejects IP-literal `Host` headers (`http://127.0.0.1:8888`) with `HTTP 400 Disallowed HTTP HOST header`, always match a hostname `http-alias` such as `http://localhost:8888`. After any failover, `RpcEndpointPool` probes preferred endpoints off the read/push path every `rpc_failback_interval_sec` (`20.0 s` default) and fails back after `rpc_failback_required_ok` (`3` default) consecutive fresh-head (`<= 30.0 s` lag) `get_info` responses.
+   - **Recommended `rpc_url` for node / validator operators (local-node-first):**
+     If you also run a synced local validator or observer node on the same host, configure your
+     local RPC first with the public endpoint as fallback so `ackticket` reads see committed state
+     immediately without public-RPC read lag:
+     ```json
+     "rpc_url": [
+       "http://localhost:8888",
+       "https://rpc-testnet.sp8de.com"
+     ]
+     ```
+     Always use `http://localhost:8888` (not `http://127.0.0.1:8888`): `quanteloped` rejects
+     IP-literal `Host` headers with `HTTP 400 Disallowed HTTP HOST header` unless matched by an
+     `http-alias`. If you do **not** run a local synced node, keep the default single public RPC
+     (`["https://rpc-testnet.sp8de.com"]`) as your only endpoint. After any failover,
+     `RpcEndpointPool` probes preferred endpoints off the read/push path every
+     `rpc_failback_interval_sec` (`20.0 s` default) and fails back after
+     `rpc_failback_required_ok` (`3` default) consecutive fresh-head (`<= 30.0 s` lag) `get_info`
+     responses.
+   - **Public-RPC read-lag protection (`ack_repush_grace_sec`, default `3.0`):**
+     When a guardian pushes `ackticket` and the read endpoint lags behind the short post-push
+     confirmation poll, the daemon records the unconfirmed push in wall-clock time, returns
+     `confirm_pending` (instead of `push_failed`), and checks `get_ticket(tid)` on subsequent scans
+     without re-decrypting or re-pushing for `ack_repush_grace_sec` seconds (`3.0` default; set
+     `0.0` to disable suppression). This prevents duplicate `ackticket` pushes, `duplicate transaction`
+     noise, and false `push_failed` warnings on public-RPC-only guardians while still retrying after
+     the grace window if an accepted push was genuinely dropped before the `30 s` ack TTL expires.
 
 ## Live Per-Ticket `(n = 5, t = 3)` `La Fortuna` Committee Selection (`Issue #12`)
 
